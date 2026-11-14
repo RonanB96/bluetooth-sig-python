@@ -1,0 +1,74 @@
+#ifndef BTSIG_CODEC_INTERNAL_H
+#define BTSIG_CODEC_INTERNAL_H
+
+// Private to the codec units. Each unit owns one concern; see the file named beside each group.
+
+#include "btsig/codec/codec.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define CODEC_WORD_BITS 64U
+
+// Wire layout of one descriptor.
+typedef struct MeasuredWire {
+    size_t fixed_octets;
+    bool utf8_tail;
+    bool bit_packed;
+    uint16_t utf8_capacity;
+} MeasuredWire;
+
+// Descriptor tables that one field points into.
+typedef struct FieldRefs {
+    const char* name;
+    const btsig_sentinel* sentinels;
+    const int64_t* allowed;
+} FieldRefs;
+
+// Destination of an encode. With `write` false the same checks run and no byte is written.
+typedef struct CodecSink {
+    uint8_t* out;
+    size_t size;
+    bool write;
+} CodecSink;
+
+// error.c
+btsig_error codec_make_error(btsig_status status, const char* field, btsig_bytes bytes);
+btsig_error codec_annotate(btsig_error error, const char* field, btsig_bytes bytes);
+
+// bits.c: bit slices that share a flags word.
+uint64_t codec_low_mask(uint8_t width);
+int64_t codec_extract_span(int64_t raw, uint8_t offset, uint8_t width);
+uint64_t codec_reserved_mask(const btsig_characteristic_descriptor* descriptor, size_t index);
+btsig_status codec_separate_reserved(int64_t raw, const btsig_field_descriptor* field, uint64_t reserved,
+                                     int64_t* stored);
+bool codec_slice_valid(const btsig_characteristic_descriptor* descriptor, size_t index, uint64_t* occupied);
+
+// layout.c
+btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, MeasuredWire* measured);
+
+// scale.c: raw wire values to and from members.
+double codec_scale_raw(int64_t raw, const btsig_field_descriptor* field);
+btsig_error codec_raw_from_scaled(double member, const btsig_field_descriptor* field, int64_t* raw);
+
+// check.c: sentinels, ranges and allowed codes.
+FieldRefs codec_field_refs(const btsig_characteristic_descriptor* descriptor, const btsig_field_descriptor* field);
+const btsig_sentinel* codec_find_sentinel(const btsig_sentinel* sentinels, uint16_t count, int64_t raw);
+btsig_status codec_sentinel_status(uint8_t meaning);
+bool codec_value_accepted(int64_t raw, const btsig_field_descriptor* field, const int64_t* allowed);
+
+// member.c: the C struct member a field is stored in.
+bool codec_member_fits(const btsig_field_descriptor* field, size_t struct_size);
+bool codec_member_storable(const btsig_field_descriptor* field);
+bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int64_t raw);
+btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, int64_t* raw);
+
+// decode.c and encode.c: one pass over every field.
+// A null `output` validates the input and writes nothing.
+btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
+                                const MeasuredWire* measured, uint8_t* output);
+btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descriptor, const uint8_t* base,
+                                const CodecSink* sink, const MeasuredWire* measured, size_t* produced);
+
+#endif

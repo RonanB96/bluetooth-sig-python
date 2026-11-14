@@ -36,7 +36,16 @@ set_target_properties(btsig_wire PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON
 target_include_directories(btsig_wire PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/wire/include")
 target_link_libraries(btsig_wire PUBLIC btsig::schema PRIVATE btsig::warnings m)
 
-add_library(btsig_codec STATIC "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/codec.c")
+add_library(btsig_codec STATIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/codec.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/error.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/bits.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/layout.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/scale.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/check.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/member.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/decode.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/codec/src/encode.c")
 add_library(btsig::codec ALIAS btsig_codec)
 set_target_properties(btsig_codec PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_include_directories(btsig_codec PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/codec/include")

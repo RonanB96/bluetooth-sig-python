@@ -391,7 +391,8 @@ def test_compiled_generated_packed_characteristics(tmp_path: Path) -> None:
     includes = [ROOT / f"btsig/modules/{module}/include" for module in ("codec", "schema", "types", "wire")]
     includes.extend([ROOT / "btsig/modules/wire/src", tmp_path / "btsig/generated/packed_contract/src"])
     includes.extend(sorted((tmp_path / "btsig/generated").glob("*/include")))
-    sources = [ROOT / "tests/tools/gss_ir/packed_groups_probe.c", ROOT / "btsig/modules/codec/src/codec.c"]
+    sources = [ROOT / "tests/tools/gss_ir/packed_groups_probe.c"]
+    sources.extend(sorted((ROOT / "btsig/modules/codec/src").glob("*.c")))
     sources.extend(sorted((ROOT / "btsig/modules/wire/src").glob("*.c")))
     sources.extend(
         tmp_path / name for name in emitted if name.endswith(".c") and not name.endswith("/packed_contract.c")

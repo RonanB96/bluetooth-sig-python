@@ -68,6 +68,9 @@ typedef struct btsig_field_descriptor {
     int8_t coefficient;
     int8_t decimal_exponent;
     int8_t binary_exponent;
+    // Extract these bits from the preceding wire word. Width zero means this row is its own wire value.
+    uint8_t bit_offset;
+    uint8_t bit_width;
 } btsig_field_descriptor;
 
 typedef struct btsig_characteristic_descriptor {
