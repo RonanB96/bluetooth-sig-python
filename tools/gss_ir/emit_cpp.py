@@ -1,7 +1,7 @@
 """Emit C characteristic sources from IR.
 
 Generated decode and encode functions call ``btsig_codec_decode`` and ``btsig_codec_encode``.
-Those handwritten functions own the shared formula
+Those handwritten functions own the argument checks and the shared formula
 ``raw * coefficient * 10^decimal_exponent * 2^binary_exponent``
 (GSS ``M``, ``d``, and ``b``). This module stores the three integers in the
 descriptor and does not evaluate them.
@@ -30,6 +30,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from tools.gss_ir.enum_types import EnumerationTypeError, assign_enumeration_names
 from tools.gss_ir.normalise.utf8 import ATT_MAX_VALUE_OCTETS
 from tools.gss_ir.v1 import (
     IR_VERSION,
@@ -93,6 +94,7 @@ class _Member:
     binary_exponent: int
     minimum: int
     maximum: int
+    description: str
     unit: UnitRef | None
     sentinels: tuple[Sentinel, ...]
     utf8_capacity: int = 0
@@ -101,6 +103,9 @@ class _Member:
     c_enum_is_typedef: bool = False
     enumerators: tuple[Enumerator, ...] = ()
     value_set: ValueSet | None = None
+    enum_shared: bool = False
+    bit_offset: int = 0
+    bit_width: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -108,6 +113,7 @@ class _Characteristic:
     name: str
     pascal_name: str
     identifier: str
+    description: str
     uuid: int
     c_struct: str
     size: int
@@ -233,7 +239,46 @@ def _enum_storage(field: ScalarField) -> tuple[int, int, str]:
     return (4, 4, "BTSIG_VALUE_SINT32")
 
 
-def _layout(document: IrDocument) -> _Characteristic:
+def _enum_names(documents: tuple[IrDocument, ...]) -> tuple[dict[tuple[str, str], str], frozenset[str]]:
+    """Return each field's C enumeration name and the names reused by fields.
+
+    Args:
+        documents: IR documents being emitted together.
+
+    Returns:
+        Field map ``(identifier, field name)`` to C name, and the names defined once
+        in ``enumerations.h``.
+
+    Raises:
+        EmitError: If two different tables resolve to one C name.
+    """
+    grouped: dict[tuple[str, tuple[tuple[str, int], ...]], list[tuple[str, str, str]]] = {}
+    for document in documents:
+        short = document.identifier.removeprefix("org.bluetooth.characteristic.")
+        for field in document.fields:
+            if field.value_set is None:
+                continue
+            key = (field.value_set.value, tuple((item.name, item.value) for item in field.enumerators))
+            candidate = f"btsig_{_snake_pascal(_enum_type(field.name, _pascal(short)))}"
+            grouped.setdefault(key, []).append((document.identifier, field.name, candidate))
+    reserved = {f"btsig_{document.identifier.removeprefix('org.bluetooth.characteristic.')}" for document in documents}
+    try:
+        ordered = tuple((key, tuple(uses)) for key, uses in sorted(grouped.items(), key=lambda item: item[0]))
+        names = assign_enumeration_names(ordered, reserved)
+    except EnumerationTypeError as error:
+        raise EmitError(error.detail) from error
+    counts: dict[str, int] = {}
+    for name in names.values():
+        counts[name] = counts.get(name, 0) + 1
+    shared = frozenset(name for name, count in counts.items() if count > 1)
+    return names, shared
+
+
+def _layout(
+    document: IrDocument,
+    enum_names: dict[tuple[str, str], str],
+    shared_enums: frozenset[str],
+) -> _Characteristic:
     short = document.identifier.removeprefix("org.bluetooth.characteristic.")
     pascal_name = _pascal(short)
     offset = 0
@@ -259,6 +304,7 @@ def _layout(document: IrDocument) -> _Characteristic:
                     binary_exponent=0,
                     minimum=0,
                     maximum=0,
+                    description=field.description,
                     unit=field.unit,
                     sentinels=field.sentinels,
                     utf8_capacity=capacity,
@@ -275,8 +321,9 @@ def _layout(document: IrDocument) -> _Characteristic:
         )
         c_type, size, align, kind = _SCALED_LAYOUT if scaled else _INTEGER_LAYOUT[field.wire_type]
         cpp_type = c_type if field.value_set is None else _enum_type(field.name, pascal_name)
-        c_enum_type = "" if field.value_set is None else f"btsig_{_snake_pascal(cpp_type)}"
+        c_enum_type = "" if field.value_set is None else enum_names[(document.identifier, field.name)]
         c_enum_is_typedef = False
+        enum_shared = c_enum_type in shared_enums
         # The enumeration is wider than the wire field. Flags use an unsigned width.
         if field.value_set is not None:
             size, align, kind = _enum_storage(field)
@@ -300,6 +347,7 @@ def _layout(document: IrDocument) -> _Characteristic:
                 binary_exponent=binary_exponent,
                 minimum=field.minimum,
                 maximum=field.maximum,
+                description=field.description,
                 unit=field.unit,
                 sentinels=field.sentinels,
                 utf8_capacity=0,
@@ -308,6 +356,9 @@ def _layout(document: IrDocument) -> _Characteristic:
                 c_enum_is_typedef=c_enum_is_typedef,
                 enumerators=field.enumerators,
                 value_set=field.value_set,
+                enum_shared=enum_shared,
+                bit_offset=field.bit_offset,
+                bit_width=field.bit_width,
             )
         )
         offset += size
@@ -319,6 +370,7 @@ def _layout(document: IrDocument) -> _Characteristic:
         name=short,
         pascal_name=pascal_name,
         identifier=document.identifier,
+        description=document.description,
         uuid=document.uuid,
         c_struct=f"btsig_{short}",
         size=total,
@@ -331,18 +383,38 @@ def _banner(command: str) -> str:
     return f"// Generated by `{command}`. Do not edit.\n"
 
 
+def _doxygen_comment(description: str, *, indent: str = "", file_name: str | None = None) -> str:
+    if not description and file_name is None:
+        return ""
+    lines = [f"{indent}/**"]
+    if file_name is not None:
+        lines.append(f"{indent} * @file {file_name}")
+    if description:
+        content = description.replace("\\", "\\\\").replace("@", r"\@").replace("*/", "*&#47;").splitlines()
+        lines.append(f"{indent} * @brief {content[0]}")
+        if len(content) > 1:
+            lines.append(f"{indent} *")
+        lines.extend(f"{indent} * {line}" for line in content[1:])
+    lines.append(f"{indent} */")
+    return "\n".join(lines)
+
+
 def _guard(name: str, suffix: str) -> str:
     return f"BTSIG_{name.upper()}_{suffix}"
 
 
 def _c_struct_member(member: _Member) -> str:
     if member.utf8_capacity:
-        return _c_member(member)
-    if member.c_enum_type:
+        declaration = _c_member(member)
+    elif member.c_enum_type:
         if member.c_enum_is_typedef:
-            return f"    {member.c_enum_type} {member.name};"
-        return f"    enum {member.c_enum_type} {member.name};"
-    return f"    {member.c_type} {member.name};"
+            declaration = f"    {member.c_enum_type} {member.name};"
+        else:
+            declaration = f"    enum {member.c_enum_type} {member.name};"
+    else:
+        declaration = f"    {member.c_type} {member.name};"
+    comment = _doxygen_comment(member.description, indent="    ")
+    return f"{comment}\n{declaration}" if comment else declaration
 
 
 def _c_constant(member: _Member, enumerator: Enumerator) -> str:
@@ -352,10 +424,12 @@ def _c_constant(member: _Member, enumerator: Enumerator) -> str:
     return f"    {name} = {_enumerator_expr(member, enumerator)},"
 
 
-def _c_enumerations(item: _Characteristic) -> str:
+def _c_enumerations(members: tuple[_Member, ...], *, include_shared: bool) -> str:
     blocks: list[str] = []
-    for member in item.members:
+    for member in members:
         if not member.c_enum_type:
+            continue
+        if member.enum_shared != include_shared:
             continue
         if member.c_enum_is_typedef:
             width = "uint64_t" if member.value_kind == "BTSIG_VALUE_UINT64" else "uint32_t"
@@ -369,27 +443,95 @@ def _c_enumerations(item: _Characteristic) -> str:
     return "\n".join(blocks) + "\n"
 
 
+def _shared_enum_include(item: _Characteristic) -> str:
+    if any(member.enum_shared for member in item.members):
+        return '#include "btsig/enumerations.h"\n\n'
+    return ""
+
+
+def _shared_enum_header(members: tuple[_Member, ...], command: str) -> str:
+    body = _c_enumerations(members, include_shared=True)
+    return (
+        f"{_banner(command)}"
+        "#ifndef BTSIG_ENUMERATIONS_H\n"
+        "#define BTSIG_ENUMERATIONS_H\n\n"
+        "#include <stdint.h>\n\n"
+        f"{body}"
+        "#endif // BTSIG_ENUMERATIONS_H\n"
+    )
+
+
+def _shared_enum_source(members: tuple[_Member, ...], command: str) -> str:
+    lines = [_banner(command).rstrip("\n"), "", '#include "btsig/enumerations.h"', ""]
+    for member in members:
+        stored = member.c_enum_type if member.c_enum_is_typedef else f"enum {member.c_enum_type}"
+        lines.append(f'_Static_assert(sizeof({stored}) == {member.size}, "enumeration width");')
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _shared_enum_members(layouts: tuple[_Characteristic, ...]) -> tuple[_Member, ...]:
+    seen: set[str] = set()
+    members: list[_Member] = []
+    for item in layouts:
+        for member in item.members:
+            if not member.enum_shared or member.c_enum_type in seen:
+                continue
+            seen.add(member.c_enum_type)
+            members.append(member)
+    return tuple(sorted(members, key=lambda member: member.c_enum_type))
+
+
 def _c_header(item: _Characteristic, command: str) -> str:
     decode = f"btsig_decode_{item.name}"
     encode = f"btsig_encode_{item.name}"
     guard = _guard(item.name, "H")
+    display_name = item.name.replace("_", " ")
     members = "\n".join(_c_struct_member(member) for member in item.members)
+    file_comment = _doxygen_comment(item.description, file_name=f"{item.name}.h")
+    struct_comment = _doxygen_comment(f"Value fields for the {display_name} characteristic.")
+    decode_comment = f"""/**
+ * @brief Decode {display_name} characteristic data.
+ *
+ * @param[in] input Characteristic data to decode.
+ * @param[in] context Reserved; may be NULL.
+ * @param[out] value Decoded value.
+ *
+ * @return @ref btsig_error with status @ref BTSIG_OK on success.
+ */"""
+    encode_comment = f"""/**
+ * @brief Encode {display_name} characteristic data.
+ *
+ * @param[in] value Value to encode.
+ * @param[out] out Buffer receiving characteristic data.
+ * @param[in] out_size Buffer capacity in bytes.
+ * @param[out] written Number of bytes written on success.
+ *
+ * @return @ref btsig_error with status @ref BTSIG_OK on success.
+ *
+ * @warning Discard the output on failure; it may be incomplete.
+ */"""
     return (
         f"{_banner(command)}"
+        f"{file_comment}\n"
         f"#ifndef {guard}\n"
         f"#define {guard}\n\n"
         '#include "btsig/types/status.h"\n\n'
         "#include <stddef.h>\n"
         "#include <stdint.h>\n\n"
-        f"{_c_enumerations(item)}"
+        f"{_shared_enum_include(item)}"
+        f"{_c_enumerations(item.members, include_shared=False)}"
         "#ifdef __cplusplus\n"
         'extern "C" {\n'
         "#endif\n\n"
+        f"{struct_comment}\n"
         f"typedef struct {item.c_struct} {{\n"
         f"{members}\n"
         f"}} {item.c_struct};\n\n"
+        f"{decode_comment}\n"
         f"btsig_error {decode}(\n"
         f"    btsig_bytes input, const btsig_context* context, {item.c_struct}* value);\n\n"
+        f"{encode_comment}\n"
         f"btsig_error {encode}(\n"
         f"    const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
         "#ifdef __cplusplus\n"
@@ -543,6 +685,8 @@ def _field_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
                 f"        {member.coefficient},",
                 f"        {member.decimal_exponent},",
                 f"        {member.binary_exponent},",
+                f"        {member.bit_offset},",
+                f"        {member.bit_width},",
                 "    },",
             ]
         )
@@ -592,18 +736,13 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
     struct_name = item.c_struct
     decode = f"btsig_decode_{item.name}"
     encode = f"btsig_encode_{item.name}"
+    descriptor = f"&{item.name}_descriptor"
     return [
         f"btsig_error {decode}(",
         "    btsig_bytes input,",
         "    const btsig_context* context,",
         f"    {struct_name}* value) {{",
-        "    if (value == NULL) {",
-        "        btsig_error invalid = {0};",
-        "        invalid.status = BTSIG_INVALID_ARGUMENT;",
-        "        invalid.bytes = input;",
-        "        return invalid;",
-        "    }",
-        f"    return btsig_codec_decode(&{item.name}_descriptor, input, context, value, sizeof(*value));",
+        f"    return btsig_codec_decode({descriptor}, input, context, value, sizeof(*value));",
         "}",
         "",
         f"btsig_error {encode}(",
@@ -611,14 +750,7 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
         "    uint8_t* out,",
         "    size_t out_size,",
         "    size_t* written) {",
-        "    btsig_bytes empty = {0};",
-        "    if (value == NULL || written == NULL || (out == NULL && out_size != 0)) {",
-        "        btsig_error invalid = {0};",
-        "        invalid.status = BTSIG_INVALID_ARGUMENT;",
-        "        invalid.bytes = empty;",
-        "        return invalid;",
-        "    }",
-        f"    return btsig_codec_encode(&{item.name}_descriptor, value, sizeof(*value), out, out_size, written);",
+        f"    return btsig_codec_encode({descriptor}, value, sizeof(*value), out, out_size, written);",
         "}",
         "",
     ]
@@ -695,7 +827,8 @@ def emit_characteristics(
     repo = repository_root() if root is None else root
     destination = repo if output_root is None else output_root
     documents = _read_documents(destination, _load_blacklist(characteristics_path))
-    layouts = tuple(_layout(document) for document in documents)
+    enum_names, shared_enums = _enum_names(documents)
+    layouts = tuple(_layout(document, enum_names, shared_enums) for document in documents)
     seen: set[int] = set()
     for item in layouts:
         if item.uuid in seen:
@@ -708,20 +841,24 @@ def emit_characteristics(
         root_dir = f"btsig/generated/{item.name}"
         files[f"{root_dir}/include/btsig/{item.name}.h"] = _c_header(item, command)
         files[f"{root_dir}/src/{item.name}.c"] = _translation_unit(item, command)
+    shared_members = _shared_enum_members(layouts)
+    if shared_members:
+        header = "btsig/generated/enumerations/include/btsig/enumerations.h"
+        source = "btsig/generated/enumerations/src/enumerations.c"
+        files[header] = _shared_enum_header(shared_members, command)
+        files[source] = _shared_enum_source(shared_members, command)
     encoded = {path: text.encode("utf-8") for path, text in files.items()}
+    # Every subdirectory of btsig/generated is emitted output; rebuild it so unsupported codecs leave nothing behind.
+    generated_root = destination / "btsig/generated"
+    if generated_root.is_dir():
+        for stale_directory in (entry for entry in generated_root.iterdir() if entry.is_dir()):
+            shutil.rmtree(stale_directory)
     written: list[Path] = []
     for relative, payload in encoded.items():
         output = destination / relative
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(payload)
         written.append(output)
-    for item in layouts:
-        generated = destination / "btsig" / "generated" / item.name
-        for stale in (
-            generated / "include" / "btsig" / f"{item.name}.hpp",
-            generated / "src" / f"{item.name}.cpp",
-        ):
-            stale.unlink(missing_ok=True)
     _format_sources(written, repo / "btsig" / ".clang-format")
     return {relative: path.read_bytes() for relative, path in zip(encoded, written, strict=True)}
 
