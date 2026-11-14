@@ -28,6 +28,14 @@ static bool measure_field(const btsig_characteristic_descriptor* descriptor, siz
         measured->utf8_capacity = field->wire.utf8_capacity;
         return true;
     }
+    if (field->wire.type == BTSIG_WIRE_GATT_UUID) {
+        // The UUID is the remaining octets, so it has to be the last field.
+        if (index + 1 != descriptor->layout.field_count) {
+            return false;
+        }
+        measured->uuid_tail = true;
+        return true;
+    }
     const size_t field_width = btsig_wire_width(field->wire.type);
     if (field_width == 0 || measured->fixed_octets > SIZE_MAX - field_width) {
         return false;

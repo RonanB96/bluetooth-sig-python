@@ -1,3 +1,5 @@
+#include "btsig/types/uuid.h"
+
 #include <string.h>
 
 #include "internal.h"
@@ -19,11 +21,17 @@ btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor
     if (input.size < measured.fixed_octets) {
         return codec_make_error(BTSIG_INSUFFICIENT_DATA, NULL, input);
     }
-    if (!measured.utf8_tail && input.size != measured.fixed_octets) {
+    if (!measured.utf8_tail && !measured.uuid_tail && input.size != measured.fixed_octets) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
     if (measured.utf8_tail && input.size - measured.fixed_octets > measured.utf8_capacity) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
+    }
+    if (measured.uuid_tail) {
+        const size_t tail = input.size - measured.fixed_octets;
+        if (tail != BTSIG_UUID16_OCTETS && tail != BTSIG_UUID128_OCTETS) {
+            return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
+        }
     }
     // The first pass writes nothing, so a rejected input leaves the caller's value unchanged.
     const btsig_error accepted = codec_decode_fields(descriptor, input, &measured, NULL);

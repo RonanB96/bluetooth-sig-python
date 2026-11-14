@@ -1,3 +1,4 @@
+#include "btsig/types/uuid.h"
 #include "btsig/wire/subbyte.h"
 #include "btsig/wire/word.h"
 
@@ -38,6 +39,33 @@ static btsig_error encode_utf8(const EncodeInput* in, const btsig_field_descript
     }
     if (in->sink->write && length != 0) {
         memcpy(in->sink->out + cursor->octet, in->base + field->member.offset + sizeof(uint16_t), length);
+    }
+    cursor->octet += length;
+    return accepted(in->sink);
+}
+
+static btsig_error encode_uuid(const EncodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
+                               EncodeCursor* cursor) {
+    btsig_uuid uuid;
+    memcpy(&uuid, in->base + field->member.offset, sizeof uuid);
+    size_t length = 0;
+    if (uuid.kind == BTSIG_UUID_KIND_16) {
+        length = BTSIG_UUID16_OCTETS;
+    } else if (uuid.kind == BTSIG_UUID_KIND_128) {
+        length = BTSIG_UUID128_OCTETS;
+    } else {
+        return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, sink_bytes(in->sink));
+    }
+    if (cursor->octet > in->sink->size || length > in->sink->size - cursor->octet) {
+        return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, sink_bytes(in->sink));
+    }
+    if (in->sink->write) {
+        uint8_t* out = in->sink->out + cursor->octet;
+        if (length == BTSIG_UUID16_OCTETS) {
+            btsig_uuid16_write(uuid.as.u16, out);
+        } else {
+            memcpy(out, uuid.as.u128, BTSIG_UUID128_OCTETS);
+        }
     }
     cursor->octet += length;
     return accepted(in->sink);
@@ -140,8 +168,14 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
         if (field->wire.bit_width != 0) {
             continue;
         }
-        const btsig_error step = field->wire.type == BTSIG_WIRE_UTF8 ? encode_utf8(&in, field, &refs, &cursor)
-                                                                     : encode_scalar(&in, index, &refs, &cursor);
+        btsig_error step;
+        if (field->wire.type == BTSIG_WIRE_UTF8) {
+            step = encode_utf8(&in, field, &refs, &cursor);
+        } else if (field->wire.type == BTSIG_WIRE_GATT_UUID) {
+            step = encode_uuid(&in, field, &refs, &cursor);
+        } else {
+            step = encode_scalar(&in, index, &refs, &cursor);
+        }
         if (step.status != BTSIG_OK) {
             return step;
         }
@@ -152,7 +186,7 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
         }
         cursor.octet = measured->fixed_octets;
     }
-    if (!measured->utf8_tail && cursor.octet != measured->fixed_octets) {
+    if (!measured->utf8_tail && !measured->uuid_tail && cursor.octet != measured->fixed_octets) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, buffer);
     }
     *produced = cursor.octet;

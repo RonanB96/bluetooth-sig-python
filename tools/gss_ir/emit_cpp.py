@@ -66,6 +66,9 @@ _INTEGER_LAYOUT: dict[WireType, tuple[str, int, int, str]] = {
 }
 _REAL_WIRE = frozenset({WireType.MEDFLOAT16, WireType.MEDFLOAT32, WireType.FLOAT32})
 _SCALED_LAYOUT = ("double", 8, 8, "BTSIG_VALUE_DOUBLE")
+# btsig_uuid is a 4-octet kind and a 16-octet union (btsig/types/uuid.h).
+_UUID_SIZE = 20
+_UUID_ALIGN = 4
 _INT32_MIN = -(2**31)
 _INT32_MAX = 2**31 - 1
 _UINT32_MAX = 2**32 - 1
@@ -320,6 +323,31 @@ def _layout(
             offset += stored
             max_align = max(max_align, 2)
             continue
+        if field.wire_type is WireType.GATT_UUID:
+            offset = (offset + _UUID_ALIGN - 1) // _UUID_ALIGN * _UUID_ALIGN
+            members.append(
+                _Member(
+                    name=field.name,
+                    c_type="btsig_uuid",
+                    size=_UUID_SIZE,
+                    align=_UUID_ALIGN,
+                    value_kind="BTSIG_VALUE_UUID",
+                    offset=offset,
+                    wire=field.wire_type,
+                    coefficient=1,
+                    decimal_exponent=0,
+                    binary_exponent=0,
+                    minimum=0,
+                    maximum=0,
+                    description=field.description,
+                    unit=field.unit,
+                    sentinels=field.sentinels,
+                    cpp_type="btsig_uuid",
+                )
+            )
+            offset += _UUID_SIZE
+            max_align = max(max_align, _UUID_ALIGN)
+            continue
         transform = field.transform
         scaled = field.wire_type in _REAL_WIRE or (
             transform is not None
@@ -449,6 +477,12 @@ def _c_enumerations(members: tuple[_Member, ...], *, include_shared: bool) -> st
     return "\n".join(blocks) + "\n"
 
 
+def _uuid_include(item: _Characteristic) -> str:
+    if any(member.value_kind == "BTSIG_VALUE_UUID" for member in item.members):
+        return '#include "btsig/types/uuid.h"\n'
+    return ""
+
+
 def _shared_enum_include(item: _Characteristic) -> str:
     if any(member.enum_shared for member in item.members):
         return '#include "btsig/enumerations.h"\n\n'
@@ -522,7 +556,8 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"{file_comment}\n"
         f"#ifndef {guard}\n"
         f"#define {guard}\n\n"
-        '#include "btsig/types/status.h"\n\n'
+        '#include "btsig/types/status.h"\n'
+        f"{_uuid_include(item)}\n"
         "#include <stddef.h>\n"
         "#include <stdint.h>\n\n"
         f"{_shared_enum_include(item)}"

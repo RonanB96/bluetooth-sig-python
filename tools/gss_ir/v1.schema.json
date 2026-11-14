@@ -161,6 +161,7 @@
         "boolean32",
         "boolean8",
         "float32",
+        "gatt_uuid",
         "medfloat16",
         "medfloat32",
         "sint16",

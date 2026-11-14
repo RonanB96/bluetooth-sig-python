@@ -48,9 +48,13 @@ def parse_wire_type(type_text: str) -> WireType | Unsupported:
     if alias is not None:
         return alias
     try:
-        return WireType(text)
+        wire = WireType(text)
     except ValueError:
         return Unsupported(rule=_RULE, detail=f"unsupported wire type {type_text!r}")
+    if wire is WireType.GATT_UUID:
+        # Variable length, so it is read by the gatt_uuid parser and not as a fixed width.
+        return Unsupported(rule=_RULE, detail=f"unsupported wire type {type_text!r}")
+    return wire
 
 
 def integer_domain(wire: WireType) -> tuple[int, int] | None:

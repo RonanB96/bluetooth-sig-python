@@ -73,6 +73,7 @@ class WireType(str, Enum):
     UTF8 = "utf8"
     UINT1 = "uint1"
     UINT2 = "uint2"
+    GATT_UUID = "gatt_uuid"
 
 
 WIRE_SIZE_BYTES: dict[WireType, int] = {
@@ -218,6 +219,8 @@ def _validate_field(field: ScalarField, names: set[str]) -> None:
             raise _semantic_error(f"{field.name}: utf8 capacity must be positive")
     elif field.utf8_capacity is not None:
         raise _semantic_error(f"{field.name}: utf8 capacity is only valid for utf8")
+    if field.wire_type is WireType.GATT_UUID and (field.minimum != 0 or field.maximum != 0):
+        raise _semantic_error(f"{field.name}: gatt_uuid has no integer range")
     if field.transform is not None and field.transform.coefficient == 0:
         raise _semantic_error(f"{field.name}: transform coefficient must not be zero")
     if field.unit is not None:
@@ -250,8 +253,8 @@ def _validate_enumerators(field: ScalarField) -> None:
         if field.enumerators:
             raise _semantic_error(f"{field.name}: enumerators require a value set")
         return
-    if field.wire_type is WireType.UTF8:
-        raise _semantic_error(f"{field.name}: utf8 has no enumerators")
+    if field.wire_type is WireType.UTF8 or field.wire_type is WireType.GATT_UUID:
+        raise _semantic_error(f"{field.name}: {field.wire_type.value} has no enumerators")
     if not field.enumerators:
         raise _semantic_error(f"{field.name}: value set has no enumerators")
     names: set[str] = set()

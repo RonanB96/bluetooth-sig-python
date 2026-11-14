@@ -25,7 +25,6 @@ _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.cooking_zone_perceived_power": "characteristic_uuid",
     "org.bluetooth.characteristic.cosine_of_the_angle": "range",
     "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list": "struct_ref",
-    "org.bluetooth.characteristic.object_type": "wire_type",
     "org.bluetooth.characteristic.preferred_units": "wire_type",
     "org.bluetooth.characteristic.record_access_control_point": "named_values",
     "org.bluetooth.characteristic.temperature_type": "named_values",
@@ -179,13 +178,10 @@ def test_object_name_capacity_is_the_stated_maximum() -> None:
 
 
 def test_one_off_string_size_and_named_gaps_stay_unsupported() -> None:
-    object_type = normalise_identifier("org.bluetooth.characteristic.object_type")
     preferred = normalise_identifier("org.bluetooth.characteristic.preferred_units")
     cooking = normalise_identifier("org.bluetooth.characteristic.cooking_conditions")
     zone = normalise_identifier("org.bluetooth.characteristic.cooking_zone_perceived_power")
 
-    assert isinstance(object_type, Unsupported)
-    assert object_type.rule == "wire_type"
     assert isinstance(preferred, Unsupported)
     assert preferred.rule == "wire_type"
     assert isinstance(cooking, Unsupported)

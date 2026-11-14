@@ -28,6 +28,7 @@ from tools.gss_ir.v1 import (
 
 from .field_name import parse_field_name
 from .fixed_size import parse_fixed_size
+from .gatt_uuid import is_gatt_uuid_type, parse_gatt_uuid_size
 from .named_values import apply_named_values, closed_value_table
 from .prohibited import parse_prohibited
 from .result import Unsupported
@@ -90,6 +91,22 @@ def _factors(transform: Transform | None) -> tuple[int, int, int]:
     if transform is None:
         return (1, 0, 0)
     return (transform.coefficient, transform.decimal_exponent, transform.binary_exponent)
+
+
+def _uuid_field(raw: GssField) -> ScalarField | Unsupported:
+    name = parse_field_name(raw.field)
+    if isinstance(name, Unsupported):
+        return name
+    unsupported = parse_gatt_uuid_size(raw.size)
+    if unsupported is not None:
+        return unsupported
+    return ScalarField(
+        name=name,
+        wire_type=WireType.GATT_UUID,
+        minimum=0,
+        maximum=0,
+        description=raw.description,
+    )
 
 
 def _utf8_field(raw: GssField, utf8: Utf8Type, units: dict[str, int]) -> ScalarField | Unsupported:
@@ -350,6 +367,8 @@ def _one_field(
 ) -> ScalarField | Unsupported:
     if raw.type_text == STRUCT_TYPE:
         return _struct_field(raw, root=root, stack=stack)
+    if is_gatt_uuid_type(raw.type_text):
+        return _uuid_field(raw)
     utf8 = parse_utf8_type(raw.type_text)
     if utf8 is not None:
         return _utf8_field(raw, utf8, units)
@@ -413,6 +432,8 @@ def _build_fields(
             fields.append(fitted)
     if any(field.wire_type is WireType.UTF8 for field in fields) and len(fields) != 1:
         return Unsupported(rule="utf8", detail="utf8 length is the whole value")
+    if any(field.wire_type is WireType.GATT_UUID for field in fields) and len(fields) != 1:
+        return Unsupported(rule="gatt_uuid", detail="gatt_uuid length is the whole value")
     return tuple(fields)
 
 

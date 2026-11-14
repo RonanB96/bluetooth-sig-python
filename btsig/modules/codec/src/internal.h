@@ -15,6 +15,8 @@
 typedef struct MeasuredWire {
     size_t fixed_octets;
     bool utf8_tail;
+    // The last field is a UUID of 2 or 16 octets.
+    bool uuid_tail;
     bool bit_packed;
     uint16_t utf8_capacity;
 } MeasuredWire;

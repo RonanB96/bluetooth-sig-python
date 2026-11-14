@@ -32,6 +32,8 @@ typedef enum btsig_wire_type {
     BTSIG_WIRE_UTF8,
     BTSIG_WIRE_UINT1,
     BTSIG_WIRE_UINT2,
+    // A 16-bit or 128-bit UUID. The field is the rest of the value and is 2 or 16 octets long.
+    BTSIG_WIRE_GATT_UUID,
 } btsig_wire_type;
 
 typedef enum btsig_sentinel_meaning {

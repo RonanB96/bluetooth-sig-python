@@ -1,3 +1,4 @@
+#include "btsig/types/uuid.h"
 #include "btsig/wire/subbyte.h"
 #include "btsig/wire/word.h"
 
@@ -56,6 +57,29 @@ static btsig_error decode_utf8(const DecodeInput* in, const btsig_field_descript
         }
         const uint16_t length = (uint16_t)tail;
         memcpy(in->output + field->member.offset, &length, sizeof length);
+    }
+    cursor->octet = in->bytes.size;
+    return accepted(in->bytes);
+}
+
+static btsig_error decode_uuid(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
+                               DecodeCursor* cursor) {
+    const size_t tail = in->bytes.size - cursor->octet;
+    if (tail != BTSIG_UUID16_OCTETS && tail != BTSIG_UUID128_OCTETS) {
+        return codec_make_error(BTSIG_LENGTH_MISMATCH, refs->name, in->bytes);
+    }
+    if (in->output != NULL) {
+        const uint8_t* octets = in->bytes.data + cursor->octet;
+        btsig_uuid uuid;
+        memset(&uuid, 0, sizeof uuid);
+        if (tail == BTSIG_UUID16_OCTETS) {
+            uuid.kind = BTSIG_UUID_KIND_16;
+            uuid.as.u16 = btsig_uuid16_read(octets);
+        } else {
+            uuid.kind = BTSIG_UUID_KIND_128;
+            memcpy(uuid.as.u128, octets, BTSIG_UUID128_OCTETS);
+        }
+        memcpy(in->output + field->member.offset, &uuid, sizeof uuid);
     }
     cursor->octet = in->bytes.size;
     return accepted(in->bytes);
@@ -128,6 +152,9 @@ static btsig_error decode_field(const DecodeInput* in, size_t index, const Field
     }
     if (field->wire.type == BTSIG_WIRE_UTF8) {
         return decode_utf8(in, field, cursor);
+    }
+    if (field->wire.type == BTSIG_WIRE_GATT_UUID) {
+        return decode_uuid(in, field, refs, cursor);
     }
     return decode_scalar(in, index, refs, cursor);
 }

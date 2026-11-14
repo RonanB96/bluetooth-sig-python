@@ -1,4 +1,5 @@
 #include "btsig/types/utf8_text.h"
+#include "btsig/types/uuid.h"
 #include "btsig/wire/word.h"
 
 #include <string.h>
@@ -25,6 +26,8 @@ static size_t member_size(btsig_value_kind kind) {
         return sizeof(double);
     case BTSIG_VALUE_UTF8:
         return 0;
+    case BTSIG_VALUE_UUID:
+        return sizeof(btsig_uuid);
     }
     return 0;
 }
@@ -56,6 +59,7 @@ bool codec_member_storable(const btsig_field_descriptor* field) {
     case BTSIG_VALUE_DOUBLE:
         return true;
     case BTSIG_VALUE_UTF8:
+    case BTSIG_VALUE_UUID:
         return false;
     }
     return false;
@@ -105,6 +109,7 @@ bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int6
         return true;
     }
     case BTSIG_VALUE_UTF8:
+    case BTSIG_VALUE_UUID:
         return false;
     }
     return false;
@@ -160,6 +165,7 @@ btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, in
     }
     case BTSIG_VALUE_DOUBLE:
     case BTSIG_VALUE_UTF8:
+    case BTSIG_VALUE_UUID:
         break;
     }
     return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});

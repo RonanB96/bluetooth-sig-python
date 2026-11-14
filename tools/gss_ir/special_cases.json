@@ -45,11 +45,6 @@
     "detail": "struct reference does not name a characteristic"
   },
   {
-    "identifier": "org.bluetooth.characteristic.object_type",
-    "rule": "wire_type",
-    "detail": "unsupported wire type 'gatt_uuid'"
-  },
-  {
     "identifier": "org.bluetooth.characteristic.preferred_units",
     "rule": "wire_type",
     "detail": "unsupported wire type 'uint16 [1-256]'"
