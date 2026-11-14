@@ -18,7 +18,7 @@ The codec has to stay small, express each characteristic value as a concrete C t
 
 ### Decision
 
-One C11 static library, `btsig::btsig`, assembled from `btsig/modules/{types,schema,wire,codec}`, `btsig/override/` and `btsig/generated/`; each directory has its own `CMakeLists.txt`. `btsig::btsig` links libm on non-Windows. Embedded means C11 with libm.
+One C11 static library, `btsig::btsig`, assembled from `btsig/modules/{types,schema,wire,codec}` and `btsig/generated/`; each directory has its own `CMakeLists.txt`. `btsig::btsig` links libm on non-Windows. Embedded means C11 with libm.
 
 The member is the schema value (ADR-013). No second raw view. Scale is `raw * coefficient * 10^decimal_exponent * 2^binary_exponent` in `codec.c`. IEEE-11073 uses `isnan`, `isinf`, and `fabs` in `medfloat.c`. +∞, −∞, and NaN stay those values. NRes and reserved return `BTSIG_OUT_OF_RANGE`. A sentinel returns `BTSIG_NOT_KNOWN` or `BTSIG_NOT_VALID`.
 
@@ -145,7 +145,7 @@ Assigned numbers and GATT Specification Supplement YAML are the source for chara
 
 `tools/gss_ir/sources/` is the only reader of the `bluetooth_sig` submodule. The normaliser writes canonical IR at schema version 1. `python -m tools.gss_ir.generate` writes that IR for every characteristic that is not listed in `tools/gss_ir/characteristics.json`. That file is the blacklist. A characteristic the normaliser cannot express is recorded in `generated/errors.json`, and generation continues (`tools/gss_ir/generate.py`).
 
-`python -m tools.gss_ir.emit_cpp` reads the IR only and writes `btsig/generated/<name>/`. CMake adds those sources to `btsig::btsig`. A directory of the same name under `btsig/override/` replaces the generated codec (`btsig/CMakeLists.txt`, `btsig/override/CMakeLists.txt`). The configure step stops when `btsig/generated/` has no characteristic sources.
+`python -m tools.gss_ir.emit_cpp` reads the IR only and writes `btsig/generated/<name>/`. CMake adds those sources to `btsig::btsig`. Characteristics the SIG repository lacks come from `tools/gss_ir/gss_supplement/`. The configure step stops when `btsig/generated/` has no characteristic sources.
 The IR retains characteristic and field descriptions so generated public headers can document the API without reading YAML.
 
 ### Consequences

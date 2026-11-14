@@ -1,13 +1,13 @@
-# btsig_add_characteristics(<target> <root> [EXCLUDE <names>...] [NAMES_OUT <var>])
+# btsig_add_characteristics(<target> <root> [NAMES_OUT <var>])
 # Adds <root>/<name>/src/*.c to <target> and <root>/<name>/include to its public
-# include path for every characteristic directory not listed in EXCLUDE.
+# include path for every characteristic directory.
 function(btsig_add_characteristics target root)
-    cmake_parse_arguments(ARG "" "NAMES_OUT" "EXCLUDE" ${ARGN})
+    cmake_parse_arguments(ARG "" "NAMES_OUT" "" ${ARGN})
     file(GLOB entries CONFIGURE_DEPENDS LIST_DIRECTORIES true "${root}/*")
     set(names "")
     foreach(entry IN LISTS entries)
         cmake_path(GET entry FILENAME name)
-        if(NOT IS_DIRECTORY "${entry}" OR name IN_LIST ARG_EXCLUDE)
+        if(NOT IS_DIRECTORY "${entry}")
             continue()
         endif()
         file(GLOB sources CONFIGURE_DEPENDS "${entry}/src/*.c")

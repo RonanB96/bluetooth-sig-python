@@ -5,12 +5,11 @@
 ```text
 btsig/modules/{types,schema,wire,codec}
 btsig/generated/<name>     emitted codec
-btsig/override/<name>      replaces generated/<name>
 tools/gss_ir               YAML → IR → C
 generated/errors.json      normaliser failures
 ```
 
-`btsig/CMakeLists.txt` defines `btsig::btsig`. Each subdirectory adds its sources; `generated/` skips a name that exists under `override/`.
+`btsig/CMakeLists.txt` defines `btsig::btsig`. Each subdirectory adds its sources.
 
 ## Call
 

@@ -26,13 +26,10 @@ if(NOT WIN32)
 endif()
 
 add_subdirectory(modules)
-add_subdirectory(override)
 
 # btsig/generated is regenerated and ignored by Git, so its sources are added here.
-btsig_add_characteristics(btsig "${CMAKE_CURRENT_SOURCE_DIR}/generated"
-    EXCLUDE ${btsig_override_names}
-    NAMES_OUT btsig_generated_names)
-if(NOT btsig_generated_names AND NOT btsig_override_names)
+btsig_add_characteristics(btsig "${CMAKE_CURRENT_SOURCE_DIR}/generated" NAMES_OUT btsig_generated_names)
+if(NOT btsig_generated_names)
     message(FATAL_ERROR
         "No generated characteristics in btsig/generated. "
         "Run `python -m tools.gss_ir.generate tools/gss_ir/characteristics.json` "
