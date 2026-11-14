@@ -76,4 +76,11 @@ typedef struct btsig_error {
     btsig_bytes bytes;
 } btsig_error;
 
+/** @brief Result that carries only a status; every other member is empty. */
+static inline btsig_error btsig_error_from_status(btsig_status status) {
+    btsig_error error = {0};
+    error.status = status;
+    return error;
+}
+
 #endif

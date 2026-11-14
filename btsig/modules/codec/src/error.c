@@ -14,3 +14,7 @@ btsig_error codec_annotate(btsig_error error, const char* field, btsig_bytes byt
     error.bytes = bytes;
     return error;
 }
+
+btsig_error codec_accept(btsig_bytes bytes) {
+    return codec_make_error(BTSIG_OK, NULL, bytes);
+}

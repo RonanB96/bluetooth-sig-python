@@ -1,4 +1,3 @@
-#include "btsig/types/uuid.h"
 #include "btsig/wire/subbyte.h"
 #include "btsig/wire/word.h"
 
@@ -21,58 +20,6 @@ typedef struct EncodeInput {
     const MeasuredWire* measured;
 } EncodeInput;
 
-static btsig_bytes sink_bytes(const CodecSink* sink) {
-    return (btsig_bytes){sink->out, sink->size};
-}
-
-static btsig_error accepted(const CodecSink* sink) {
-    return codec_make_error(BTSIG_OK, NULL, sink_bytes(sink));
-}
-
-static btsig_error encode_utf8(const EncodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
-                               EncodeCursor* cursor) {
-    uint16_t length = 0;
-    memcpy(&length, in->base + field->member.offset, sizeof length);
-    if (length > field->wire.utf8_capacity) {
-        return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, sink_bytes(in->sink));
-    }
-    if (cursor->octet > in->sink->size || length > in->sink->size - cursor->octet) {
-        return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, sink_bytes(in->sink));
-    }
-    if (in->sink->write && length != 0) {
-        memcpy(in->sink->out + cursor->octet, in->base + field->member.offset + sizeof(uint16_t), length);
-    }
-    cursor->octet += length;
-    return accepted(in->sink);
-}
-
-static btsig_error encode_uuid(const EncodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
-                               EncodeCursor* cursor) {
-    btsig_uuid uuid;
-    memcpy(&uuid, in->base + field->member.offset, sizeof uuid);
-    size_t length = 0;
-    if (uuid.kind == BTSIG_UUID_KIND_16) {
-        length = BTSIG_UUID16_OCTETS;
-    } else if (uuid.kind == BTSIG_UUID_KIND_128) {
-        length = BTSIG_UUID128_OCTETS;
-    } else {
-        return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, sink_bytes(in->sink));
-    }
-    if (cursor->octet > in->sink->size || length > in->sink->size - cursor->octet) {
-        return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, sink_bytes(in->sink));
-    }
-    if (in->sink->write) {
-        uint8_t* out = in->sink->out + cursor->octet;
-        if (length == BTSIG_UUID16_OCTETS) {
-            btsig_uuid16_write(uuid.as.u16, out);
-        } else {
-            memcpy(out, uuid.as.u128, BTSIG_UUID128_OCTETS);
-        }
-    }
-    cursor->octet += length;
-    return accepted(in->sink);
-}
-
 static btsig_error load_raw(const uint8_t* base, const btsig_field_descriptor* field, int64_t* raw) {
     if (btsig_wire_is_real(field->wire.type)) {
         double member = 0.0;
@@ -92,7 +39,7 @@ static btsig_error merge_slices(const EncodeInput* in, size_t index, int64_t* ra
     for (size_t next = index + 1U; next < in->descriptor->layout.field_count; ++next) {
         btsig_field_descriptor slice;
         if (!codec_field_load(in->descriptor, next, &slice)) {
-            return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, sink_bytes(in->sink));
+            return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, codec_sink_bytes(in->sink));
         }
         if (slice.wire.bit_width == 0) {
             break;
@@ -100,26 +47,26 @@ static btsig_error merge_slices(const EncodeInput* in, size_t index, int64_t* ra
         const FieldRefs refs = codec_field_refs(in->descriptor, &slice);
         if (!codec_member_fits(&slice, in->descriptor->layout.size) ||
             (slice.limits.allowed.count != 0 && refs.allowed == NULL)) {
-            return codec_make_error(BTSIG_INVALID_ARGUMENT, refs.name, sink_bytes(in->sink));
+            return codec_make_error(BTSIG_INVALID_ARGUMENT, refs.name, codec_sink_bytes(in->sink));
         }
         int64_t part = 0;
         const btsig_error loaded = codec_load_integer(in->base + slice.member.offset, slice.member.kind, &part);
         if (loaded.status != BTSIG_OK) {
-            return codec_annotate(loaded, refs.name, sink_bytes(in->sink));
+            return codec_annotate(loaded, refs.name, codec_sink_bytes(in->sink));
         }
-        if (part < 0 || (uint64_t)part > codec_low_mask(slice.wire.bit_width) ||
+        if (part < 0 || (uint64_t)part > btsig_wire_low_mask(slice.wire.bit_width) ||
             !codec_value_accepted(part, &slice, refs.allowed)) {
-            return codec_make_error(BTSIG_OUT_OF_RANGE, refs.name, sink_bytes(in->sink));
+            return codec_make_error(BTSIG_OUT_OF_RANGE, refs.name, codec_sink_bytes(in->sink));
         }
         *raw |= (int64_t)((uint64_t)part << slice.wire.bit_offset);
     }
-    return accepted(in->sink);
+    return codec_accept(codec_sink_bytes(in->sink));
 }
 
 static btsig_error write_raw(const EncodeInput* in, const EncodeCursor* cursor, size_t bits, size_t width,
                              int64_t raw) {
     if (!in->sink->write) {
-        return accepted(in->sink);
+        return codec_accept(codec_sink_bytes(in->sink));
     }
     if (bits == 0) {
         return btsig_wire_write(in->sink->out == NULL ? NULL : in->sink->out + cursor->octet, width, raw);
@@ -129,7 +76,7 @@ static btsig_error write_raw(const EncodeInput* in, const EncodeCursor* cursor, 
 
 static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsig_field_descriptor* field,
                                  const FieldRefs* refs, EncodeCursor* cursor) {
-    const btsig_bytes buffer = sink_bytes(in->sink);
+    const btsig_bytes buffer = codec_sink_bytes(in->sink);
     const size_t bits = btsig_wire_bit_width(field->wire.type);
     const size_t width = bits == 0 ? btsig_wire_width(field->wire.type) : 0;
     int64_t raw = 0;
@@ -159,13 +106,13 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
     } else {
         cursor->bit += bits;
     }
-    return accepted(in->sink);
+    return codec_accept(codec_sink_bytes(in->sink));
 }
 
 btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descriptor, const uint8_t* base,
                                 const CodecSink* sink, const MeasuredWire* measured, size_t* produced) {
     const EncodeInput in = {descriptor, base, sink, measured};
-    const btsig_bytes buffer = sink_bytes(sink);
+    const btsig_bytes buffer = codec_sink_bytes(sink);
     EncodeCursor cursor = {0};
     for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
         btsig_field_descriptor field;
@@ -181,10 +128,8 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
             continue;
         }
         btsig_error step;
-        if (field.wire.type == BTSIG_WIRE_UTF8) {
-            step = encode_utf8(&in, &field, &refs, &cursor);
-        } else if (field.wire.type == BTSIG_WIRE_GATT_UUID) {
-            step = encode_uuid(&in, &field, &refs, &cursor);
+        if (field.wire.type == BTSIG_WIRE_UTF8 || field.wire.type == BTSIG_WIRE_GATT_UUID) {
+            step = codec_encode_tail(base, sink, &field, &refs, &cursor.octet);
         } else {
             step = encode_scalar(&in, index, &field, &refs, &cursor);
         }

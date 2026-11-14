@@ -1,4 +1,3 @@
-#include "btsig/types/uuid.h"
 #include "btsig/wire/subbyte.h"
 #include "btsig/wire/word.h"
 
@@ -22,10 +21,6 @@ typedef struct DecodeInput {
     uint8_t* output;
 } DecodeInput;
 
-static btsig_error accepted(btsig_bytes input) {
-    return codec_make_error(BTSIG_OK, NULL, input);
-}
-
 static btsig_error read_raw(btsig_bytes input, const DecodeCursor* cursor, size_t bits, uint8_t wire, int64_t* raw) {
     if (bits == 0) {
         const size_t width = btsig_wire_width(wire);
@@ -43,48 +38,13 @@ static bool refs_usable(const btsig_characteristic_descriptor* descriptor, const
 
 static btsig_error decode_slice(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
                                 const DecodeCursor* cursor) {
-    const int64_t extracted = codec_extract_span(cursor->word, field->wire.bit_offset, field->wire.bit_width);
+    const int64_t extracted =
+        (int64_t)btsig_wire_extract((uint64_t)cursor->word, field->wire.bit_offset, field->wire.bit_width);
     if (!cursor->have_word || !codec_value_accepted(extracted, field, refs->allowed) ||
         (in->output != NULL && !codec_store_member(in->output, field, extracted))) {
         return codec_make_error(cursor->have_word ? BTSIG_OUT_OF_RANGE : BTSIG_INVALID_ARGUMENT, refs->name, in->bytes);
     }
-    return accepted(in->bytes);
-}
-
-static btsig_error decode_utf8(const DecodeInput* in, const btsig_field_descriptor* field, DecodeCursor* cursor) {
-    if (in->output != NULL) {
-        const size_t tail = in->bytes.size - cursor->octet;
-        if (tail != 0) {
-            memcpy(in->output + field->member.offset + sizeof(uint16_t), in->bytes.data + cursor->octet, tail);
-        }
-        const uint16_t length = (uint16_t)tail;
-        memcpy(in->output + field->member.offset, &length, sizeof length);
-    }
-    cursor->octet = in->bytes.size;
-    return accepted(in->bytes);
-}
-
-static btsig_error decode_uuid(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
-                               DecodeCursor* cursor) {
-    const size_t tail = in->bytes.size - cursor->octet;
-    if (tail != BTSIG_UUID16_OCTETS && tail != BTSIG_UUID128_OCTETS) {
-        return codec_make_error(BTSIG_LENGTH_MISMATCH, refs->name, in->bytes);
-    }
-    if (in->output != NULL) {
-        const uint8_t* octets = in->bytes.data + cursor->octet;
-        btsig_uuid uuid;
-        memset(&uuid, 0, sizeof uuid);
-        if (tail == BTSIG_UUID16_OCTETS) {
-            uuid.kind = BTSIG_UUID_KIND_16;
-            uuid.as.u16 = btsig_uuid16_read(octets);
-        } else {
-            uuid.kind = BTSIG_UUID_KIND_128;
-            memcpy(uuid.as.u128, octets, BTSIG_UUID128_OCTETS);
-        }
-        memcpy(in->output + field->member.offset, &uuid, sizeof uuid);
-    }
-    cursor->octet = in->bytes.size;
-    return accepted(in->bytes);
+    return codec_accept(in->bytes);
 }
 
 // The value a sentinel or an out-of-domain raw reading stands for, or OK when the raw value is usable.
@@ -97,7 +57,7 @@ static btsig_error classify_raw(const DecodeInput* in, const btsig_field_descrip
     if (!codec_value_accepted(stored_raw, field, refs->allowed)) {
         return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, in->bytes);
     }
-    return accepted(in->bytes);
+    return codec_accept(in->bytes);
 }
 
 static btsig_error store_raw(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
@@ -111,10 +71,10 @@ static btsig_error store_raw(const DecodeInput* in, const btsig_field_descriptor
         if (in->output != NULL) {
             memcpy(in->output + field->member.offset, &decoded, sizeof decoded);
         }
-        return accepted(in->bytes);
+        return codec_accept(in->bytes);
     }
     const bool stored = in->output == NULL ? codec_member_storable(field) : codec_store_member(in->output, field, raw);
-    return stored ? accepted(in->bytes) : codec_make_error(BTSIG_INVALID_ARGUMENT, refs->name, in->bytes);
+    return stored ? codec_accept(in->bytes) : codec_make_error(BTSIG_INVALID_ARGUMENT, refs->name, in->bytes);
 }
 
 static btsig_error decode_scalar(const DecodeInput* in, size_t index, const btsig_field_descriptor* field,
@@ -153,7 +113,7 @@ static btsig_error decode_scalar(const DecodeInput* in, size_t index, const btsi
     } else {
         cursor->bit += bits;
     }
-    return accepted(in->bytes);
+    return codec_accept(in->bytes);
 }
 
 static btsig_error decode_field(const DecodeInput* in, size_t index, const btsig_field_descriptor* field,
@@ -161,11 +121,8 @@ static btsig_error decode_field(const DecodeInput* in, size_t index, const btsig
     if (field->wire.bit_width != 0) {
         return decode_slice(in, field, refs, cursor);
     }
-    if (field->wire.type == BTSIG_WIRE_UTF8) {
-        return decode_utf8(in, field, cursor);
-    }
-    if (field->wire.type == BTSIG_WIRE_GATT_UUID) {
-        return decode_uuid(in, field, refs, cursor);
+    if (field->wire.type == BTSIG_WIRE_UTF8 || field->wire.type == BTSIG_WIRE_GATT_UUID) {
+        return codec_decode_tail(in->bytes, in->output, field, refs, &cursor->octet);
     }
     return decode_scalar(in, index, field, refs, cursor);
 }
@@ -197,5 +154,5 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
     if (measured->optional && cursor.octet != input.size) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
-    return accepted(input);
+    return codec_accept(input);
 }

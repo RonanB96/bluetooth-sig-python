@@ -1,18 +1,8 @@
+#include "btsig/wire/bitfield.h"
 #include "btsig/wire/subbyte.h"
 #include "btsig/wire/word.h"
 
 #include "internal.h"
-
-uint64_t codec_low_mask(uint8_t width) {
-    if (width == CODEC_WORD_BITS) {
-        return UINT64_MAX;
-    }
-    return ((uint64_t)1 << width) - 1ULL;
-}
-
-int64_t codec_extract_span(int64_t raw, uint8_t offset, uint8_t width) {
-    return (int64_t)(((uint64_t)raw >> offset) & codec_low_mask(width));
-}
 
 // Slice rows follow the flags word they share, so the mask of a word is the union of the rows after it.
 uint64_t codec_reserved_mask(const btsig_characteristic_descriptor* descriptor, size_t index) {
@@ -22,7 +12,7 @@ uint64_t codec_reserved_mask(const btsig_characteristic_descriptor* descriptor, 
         if (!codec_field_load(descriptor, next, &slice) || slice.wire.bit_width == 0) {
             break;
         }
-        mask |= codec_low_mask(slice.wire.bit_width) << slice.wire.bit_offset;
+        mask |= btsig_wire_low_mask(slice.wire.bit_width) << slice.wire.bit_offset;
     }
     return mask;
 }
@@ -94,7 +84,7 @@ static bool slice_is_plain(const btsig_field_descriptor* field) {
 
 static bool slice_domain_fits(const btsig_field_descriptor* field) {
     return slice_storable(field) && field->limits.raw_minimum >= 0 &&
-           (uint64_t)field->limits.raw_maximum <= codec_low_mask(field->wire.bit_width);
+           (uint64_t)field->limits.raw_maximum <= btsig_wire_low_mask(field->wire.bit_width);
 }
 
 // A slice shares the nearest preceding flags word, adds no octets, and may not overlap another slice.
@@ -104,7 +94,7 @@ bool codec_slice_valid(const btsig_characteristic_descriptor* descriptor, size_t
         return false;
     }
     const btsig_wire_spec* slice = &field.wire;
-    if (index == 0 || (size_t)slice->bit_offset + slice->bit_width > CODEC_WORD_BITS) {
+    if (index == 0 || (size_t)slice->bit_offset + slice->bit_width > BTSIG_WIRE_WORD_BITS) {
         return false;
     }
     size_t parent = index - 1U;
@@ -116,7 +106,7 @@ bool codec_slice_valid(const btsig_characteristic_descriptor* descriptor, size_t
         return false;
     }
     const size_t parent_bits = btsig_wire_width(word.wire.type) * BTSIG_WIRE_BITS_PER_OCTET;
-    const uint64_t mask = codec_low_mask(slice->bit_width) << slice->bit_offset;
+    const uint64_t mask = btsig_wire_low_mask(slice->bit_width) << slice->bit_offset;
     if ((size_t)slice->bit_offset + slice->bit_width > parent_bits || (*occupied & mask) != 0 ||
         !slice_domain_fits(&field) || !slice_is_plain(&field)) {
         return false;

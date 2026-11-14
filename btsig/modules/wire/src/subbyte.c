@@ -1,6 +1,6 @@
 #include "btsig/wire/subbyte.h"
 
-#include "btsig/schema/descriptor.h"
+#include "btsig/schema/field.h"
 
 #include <stdbool.h>
 
@@ -23,10 +23,8 @@ size_t btsig_wire_bit_width(uint8_t wire) {
 }
 
 btsig_error btsig_wire_read_bits(const uint8_t* data, size_t size, size_t bit_offset, size_t width, int64_t* raw) {
-    btsig_error error = {0};
     if (raw == NULL || data == NULL || !covers(size, bit_offset, width)) {
-        error.status = BTSIG_INVALID_ARGUMENT;
-        return error;
+        return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }
     uint64_t value = 0;
     for (size_t bit = 0; bit < width; ++bit) {
@@ -37,19 +35,16 @@ btsig_error btsig_wire_read_bits(const uint8_t* data, size_t size, size_t bit_of
         }
     }
     *raw = (int64_t)value;
-    return error;
+    return btsig_error_from_status(BTSIG_OK);
 }
 
 btsig_error btsig_wire_write_bits(uint8_t* out, size_t out_size, size_t bit_offset, size_t width, int64_t raw) {
-    btsig_error error = {0};
     if (out == NULL || !covers(out_size, bit_offset, width)) {
-        error.status = BTSIG_INVALID_ARGUMENT;
-        return error;
+        return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }
     const int64_t limit = (int64_t)1 << width;
     if (raw < 0 || raw >= limit) {
-        error.status = BTSIG_OUT_OF_RANGE;
-        return error;
+        return btsig_error_from_status(BTSIG_OUT_OF_RANGE);
     }
     for (size_t bit = 0; bit < width; ++bit) {
         if ((raw & ((int64_t)1 << bit)) == 0) {
@@ -59,5 +54,5 @@ btsig_error btsig_wire_write_bits(uint8_t* out, size_t out_size, size_t bit_offs
         out[index / BTSIG_WIRE_BITS_PER_OCTET] =
             (uint8_t)(out[index / BTSIG_WIRE_BITS_PER_OCTET] | (uint8_t)(1U << (index % BTSIG_WIRE_BITS_PER_OCTET)));
     }
-    return error;
+    return btsig_error_from_status(BTSIG_OK);
 }

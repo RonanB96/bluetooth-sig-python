@@ -4,12 +4,11 @@
 // Private to the codec units. Each unit owns one concern; see the file named beside each group.
 
 #include "btsig/codec/codec.h"
+#include "btsig/wire/bitfield.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#define CODEC_WORD_BITS 64U
 
 // Wire layout of one descriptor.
 typedef struct MeasuredWire {
@@ -41,10 +40,15 @@ typedef struct CodecSink {
 // error.c
 btsig_error codec_make_error(btsig_status status, const char* field, btsig_bytes bytes);
 btsig_error codec_annotate(btsig_error error, const char* field, btsig_bytes bytes);
+// A successful result that carries `bytes`.
+btsig_error codec_accept(btsig_bytes bytes);
+
+// The destination as a span, for results that report it.
+static inline btsig_bytes codec_sink_bytes(const CodecSink* sink) {
+    return (btsig_bytes){sink->out, sink->size};
+}
 
 // bits.c: bit slices that share a flags word.
-uint64_t codec_low_mask(uint8_t width);
-int64_t codec_extract_span(int64_t raw, uint8_t offset, uint8_t width);
 uint64_t codec_reserved_mask(const btsig_characteristic_descriptor* descriptor, size_t index);
 btsig_status codec_separate_reserved(int64_t raw, const btsig_field_descriptor* field, uint64_t reserved,
                                      int64_t* stored);
@@ -80,7 +84,14 @@ bool codec_member_storable(const btsig_field_descriptor* field);
 bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int64_t raw);
 btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, int64_t* raw);
 
-// decode.c and encode.c: one pass over every field.
+// tail.c: counted UTF-8 and UUID members occupying the remaining octets.
+// Called after layout and member validation; a null output or non-writing sink validates without copying.
+btsig_error codec_decode_tail(btsig_bytes input, uint8_t* output, const btsig_field_descriptor* field,
+                              const FieldRefs* refs, size_t* octet);
+btsig_error codec_encode_tail(const uint8_t* base, const CodecSink* sink, const btsig_field_descriptor* field,
+                              const FieldRefs* refs, size_t* octet);
+
+// decode.c and encode.c: scalar conversion and one pass over every field.
 // A null `output` validates the input and writes nothing.
 btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
                                 const MeasuredWire* measured, uint8_t* output);

@@ -27,10 +27,6 @@ static btsig_table_ref read_table_ref(const uint8_t* octets) {
     return (btsig_table_ref){(uint16_t)read_le(octets, 2), (uint16_t)read_le(octets + 2, 2)};
 }
 
-static bool is_signed(uint8_t type) {
-    return type >= BTSIG_WIRE_SINT8 && type <= BTSIG_WIRE_SINT32;
-}
-
 // Every bit pattern of the wire value, or of the slice when the row is one. The generator omits a stored range
 // exactly when it equals this domain, so the two must agree.
 bool codec_wire_domain(uint8_t type, uint8_t slice_width, int64_t* minimum, int64_t* maximum) {
@@ -46,16 +42,16 @@ bool codec_wire_domain(uint8_t type, uint8_t slice_width, int64_t* minimum, int6
     if (bits == 0) {
         bits = btsig_wire_width(type) * BTSIG_WIRE_BITS_PER_OCTET;
     }
-    if (bits == 0 || bits > CODEC_WORD_BITS) {
+    if (bits == 0 || bits > BTSIG_WIRE_WORD_BITS) {
         return false;
     }
-    if (is_signed(type) && slice_width == 0) {
+    if (btsig_wire_is_signed(type) && slice_width == 0) {
         *minimum = -(int64_t)(((uint64_t)1 << (bits - 1U)));
         *maximum = (int64_t)(((uint64_t)1 << (bits - 1U)) - 1U);
         return true;
     }
     // A uint64 maximum does not fit the signed raw value the codec holds.
-    *maximum = bits >= CODEC_WORD_BITS ? INT64_MAX : (int64_t)(((uint64_t)1 << bits) - 1U);
+    *maximum = bits >= BTSIG_WIRE_WORD_BITS ? INT64_MAX : (int64_t)btsig_wire_low_mask((uint8_t)bits);
     return true;
 }
 

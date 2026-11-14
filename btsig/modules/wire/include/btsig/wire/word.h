@@ -13,6 +13,9 @@ extern "C" {
 // Octet width of one wire value. Zero means the enumerator is not a known width.
 size_t btsig_wire_width(uint8_t wire);
 
+// True for the sint8, sint16, sint24 and sint32 wire types.
+bool btsig_wire_is_signed(uint8_t wire);
+
 // Little-endian word in `data` (Core Specification 6.3, Volume 1, Part E, Section 2.9).
 // BTSIG_INVALID_ARGUMENT when the buffer is shorter than the width, the width is unknown or above 8, or a
 // pointer is null.

@@ -1,22 +1,16 @@
+#include "btsig/wire/decimal.h"
+
 #include <math.h>
 
 #include "internal.h"
 
-static const double decimal_radix = 10.0;
 static const double binary_radix = 2.0;
 
 static double apply_decimal(double value, int8_t exponent) {
-    double decade = 1.0;
     if (exponent >= 0) {
-        for (int8_t step = 0; step < exponent; ++step) {
-            decade *= decimal_radix;
-        }
-        return value * decade;
+        return value * btsig_wire_decade((uint32_t)exponent);
     }
-    for (int8_t step = exponent; step < 0; ++step) {
-        decade *= decimal_radix;
-    }
-    return value / decade;
+    return value / btsig_wire_decade((uint32_t)-exponent);
 }
 
 static double apply_binary(double value, int8_t exponent) {

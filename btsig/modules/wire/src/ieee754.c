@@ -17,22 +17,16 @@ static uint32_t bits_from_binary32(float value) {
 
 btsig_error btsig_wire_decode_binary32(int64_t raw, double* value) {
     if (value == NULL) {
-        btsig_error invalid = {0};
-        invalid.status = BTSIG_INVALID_ARGUMENT;
-        return invalid;
+        return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }
     *value = (double)binary32_from_bits((uint32_t)raw);
-    btsig_error ok = {0};
-    return ok;
+    return btsig_error_from_status(BTSIG_OK);
 }
 
 btsig_error btsig_wire_encode_binary32(double value, int64_t* raw) {
     if (raw == NULL) {
-        btsig_error invalid = {0};
-        invalid.status = BTSIG_INVALID_ARGUMENT;
-        return invalid;
+        return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }
     *raw = (int64_t)bits_from_binary32((float)value);
-    btsig_error ok = {0};
-    return ok;
+    return btsig_error_from_status(BTSIG_OK);
 }
