@@ -247,6 +247,44 @@ The library does not open a connection.
 - **REF-008**: `archived/python-lib/` for the former Python package.
 - **REF-009**: `.tmp/plan.md` for the remaining coverage execution table.
 
+## ADR-016: Typed public structs over a compact field table
+
+Accepted | **Proposed** | Rejected | Superseded | Deprecated
+
+**Date**: 2026-11-14
+
+### Context
+
+The public API must be type safe, while the generated field table stays small data. 162 generated field rows use these concerns: name 162, range 144, unit 73, scale 72, sentinels 27, utf8 19, bit slice 16, allowed 12, flag mask 11. About 253 of roughly 260 "Present if" conditions test one flag bit. Nine characteristics have arrays or variable length.
+
+### Decision
+
+1. Each characteristic has its own struct with real member types and typed decode and encode functions. No caller-visible `int64_t` intermediate.
+2. The internal table holds a small base row per field. Optional concerns (unit, scale, sentinels, allowed values, UTF-8, bit slice, flag mask, presence, repeat) are paid for only by the fields that use them. The generator is the only writer.
+3. Presence is a flag rule: flags field index, set or clear, mask. Conditions on a field value or on another characteristic stay overrides.
+4. Repeat is a kind (`TO_END`, `COUNTED`) plus `element_max`. Opcode-dependent control-point layouts stay overrides.
+5. Encode writes an optional field only when the flags word in the struct says it is present. In `heart_rate_measurement`, bit 0 selects between an 8-bit and a 16-bit rate field, so presence cannot be a separate caller input. Checked against all 41 characteristics that contain "Present if": 36 gate conditional fields on bits of the leading `Flags` or `Presence Flags` field (`recipe_parameters` among them also has a two-bit form and a Cooking Process Type condition, which stay an override). Four test the CGM Feature `E2E-CRC Supported` bit and one tests the Field Selector value; those five stay overrides under decision 3.
+6. UUID types are `btsig_uuid16`, `btsig_uuid128`, `btsig_uuid_kind` and `btsig_uuid`, where `btsig_uuid` holds its bytes inline (`kind` plus `union { uint16_t u16; uint8_t u128[16]; }`), with no pointers. A 16-bit UUID is exactly 2 octets and a 128-bit UUID exactly 16 (Core 6.3, Vol 3 Part B, 2.5.4). The Characteristic Value is little-endian unless the characteristic specification defines otherwise (Core 6.3, Vol 3 Part G, 2.4), so UUID octets are read and written least significant octet first.
+7. UUID decode keeps the wire size (2 or 16 octets as received). `btsig_uuid_equal` expands a 16-bit UUID onto the Bluetooth_Base_UUID `00000000-0000-1000-8000-00805F9B34FB` before comparing.
+
+### Consequences
+
+- **POS-013**: Callers see typed members. The table cost scales with the concerns each field uses.
+- **NEG-011**: Layout becomes a cursor walk once presence lands, so `layout.c` and `decode.c` change substantially and decode cost is unmeasured.
+- **NEG-012**: Prose "Present if bit N of Flags" must be parsed; any unrecognised form must fail loudly.
+- **NEG-013**: Presence alone unblocks little. With "0 or N" sizes accepted, 1 of the 21 `fixed_size` characteristics generates; 16 then fail on an absent range and 4 on mutually exclusive variant fields that share a name.
+- **NEG-014**: Decided: a field with no stated range has no range check beyond its wire type, handled by the generator without overrides. Mutually exclusive variant fields are derived by the generator: fields gated on the same flags bit with value 0 and value 1 pair by position, and each pair becomes one member whose unit, wire type and range follow the flag. Names must match after removing the final parenthetical, else generation fails. All 6 corpus cases pass. After decode an absent member is zero-filled and the flags word is the validity indicator.
+- **NEG-015**: UUID octets follow the `uint16` and `uint128` Data Types that `object_type.yaml` names for `gatt_uuid`, which are little-endian (Core 6.3, Vol 1, Part E, 2.9). The 128-bit octets are stored in wire order. No Core example gives a UUID byte sequence, so `tests/tools/gss_ir/uuid_probe.c` fixes the 0x180D vector (`0D 18`) from that rule.
+
+### Alternatives Considered
+
+- **ALT-019**: **Description**: Normalise decoded UUIDs to 16 bits when they sit on the SIG base. **Rejection Reason**: Loses the received wire size.
+- **ALT-020**: **Description**: A caller-supplied presence indicator decides what encode writes. **Rejection Reason**: Can disagree with the flags word that is also on the wire.
+
+### References
+
+- **REF-010**: `.tmp/plan.md`, Story E.
+
 ## Superseded records
 
 ADR-001 to ADR-011 are **Superseded** by ADR-012. They described the Python runtime and are not the codec contract.
