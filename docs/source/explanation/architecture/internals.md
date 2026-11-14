@@ -11,11 +11,15 @@ generated/errors.json      normaliser failures
 
 `btsig/CMakeLists.txt` defines `btsig::btsig`. Each subdirectory adds its sources.
 
+The codec's `decode.c` and `encode.c` own scalar conversion and field traversal; `tail.c` owns UTF-8 and UUID tail copying. The wire module's `bitfield.h` provides the shared mask, extract, sign-extend and two's complement helpers that the codec, `word.c` and the medical-float units use. `medfloat.c` owns the medical-float formats and decimal arithmetic, with conversion in `medfloat_decode.c` and `medfloat_encode.c`.
+
+Schema `field.h` defines resolved field types, `concern.h` defines stored rows and concern-data encoding, and `descriptor.h` defines characteristic tables, identity and layout. Including `descriptor.h` provides all three.
+
 ## Call
 
 `btsig_decode_<name>` / `btsig_encode_<name>` call `btsig_codec_decode` / `btsig_codec_encode` with the descriptor and `sizeof` the struct. Failure returns `btsig_error`.
 
-Member types: ADR-013. `codec.c` copies UTF-8 octets and does not reject an invalid sequence (`.tmp/plan.md` story B).
+Member types: ADR-013. `tail.c` copies UTF-8 octets and does not reject an invalid sequence (`.tmp/plan.md` story B).
 
 Generated units `_Static_assert` schema version, struct size, member offsets, and enum width.
 
