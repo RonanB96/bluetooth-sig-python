@@ -10,7 +10,7 @@ from tools.gss_ir.generate import generate_characteristics
 from tools.gss_ir.normalise import Unsupported, iter_characteristic_paths, normalise_identifier, normalise_path
 from tools.gss_ir.normalise.special_cases import special_cases
 from tools.gss_ir.normalise.wire_type import integer_domain
-from tools.gss_ir.v1 import ValueSet, WireType
+from tools.gss_ir.v1 import ValueSet, WireType, decode_ir, encode_ir
 
 ROOT = Path(__file__).resolve().parents[3]
 CHARACTERISTICS = ROOT / "tools/gss_ir/characteristics.json"
@@ -24,20 +24,40 @@ _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list": "struct_ref",
     "org.bluetooth.characteristic.object_type": "wire_type",
     "org.bluetooth.characteristic.preferred_units": "wire_type",
+    "org.bluetooth.characteristic.temperature_type": "named_values",
     "org.bluetooth.characteristic.time_exponential_8": "range",
     "org.bluetooth.characteristic.udi_for_medical_devices": "utf8",
     "org.bluetooth.characteristic.volume_flow": "range",
 }
+_PACKED_REMAINDERS = {
+    "battery_level_status": ("fixed_size", "size '0 or 2' is not a single integer"),
+    "blood_pressure_record": ("range", "range is absent"),
+    "cycling_power_vector": ("struct_ref", "struct reference does not name a characteristic"),
+    "elapsed_time": ("range", "range is absent"),
+    "location_and_speed": ("fixed_size", "size '0 or 2' is not a single integer"),
+    "navigation": ("range", "range is absent"),
+    "position_quality": ("fixed_size", "size '0 or 1' is not a single integer"),
+}
 
 
-def test_temperature_type_is_an_enumeration() -> None:
-    result = normalise_identifier("org.bluetooth.characteristic.temperature_type")
+def test_body_sensor_location_is_an_enumeration() -> None:
+    result = normalise_identifier("org.bluetooth.characteristic.body_sensor_location")
 
     assert not isinstance(result, Unsupported)
     field = result.fields[0]
     assert field.value_set is ValueSet.ENUMERATION
-    assert ("armpit", 1) in {(item.name, item.value) for item in field.enumerators}
-    assert all(item.value <= 9 for item in field.enumerators)
+    assert ("chest", 1) in {(item.name, item.value) for item in field.enumerators}
+    assert all(item.value <= 6 for item in field.enumerators)
+
+
+def test_temperature_type_dangling_table_reference_is_rejected() -> None:
+    result = normalise_identifier("org.bluetooth.characteristic.temperature_type")
+
+    assert isinstance(result, Unsupported)
+    assert result.rule == "named_values"
+    assert result.detail == (
+        "missing value table org.bluetooth.characteristic.temperature_type/field/temperature_text_description"
+    )
 
 
 def test_glucose_feature_bits_are_single_bit_flags() -> None:
@@ -54,29 +74,45 @@ def test_glucose_feature_bits_are_single_bit_flags() -> None:
     assert all(mask < (1 << 11) for mask in masks)
 
 
-def test_packed_bit_group_stays_an_integer() -> None:
+def test_packed_bit_group_is_a_named_slice() -> None:
     result = normalise_identifier("org.bluetooth.characteristic.weight_scale_feature")
 
     assert not isinstance(result, Unsupported)
-    assert result.fields[0].value_set is None
+    assert len(result.fields) == 4
+    group = result.fields[1]
+    assert group.name == "weight_measurement_resolution"
+    assert group.bit_offset == 3
+    assert group.bit_width == 4
+    assert group.value_set is ValueSet.ENUMERATION
+    assert [item.value for item in group.enumerators] == list(range(8))
 
 
-def test_glucose_feature_boolean_uses_the_full_bit_domain() -> None:
+def test_glucose_feature_keeps_reserved_bits_in_a_small_integer() -> None:
     result = normalise_identifier("org.bluetooth.characteristic.glucose_feature")
 
     assert not isinstance(result, Unsupported)
-    assert len(result.fields) == 1
+    assert len(result.fields) == 2
     field = result.fields[0]
     assert field.wire_type is WireType.BOOLEAN16
+    assert field.value_set is ValueSet.FLAGS
     assert field.minimum == 0
     assert field.maximum == 0xFFFF
+    reserved = result.fields[1]
+    assert reserved.name == "glucose_feature_reserved"
+    assert reserved.wire_type is WireType.UINT8
+    assert reserved.bit_offset == 11
+    assert reserved.bit_width == 5
+    assert reserved.minimum == 0
+    assert reserved.maximum == 31
+    assert reserved.value_set is None
 
 
-def test_location_and_speed_stops_on_variable_size() -> None:
-    result = normalise_identifier("org.bluetooth.characteristic.location_and_speed")
-
-    assert isinstance(result, Unsupported)
-    assert result.rule == "fixed_size"
+def test_packed_word_remainders_stop_on_later_capabilities() -> None:
+    for name, (rule, detail) in _PACKED_REMAINDERS.items():
+        result = normalise_identifier(f"org.bluetooth.characteristic.{name}")
+        assert isinstance(result, Unsupported)
+        assert result.rule == rule
+        assert result.detail == detail
 
 
 def test_last_name_is_a_variable_utf8_value() -> None:
@@ -182,6 +218,22 @@ def test_regeneration_is_deterministic(tmp_path: Path) -> None:
     assert first_cpp == second_cpp
 
 
+def test_generation_starts_from_clean_output_directories(tmp_path: Path) -> None:
+    stale_ir = tmp_path / "generated/ir/1/org.bluetooth.characteristic.temperature_type.json"
+    stale_code = tmp_path / "btsig/generated/temperature_type/src/temperature_type.c"
+    kept = tmp_path / "btsig/generated/.clang-tidy"
+    for path in (stale_ir, stale_code, kept):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("stale", encoding="utf-8")
+
+    generate_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
+    emit_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
+
+    assert not stale_ir.exists()
+    assert not stale_code.parent.parent.exists()
+    assert kept.read_text(encoding="utf-8") == "stale"
+
+
 def test_blacklist_is_skipped_and_failures_are_recorded(tmp_path: Path) -> None:
     blacklist = tmp_path / "blacklist.json"
     blacklist.write_text(json.dumps(["org.bluetooth.characteristic.temperature"]), encoding="utf-8")
@@ -200,9 +252,10 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     generated = generate_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
     emitted = emit_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
     ir_paths = [path for path in generated if path.startswith("generated/ir/")]
-    c_paths = [path for path in emitted if path.endswith(".c")]
+    c_paths = [path for path in emitted if path.endswith(".c") and not path.endswith("/enumerations.c")]
     assert len(ir_paths) >= 30
     assert len(c_paths) == len(ir_paths)
+    assert "btsig/generated/enumerations/include/btsig/enumerations.h" in emitted
     assert not any(path.endswith((".cpp", ".hpp")) for path in emitted)
     for path in c_paths:
         text = emitted[path].decode()
@@ -214,6 +267,7 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     source = emitted["btsig/generated/temperature/src/temperature.c"].decode()
     header = emitted["btsig/generated/temperature/include/btsig/temperature.h"].decode()
     range_header = emitted["btsig/generated/temperature_range/include/btsig/temperature_range.h"].decode()
+    high_voltage_header = emitted["btsig/generated/high_voltage/include/btsig/high_voltage.h"].decode()
 
     assert "btsig_codec_decode(" in source
     assert "btsig_codec_encode(" in source
@@ -228,8 +282,41 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "_Static_assert" in source
     assert "btsig_decode_temperature" in header
     assert "btsig_encode_temperature" in header
+    assert "@file temperature.h" in header
+    assert "The Temperature characteristic is used to represent a temperature." in header
+    assert "Unit is degrees Celsius with a resolution of 0.01 degrees Celsius." in header
+    assert "@brief Decode temperature characteristic data." in header
+    assert "@brief Encode temperature characteristic data." in header
+    assert "@param[in] input Characteristic data to decode." in header
+    assert "@param[in] context Reserved; may be NULL." in header
+    assert "@param[out] value Decoded value." in header
+    assert "@param[in] value Value to encode." in header
+    assert "@param[out] out Buffer receiving characteristic data." in header
+    assert "@param[in] out_size Buffer capacity in bytes." in header
+    assert "@param[out] written Number of bytes written on success." in header
+    assert "@warning Discard the output on failure; it may be incomplete." in header
+    assert "@return @ref btsig_error with status @ref BTSIG_OK on success." in header
+    api_comments = header[header.index(" * @brief Decode ") :]
+    assert "wire" not in api_comments
+    assert "octets" not in api_comments
+    assert "@par Status codes" not in api_comments
+    assert "@pre" not in api_comments
+    assert "@note" not in api_comments
+    assert "must not be NULL" not in api_comments
+    assert (
+        "@brief The Temperature characteristic is used to represent a temperature.\n"
+        " *\n"
+        " * The structure of this characteristic is defined below."
+    ) in header
     assert "typedef struct btsig_temperature " in header
     assert "double temperature" in header
+    assert "Refer to Temperature characteristic in \\\\autoref" in range_header
+    assert "@file high_voltage.h" in high_voltage_header
+    assert (
+        "The High Voltage characteristic is used to represent a measure of positive electric potential difference."
+        in high_voltage_header
+    )
+    assert "Unit is volt with a resolution of 1/64V." in high_voltage_header
     assert "btsig_decode_temperature_range" in range_header
     assert "double minimum" in range_header
     assert "double maximum" in range_header
@@ -242,14 +329,14 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "uint16_t size;" in fixed_string
     assert "uint8_t data[16];" in fixed_string
     assert "uint8_t data[120];" in object_name
-    temperature_type = emitted["btsig/generated/temperature_type/include/btsig/temperature_type.h"].decode()
-    temperature_source = emitted["btsig/generated/temperature_type/src/temperature_type.c"].decode()
-    assert "enum btsig_temperature_type_description {" in temperature_type
-    assert "typedef uint" not in temperature_type
-    assert "typedef enum" not in temperature_type
-    assert "BTSIG_TEMPERATURE_TYPE_DESCRIPTION_ARMPIT = 1" in temperature_type
-    assert "enum btsig_temperature_type_description temperature_type_description" in temperature_type
-    assert "sizeof(enum btsig_temperature_type_description) == 4" in temperature_source
+    body_sensor = emitted["btsig/generated/body_sensor_location/include/btsig/body_sensor_location.h"].decode()
+    body_sensor_source = emitted["btsig/generated/body_sensor_location/src/body_sensor_location.c"].decode()
+    assert "enum btsig_body_sensor_location_value {" in body_sensor
+    assert "typedef uint" not in body_sensor
+    assert "typedef enum" not in body_sensor
+    assert "BTSIG_BODY_SENSOR_LOCATION_VALUE_CHEST = 1" in body_sensor
+    assert "enum btsig_body_sensor_location_value body_sensor_location" in body_sensor
+    assert "sizeof(enum btsig_body_sensor_location_value) == 4" in body_sensor_source
     glucose = emitted["btsig/generated/glucose_feature/include/btsig/glucose_feature.h"].decode()
     assert "enum btsig_glucose_feature_value {" in glucose
     assert "BTSIG_GLUCOSE_FEATURE_VALUE_LOW_BATTERY_DETECTION_DURING_MEASUREMENT = 1U << 0" in glucose
@@ -258,3 +345,21 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "1U << 11" not in glucose
     assert source.startswith("// Generated by `python -m tools.gss_ir.emit_cpp ")
     assert "Do not edit." in source
+
+
+def test_emitted_descriptions_escape_doxygen_commands(tmp_path: Path) -> None:
+    document = normalise_identifier("org.bluetooth.characteristic.temperature")
+    assert not isinstance(document, Unsupported)
+    payload = json.loads(encode_ir(document))
+    payload["description"] = "Summary @literal.\nDetails include \\autoref{section} and */."
+    payload["fields"][0]["description"] = "Field @note with \\reference and */."
+    ir_path = tmp_path / "generated/ir/1/org.bluetooth.characteristic.temperature.json"
+    ir_path.parent.mkdir(parents=True)
+    ir_path.write_bytes(encode_ir(decode_ir(json.dumps(payload).encode("utf-8"))))
+
+    emitted = emit_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
+    header = emitted["btsig/generated/temperature/include/btsig/temperature.h"].decode()
+
+    assert "@brief Summary \\@literal.\n *\n" in header
+    assert r"Details include \\autoref{section} and *&#47;." in header
+    assert r"@brief Field \@note with \\reference and *&#47;." in header
