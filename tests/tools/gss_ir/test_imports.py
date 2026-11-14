@@ -36,7 +36,7 @@ def _role(path: Path) -> str:
         return "normaliser"
     if relative.endswith("/generate.py") or relative.endswith("/enum_types.py"):
         return "generator"
-    if relative.endswith("/emit_cpp.py"):
+    if relative.endswith("/emit_cpp.py") or relative.startswith("tools/gss_ir/emission/"):
         return "emitter"
     if relative == "tools/__init__.py":
         return "tools"
