@@ -15,16 +15,11 @@ from tools.gss_ir.sources.overrides import (
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def test_checked_in_overrides_have_no_gss_document() -> None:
+def test_no_handwritten_overrides_remain() -> None:
     override_ids = handwritten_override_ids(ROOT / "btsig/override")
     overlaps = handwritten_gss_overlaps(override_ids, gss_characteristic_ids(ROOT / "bluetooth_sig/gss"))
 
-    assert override_ids == (
-        "org.bluetooth.characteristic.gap.device_name",
-        "org.bluetooth.characteristic.protocol_mode",
-        "org.bluetooth.characteristic.gatt.service_changed",
-        "org.bluetooth.characteristic.volume_state",
-    )
+    assert override_ids == ()
     assert overlaps == ()
     assert warn_handwritten_gss_overlaps(ROOT) == ()
 

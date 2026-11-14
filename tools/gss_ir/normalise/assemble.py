@@ -42,6 +42,8 @@ from .wire_type import implicit_raw_domain, integer_domain, outside_wire_detail,
 
 CHARACTERISTIC_UUID_RULE = "characteristic_uuid"
 _GSS_DIRECTORY = Path("bluetooth_sig/gss")
+# Characteristic documents for identifiers the SIG GSS repository lacks, or that need replacing.
+_SUPPLEMENT_DIRECTORY = Path("tools/gss_ir/gss_supplement")
 _CHARACTERISTIC_UUIDS = Path("bluetooth_sig/assigned_numbers/uuids/characteristic_uuids.yaml")
 _UNIT_UUIDS = Path("bluetooth_sig/assigned_numbers/uuids/units.yaml")
 _TABLE_REFERENCE = re.compile(
@@ -496,6 +498,9 @@ def normalise_identifier(identifier: str, *, root: Path | None = None) -> IrDocu
 def iter_characteristic_paths(root: Path | None = None) -> tuple[Path, ...]:
     """Return characteristic YAML paths in path order.
 
+    A document in ``tools/gss_ir/gss_supplement`` replaces the SIG document of the
+    same file name and adds a characteristic the SIG repository lacks.
+
     Args:
         root: Repository root.
 
@@ -503,4 +508,7 @@ def iter_characteristic_paths(root: Path | None = None) -> tuple[Path, ...]:
         Sorted paths of ``org.bluetooth.characteristic.*.yaml``.
     """
     repo = repository_root() if root is None else root
-    return tuple(sorted((repo / _GSS_DIRECTORY).glob("org.bluetooth.characteristic.*.yaml")))
+    pattern = "org.bluetooth.characteristic.*.yaml"
+    documents = {path.name: path for path in (repo / _GSS_DIRECTORY).glob(pattern)}
+    documents.update({path.name: path for path in (repo / _SUPPLEMENT_DIRECTORY).glob(pattern)})
+    return tuple(sorted(documents.values()))

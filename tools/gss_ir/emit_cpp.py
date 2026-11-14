@@ -165,6 +165,11 @@ def _load_blacklist(path: Path) -> frozenset[str]:
     return frozenset(loaded)
 
 
+def _short_name(identifier: str) -> str:
+    # A dotted SIG group such as ``gap.`` joins with ``_``, as enumeration type names already do.
+    return identifier.removeprefix("org.bluetooth.characteristic.").replace("-", "_").replace(".", "_")
+
+
 def _pascal(name: str) -> str:
     return "".join(part[:1].upper() + part[1:] for part in name.split("_") if part)
 
@@ -254,14 +259,14 @@ def _enum_names(documents: tuple[IrDocument, ...]) -> tuple[dict[tuple[str, str]
     """
     grouped: dict[tuple[str, tuple[tuple[str, int], ...]], list[tuple[str, str, str]]] = {}
     for document in documents:
-        short = document.identifier.removeprefix("org.bluetooth.characteristic.")
+        short = _short_name(document.identifier)
         for field in document.fields:
             if field.value_set is None:
                 continue
             key = (field.value_set.value, tuple((item.name, item.value) for item in field.enumerators))
             candidate = f"btsig_{_snake_pascal(_enum_type(field.name, _pascal(short)))}"
             grouped.setdefault(key, []).append((document.identifier, field.name, candidate))
-    reserved = {f"btsig_{document.identifier.removeprefix('org.bluetooth.characteristic.')}" for document in documents}
+    reserved = {f"btsig_{_short_name(document.identifier)}" for document in documents}
     try:
         ordered = tuple((key, tuple(uses)) for key, uses in sorted(grouped.items(), key=lambda item: item[0]))
         names = assign_enumeration_names(ordered, reserved)
@@ -279,7 +284,7 @@ def _layout(
     enum_names: dict[tuple[str, str], str],
     shared_enums: frozenset[str],
 ) -> _Characteristic:
-    short = document.identifier.removeprefix("org.bluetooth.characteristic.")
+    short = _short_name(document.identifier)
     pascal_name = _pascal(short)
     offset = 0
     max_align = 1

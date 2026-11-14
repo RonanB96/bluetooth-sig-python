@@ -20,7 +20,7 @@ Member types: ADR-013. `codec.c` copies UTF-8 octets and does not reject an inva
 
 Generated units `_Static_assert` schema version, struct size, member offsets, and enum width.
 
-Overrides: `device_name`, `protocol_mode`, `service_changed`, `volume_state`.
+Supplement documents in `tools/gss_ir/gss_supplement/` (`gap.device_name`, `protocol_mode`, `gatt.service_changed`, `volume_state`) cover characteristics the SIG GSS repository lacks; each cites its specification section.
 
 ## Regenerate
 
