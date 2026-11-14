@@ -40,6 +40,11 @@
     "detail": "unsupported wire type 'uint16 [1-256]'"
   },
   {
+    "identifier": "org.bluetooth.characteristic.temperature_type",
+    "rule": "named_values",
+    "detail": "missing value table org.bluetooth.characteristic.temperature_type/field/temperature_text_description"
+  },
+  {
     "identifier": "org.bluetooth.characteristic.time_exponential_8",
     "rule": "range",
     "detail": "endpoints do not fit uint8"

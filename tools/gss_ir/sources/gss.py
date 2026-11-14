@@ -49,6 +49,8 @@ class GssCharacteristic:
     fields: tuple[GssField, ...]
     source_path: str
     value_tables: tuple[GssValueTable, ...] = ()
+    # Every name under ``fields``, including definitions that carry prose and no values.
+    defined_names: tuple[str, ...] = ()
 
 
 def _require_text(value: object, location: str) -> str:
@@ -122,6 +124,15 @@ def _read_value_tables(body: dict[str, object]) -> tuple[GssValueTable, ...]:
     return tuple(tables)
 
 
+def _read_defined_names(body: dict[str, object]) -> tuple[str, ...]:
+    raw_fields = body.get("fields")
+    if not isinstance(raw_fields, list):
+        return ()
+    return tuple(
+        entry["name"].strip() for entry in raw_fields if isinstance(entry, dict) and isinstance(entry.get("name"), str)
+    )
+
+
 def _read_field(value: object, index: int) -> GssField:
     if not isinstance(value, dict):
         raise GssSourceError(f"structure entry {index} must be a mapping")
@@ -166,4 +177,5 @@ def read_characteristic(path: Path, *, source_path: str) -> GssCharacteristic:
         fields=tuple(_read_field(entry, index) for index, entry in enumerate(structure)),
         source_path=source_path,
         value_tables=_read_value_tables(body),
+        defined_names=_read_defined_names(body),
     )

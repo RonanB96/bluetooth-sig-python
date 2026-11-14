@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -43,6 +44,9 @@ CHARACTERISTIC_UUID_RULE = "characteristic_uuid"
 _GSS_DIRECTORY = Path("bluetooth_sig/gss")
 _CHARACTERISTIC_UUIDS = Path("bluetooth_sig/assigned_numbers/uuids/characteristic_uuids.yaml")
 _UNIT_UUIDS = Path("bluetooth_sig/assigned_numbers/uuids/units.yaml")
+_TABLE_REFERENCE = re.compile(
+    r"\\autoref\{sec:(org\.bluetooth\.characteristic\.[A-Za-z0-9_.-]+)/field/([A-Za-z0-9_-]+)\}"
+)
 
 
 def repository_root() -> Path:
@@ -112,6 +116,7 @@ def _utf8_field(raw: GssField, utf8: Utf8Type, units: dict[str, int]) -> ScalarF
         wire_type=WireType.UTF8,
         minimum=0,
         maximum=0,
+        description=raw.description,
         unit=unit,
         sentinels=sentinels,
         utf8_capacity=sized,
@@ -156,6 +161,7 @@ def _subbyte_field(raw: GssField, wire: WireType, units: dict[str, int]) -> Scal
         wire_type=wire,
         minimum=minimum,
         maximum=maximum,
+        description=raw.description,
         transform=transform,
         unit=unit,
         sentinels=sentinels,
@@ -212,6 +218,7 @@ def _scalar(
         wire_type=wire,
         minimum=minimum,
         maximum=maximum,
+        description=raw.description,
         transform=transform,
         unit=unit,
         sentinels=sentinels,
@@ -247,6 +254,7 @@ def _struct_field(
         wire_type=copied.wire_type,
         minimum=copied.minimum,
         maximum=copied.maximum,
+        description=raw.description,
         transform=copied.transform,
         unit=copied.unit,
         sentinels=copied.sentinels,
@@ -278,6 +286,55 @@ def _require_wire_fit(field: ScalarField) -> ScalarField | Unsupported:
     return field
 
 
+def _defined(names: tuple[str, ...]) -> frozenset[str]:
+    return frozenset(name for name in (parse_field_name(item) for item in names) if not isinstance(name, Unsupported))
+
+
+def _resolve_value_table(
+    raw: GssField,
+    tables: dict[str, GssValueTable],
+    defined: frozenset[str],
+    *,
+    identifier: str,
+    root: Path,
+) -> GssValueTable | Unsupported | None:
+    """Find the value table a structure entry names.
+
+    An explicit ``/field/`` reference selects that definition, which may sit in
+    another characteristic. A definition without values is prose and yields no
+    table. A reference to a name no definition carries is unsupported.
+    """
+    targets = set(_TABLE_REFERENCE.findall(raw.description))
+    if len(targets) > 1:
+        return Unsupported(rule="named_values", detail=f"{raw.field} has ambiguous table references")
+    if not targets:
+        name = parse_field_name(raw.field)
+        return None if isinstance(name, Unsupported) else tables.get(name)
+    target, slug = next(iter(targets))
+    name = parse_field_name(slug)
+    if isinstance(name, Unsupported):
+        return Unsupported(rule="named_values", detail=name.detail)
+    if target != identifier:
+        path = root / _GSS_DIRECTORY / f"{target}.yaml"
+        try:
+            source = read_characteristic(path, source_path=_relative(path, root))
+        except (GssSourceError, OSError) as error:
+            return Unsupported(rule="named_values", detail=f"table target {target}: {error}")
+        if source.identifier != target:
+            return Unsupported(rule="named_values", detail=f"table target identifier mismatch: {target}")
+        indexed = _value_tables(source.value_tables)
+        if isinstance(indexed, Unsupported):
+            return indexed
+        tables = indexed
+        defined = _defined(source.defined_names)
+    table = tables.get(name)
+    if table is not None:
+        return table
+    if name in defined:
+        return None
+    return Unsupported(rule="named_values", detail=f"missing value table {target}/field/{slug}")
+
+
 def _one_field(
     raw: GssField,
     *,
@@ -297,6 +354,34 @@ def _one_field(
     return _scalar(raw, units, absent_domain=absent_domain)
 
 
+def _field_variants(
+    raw: GssField,
+    tables: dict[str, GssValueTable],
+    *,
+    root: Path,
+    units: dict[str, int],
+    stack: frozenset[str],
+    identifier: str,
+    defined: frozenset[str],
+) -> tuple[ScalarField, ...] | Unsupported:
+    """Build one structure entry plus the reserved or slice members its table adds."""
+    table = _resolve_value_table(raw, tables, defined, identifier=identifier, root=root)
+    if isinstance(table, Unsupported):
+        return table
+    absent_domain = None
+    if table is not None and closed_value_table(table):
+        wire = parse_wire_type(raw.type_text)
+        if not isinstance(wire, Unsupported):
+            absent_domain = integer_domain(wire)
+    built = _one_field(raw, root=root, units=units, stack=stack, absent_domain=absent_domain)
+    if isinstance(built, Unsupported) or table is None:
+        return built if isinstance(built, Unsupported) else (built,)
+    named = apply_named_values(built, table)
+    if isinstance(named, Unsupported):
+        return named
+    return named if isinstance(named, tuple) else (named,)
+
+
 def _build_fields(
     raw_fields: tuple[GssField, ...],
     tables: dict[str, GssValueTable],
@@ -304,30 +389,23 @@ def _build_fields(
     root: Path,
     units: dict[str, int],
     stack: frozenset[str],
+    identifier: str,
+    defined: frozenset[str],
 ) -> tuple[ScalarField, ...] | Unsupported:
     fields: list[ScalarField] = []
     for raw in raw_fields:
-        field_name = parse_field_name(raw.field)
-        table = None if isinstance(field_name, Unsupported) else tables.get(field_name)
-        absent_domain = None
-        if table is not None and closed_value_table(table):
-            wire = parse_wire_type(raw.type_text)
-            if not isinstance(wire, Unsupported):
-                absent_domain = integer_domain(wire)
-        built = _one_field(raw, root=root, units=units, stack=stack, absent_domain=absent_domain)
-        if isinstance(built, Unsupported):
-            return built
-        table = tables.get(built.name)
-        if table is not None:
-            built = apply_named_values(built, table)
-            if isinstance(built, Unsupported):
-                return built
-        built = _require_wire_fit(built)
-        if isinstance(built, Unsupported):
-            return built
-        if any(existing.name == built.name for existing in fields):
-            return Unsupported(rule="field_name", detail=f"duplicate field name '{built.name}'")
-        fields.append(built)
+        expanded = _field_variants(
+            raw, tables, root=root, units=units, stack=stack, identifier=identifier, defined=defined
+        )
+        if isinstance(expanded, Unsupported):
+            return expanded
+        for item in expanded:
+            fitted = _require_wire_fit(item)
+            if isinstance(fitted, Unsupported):
+                return fitted
+            if any(existing.name == fitted.name for existing in fields):
+                return Unsupported(rule="field_name", detail=f"duplicate field name '{fitted.name}'")
+            fields.append(fitted)
     if any(field.wire_type is WireType.UTF8 for field in fields) and len(fields) != 1:
         return Unsupported(rule="utf8", detail="utf8 length is the whole value")
     return tuple(fields)
@@ -375,6 +453,8 @@ def normalise_path(
         root=repo,
         units=units,
         stack=stack | {characteristic.identifier},
+        identifier=characteristic.identifier,
+        defined=_defined(characteristic.defined_names),
     )
     if isinstance(fields, Unsupported):
         return fields
@@ -384,6 +464,7 @@ def normalise_path(
         uuid=uuid,
         provenance=Provenance(source_path=source_path, source_identifier=characteristic.identifier),
         fields=tuple(fields),
+        description=characteristic.description,
     )
     try:
         validate_ir(document)
