@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tools.gss_ir.emit_cpp import emit_characteristics
+from tools.gss_ir.emit_cpp import emit_characteristics, wire_domain
 from tools.gss_ir.generate import generate_characteristics
 from tools.gss_ir.normalise import Unsupported, iter_characteristic_paths, normalise_identifier, normalise_path
 from tools.gss_ir.normalise.special_cases import special_cases
@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CHARACTERISTICS = ROOT / "tools/gss_ir/characteristics.json"
 SPECIAL_CASES = ROOT / "tools/gss_ir/special_cases.json"
 _SPECIAL_CASE_RULES = {
+    "org.bluetooth.characteristic.battery_level_status": "presence",
     "org.bluetooth.characteristic.battery_time_status": "sentinel",
     "org.bluetooth.characteristic.blood_pressure_record": "wire_type",
     "org.bluetooth.characteristic.cgm_measurement": "struct_ref",
@@ -24,20 +25,23 @@ _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.cooking_zone_capabilities": "struct_ref",
     "org.bluetooth.characteristic.cooking_zone_perceived_power": "characteristic_uuid",
     "org.bluetooth.characteristic.cosine_of_the_angle": "range",
+    "org.bluetooth.characteristic.enhanced_intermediate_cuff_pressure": "presence",
+    "org.bluetooth.characteristic.heart_rate_measurement": "presence",
     "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list": "struct_ref",
+    "org.bluetooth.characteristic.new_alert": "utf8",
     "org.bluetooth.characteristic.preferred_units": "wire_type",
     "org.bluetooth.characteristic.record_access_control_point": "named_values",
     "org.bluetooth.characteristic.temperature_type": "named_values",
+    "org.bluetooth.characteristic.udi_for_medical_devices": "presence",
     "org.bluetooth.characteristic.time_exponential_8": "range",
     "org.bluetooth.characteristic.volume_flow": "range",
 }
 _PACKED_REMAINDERS = {
-    "battery_level_status": ("fixed_size", "size '0 or 2' is not a single integer"),
+    "battery_level_status": ("presence", "Additional Status expands to more than one member"),
     "blood_pressure_record": ("wire_type", "unsupported wire type 'Determined by UUID'"),
     "cycling_power_vector": ("struct_ref", "struct reference does not name a characteristic"),
-    "location_and_speed": ("fixed_size", "size '0 or 2' is not a single integer"),
-    "navigation": ("fixed_size", "size '0 or 3' is not a single integer"),
-    "position_quality": ("fixed_size", "size '0 or 1' is not a single integer"),
+    "location_and_speed": ("struct_ref", "struct reference does not name a characteristic"),
+    "navigation": ("struct_ref", "struct reference does not name a characteristic"),
 }
 
 
@@ -124,13 +128,13 @@ def test_integer_with_no_stated_range_takes_the_full_wire_domain() -> None:
     assert (field.minimum, field.maximum) == integer_domain(WireType.UINT8) == (0, 255)
 
 
-def test_full_uint64_domain_is_emitted_up_to_int64_max(tmp_path: Path) -> None:
+def test_full_uint64_domain_stores_no_range(tmp_path: Path) -> None:
     generate_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
     emitted = emit_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
 
     source = next(data for path, data in emitted.items() if path.endswith("/system_id/src/system_id.c")).decode()
-    assert ".raw_minimum = 0," in source
-    assert ".raw_maximum = INT64_MAX," in source
+    assert "BTSIG_CONCERN_RANGE" not in source
+    assert wire_domain(WireType.UINT64) == (0, 2**63 - 1)
 
 
 def test_last_name_is_a_variable_utf8_value() -> None:
@@ -292,8 +296,8 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "pow(" not in source
     assert "0.01" not in source
     assert "-32768" in source
-    assert "-27315" in source
-    assert "32767" in source
+    assert "BTSIG_CONCERN_DATA_RANGE(-27315, " in source
+    assert ", 32767)" in source
     assert "_Static_assert" in source
     assert "btsig_decode_temperature" in header
     assert "btsig_encode_temperature" in header

@@ -28,16 +28,18 @@ import argparse
 import json
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from tools.gss_ir.enum_types import EnumerationTypeError, assign_enumeration_names
 from tools.gss_ir.normalise.utf8 import ATT_MAX_VALUE_OCTETS
+from tools.gss_ir.normalise.wire_type import implicit_raw_domain, integer_domain
 from tools.gss_ir.v1 import (
     IR_VERSION,
     Enumerator,
     IrContractError,
     IrDocument,
+    Presence,
     ScalarField,
     Sentinel,
     UnitRef,
@@ -110,6 +112,9 @@ class _Member:
     enum_shared: bool = False
     bit_offset: int = 0
     bit_width: int = 0
+    presence: Presence | None = None
+    # The second variant of a pair stores into the first variant's member.
+    shares_member: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -283,6 +288,45 @@ def _enum_names(documents: tuple[IrDocument, ...]) -> tuple[dict[tuple[str, str]
     return names, shared
 
 
+def _scalar_storage(field: ScalarField) -> tuple[str, int, int, str]:
+    transform = field.transform
+    scaled = field.wire_type in _REAL_WIRE or (
+        transform is not None
+        and not (transform.coefficient == 1 and transform.decimal_exponent == 0 and transform.binary_exponent == 0)
+    )
+    return _SCALED_LAYOUT if scaled else _INTEGER_LAYOUT[field.wire_type]
+
+
+def _variant_storage(document: IrDocument) -> dict[str, tuple[str, int, int, str]]:
+    """Member storage for each name shared by two variants: the wider of the two."""
+    grouped: dict[str, list[ScalarField]] = {}
+    for field in document.fields:
+        grouped.setdefault(field.name, []).append(field)
+    widest: dict[str, tuple[str, int, int, str]] = {}
+    for name, variants in grouped.items():
+        if len(variants) == 1:
+            continue
+        storages = [_scalar_storage(variant) for variant in variants]
+        if len({storage[3] == _SCALED_LAYOUT[3] for storage in storages}) != 1:
+            raise EmitError(f"{name}: variants differ in member type")
+        widest[name] = max(storages, key=lambda storage: storage[1])
+    return widest
+
+
+def _document_variants(members: list[_Member]) -> list[_Member]:
+    """Give the struct member of a variant pair the description of both variants."""
+    joined: dict[str, list[str]] = {}
+    for member in members:
+        if member.name in {other.name for other in members if other.shares_member}:
+            joined.setdefault(member.name, []).append(member.description)
+    return [
+        replace(member, description="\n\n".join(joined[member.name]))
+        if member.name in joined and not member.shares_member
+        else member
+        for member in members
+    ]
+
+
 def _layout(
     document: IrDocument,
     enum_names: dict[tuple[str, str], str],
@@ -293,6 +337,8 @@ def _layout(
     offset = 0
     max_align = 1
     members: list[_Member] = []
+    variant_storage = _variant_storage(document)
+    placed: dict[str, _Member] = {}
     for field in document.fields:
         if field.wire_type is WireType.UTF8:
             # A characteristic that states no maximum still cannot exceed one attribute value.
@@ -349,11 +395,7 @@ def _layout(
             max_align = max(max_align, _UUID_ALIGN)
             continue
         transform = field.transform
-        scaled = field.wire_type in _REAL_WIRE or (
-            transform is not None
-            and not (transform.coefficient == 1 and transform.decimal_exponent == 0 and transform.binary_exponent == 0)
-        )
-        c_type, size, align, kind = _SCALED_LAYOUT if scaled else _INTEGER_LAYOUT[field.wire_type]
+        c_type, size, align, kind = variant_storage.get(field.name, _scalar_storage(field))
         cpp_type = c_type if field.value_set is None else _enum_type(field.name, pascal_name)
         c_enum_type = "" if field.value_set is None else enum_names[(document.identifier, field.name)]
         c_enum_is_typedef = False
@@ -363,7 +405,11 @@ def _layout(
             size, align, kind = _enum_storage(field)
             # ISO C restricts enumerator values to int. A wider mask is a typedef.
             c_enum_is_typedef = any(item.value > _INT32_MAX for item in field.enumerators)
-        offset = (offset + align - 1) // align * align
+        first = placed.get(field.name)
+        shares_member = first is not None
+        if first is None:
+            offset = (offset + align - 1) // align * align
+        member_offset = offset if first is None else first.offset
         coefficient = 1 if transform is None else transform.coefficient
         decimal_exponent = 0 if transform is None else transform.decimal_exponent
         binary_exponent = 0 if transform is None else transform.binary_exponent
@@ -374,7 +420,7 @@ def _layout(
                 size=size,
                 align=align,
                 value_kind=kind,
-                offset=offset,
+                offset=member_offset,
                 wire=field.wire_type,
                 coefficient=coefficient,
                 decimal_exponent=decimal_exponent,
@@ -393,10 +439,15 @@ def _layout(
                 enum_shared=enum_shared,
                 bit_offset=field.bit_offset,
                 bit_width=field.bit_width,
+                presence=field.presence,
+                shares_member=shares_member,
             )
         )
-        offset += size
-        max_align = max(max_align, align)
+        if first is None:
+            placed[field.name] = members[-1]
+            offset += size
+            max_align = max(max_align, align)
+    members = _document_variants(members)
     total = (offset + max_align - 1) // max_align * max_align
     unit_ids = {member.unit.identifier if member.unit is not None else None for member in members}
     unit = unit_ids.pop() if len(unit_ids) == 1 else None
@@ -527,9 +578,15 @@ def _c_header(item: _Characteristic, command: str) -> str:
     encode = f"btsig_encode_{item.name}"
     guard = _guard(item.name, "H")
     display_name = item.name.replace("_", " ")
-    members = "\n".join(_c_struct_member(member) for member in item.members)
+    members = "\n".join(_c_struct_member(member) for member in item.members if not member.shares_member)
     file_comment = _doxygen_comment(item.description, file_name=f"{item.name}.h")
-    struct_comment = _doxygen_comment(f"Value fields for the {display_name} characteristic.")
+    struct_text = f"Value fields for the {display_name} characteristic."
+    if any(member.presence is not None for member in item.members):
+        struct_text += (
+            " A member that the leading flags field marks absent is zero after decode and is not encoded."
+            " Read the flags field to tell an absent member from a zero value."
+        )
+    struct_comment = _doxygen_comment(struct_text)
     decode_comment = f"""/**
  * @brief Decode {display_name} characteristic data.
  *
@@ -591,7 +648,6 @@ class _TableLayout:
     id_offset: int
     unit_offset: int
     field_name_offsets: tuple[int, ...]
-    field_unit_offsets: tuple[int, ...]
     sentinel_spans: tuple[tuple[int, int], ...]
     allowed_spans: tuple[tuple[int, int], ...]
     has_sentinels: bool
@@ -627,11 +683,8 @@ def _table_layout(item: _Characteristic) -> _TableLayout:
     id_offset = _append_text(chunks, item.identifier)
     unit_offset = _append_text(chunks, item.unit)
     field_name_offsets: list[int] = []
-    field_unit_offsets: list[int] = []
     for member in item.members:
         field_name_offsets.append(_append_text(chunks, member.name))
-        unit = None if member.unit is None else member.unit.identifier
-        field_unit_offsets.append(_append_text(chunks, unit))
     text_lines = (
         f"static const char {item.name}_text[] =",
         *(_text_piece(chunk) for chunk in chunks),
@@ -686,7 +739,6 @@ def _table_layout(item: _Characteristic) -> _TableLayout:
         id_offset=id_offset,
         unit_offset=unit_offset,
         field_name_offsets=tuple(field_name_offsets),
-        field_unit_offsets=tuple(field_unit_offsets),
         sentinel_spans=tuple(sentinel_spans),
         allowed_spans=tuple(allowed_spans),
         has_sentinels=bool(sentinel_entries),
@@ -703,49 +755,111 @@ def _raw_limit_literal(minimum: int, maximum: int) -> tuple[str, str]:
     return str(minimum), "INT64_MAX" if maximum > INT64_MAX else str(maximum)
 
 
-def _field_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
-    lines = [f"static const btsig_field_descriptor {item.name}_fields[] = {{"]
+_MAX_CONCERN_DATA_OCTETS = 0xFFFF
+
+
+def wire_domain(wire: WireType, bit_width: int = 0) -> tuple[int, int]:
+    """Return the raw domain a row accepts when it stores no range.
+
+    The codec computes the same domain in ``codec_wire_domain`` (``btsig/modules/codec/src/field.c``).
+
+    Args:
+        wire: The row's wire type.
+        bit_width: Slice width, or zero when the row is its own wire value.
+
+    Returns:
+        Inclusive raw minimum and maximum, with a uint64 maximum clamped to ``INT64_MAX``.
+    """
+    domain = (0, (1 << bit_width) - 1) if bit_width else integer_domain(wire) or implicit_raw_domain(wire) or (0, 0)
+    return (domain[0], min(domain[1], INT64_MAX))
+
+
+def _flag_mask(member: _Member) -> int:
+    if member.value_set is not ValueSet.FLAGS:
+        return 0
+    return sum(enumerator.value for enumerator in member.enumerators)
+
+
+def _field_concerns(member: _Member, layout: _TableLayout, index: int) -> list[tuple[str, str]]:
+    """Each concern a row stores as ``(name, macro arguments)``, in the order of ``btsig_concern`` in descriptor.h."""
+    concerns: list[tuple[str, str]] = []
+    limits = (member.minimum, min(member.maximum, INT64_MAX))
+    if limits != wire_domain(member.wire, member.bit_width):
+        concerns.append(("RANGE", f"{limits[0]}, {limits[1]}"))
+    if mask := _flag_mask(member):
+        concerns.append(("FLAGS_MASK", f"0x{mask:X}"))
+    scale = (member.coefficient, member.decimal_exponent, member.binary_exponent)
+    if scale != (1, 0, 0):
+        concerns.append(("SCALE", ", ".join(str(value) for value in scale)))
+    if member.unit is not None:
+        concerns.append(("UNIT", f"0x{member.unit.uuid:04X}"))
+    for name, (table_offset, count) in (
+        ("SENTINELS", layout.sentinel_spans[index]),
+        ("ALLOWED", layout.allowed_spans[index]),
+    ):
+        if count:
+            concerns.append((name, f"{table_offset}, {count}"))
+    if member.utf8_capacity:
+        concerns.append(("UTF8", str(member.utf8_capacity)))
+    if member.bit_width:
+        concerns.append(("SLICE", f"{member.bit_offset}, {member.bit_width}"))
+    return concerns
+
+
+def concern_data_octets(name: str) -> int:
+    """Octets of concern data a concern occupies; the C side is checked against this in ``test_concerns.py``."""
+    return {"RANGE": 16, "FLAGS_MASK": 8, "SCALE": 3, "UNIT": 2, "SENTINELS": 4, "ALLOWED": 4, "UTF8": 2, "SLICE": 2}[
+        name
+    ]
+
+
+def _concern_data_and_rows(item: _Characteristic, layout: _TableLayout) -> tuple[list[str], list[str], int]:
+    """The concern data lines, the row lines and the concern data size in octets."""
+    data_lines: list[str] = []
+    row_lines: list[str] = []
+    data_offset = 0
     for index, member in enumerate(item.members):
-        unit_uuid = "0" if member.unit is None else f"0x{member.unit.uuid:04X}"
-        sentinel_offset, sentinel_count = layout.sentinel_spans[index]
-        if member.value_set is ValueSet.FLAGS:
-            flag_mask_value = 0
-            for enumerator in member.enumerators:
-                flag_mask_value |= enumerator.value
-            flag_mask = f"0x{flag_mask_value:X}"
-        else:
-            flag_mask = "0"
-        allowed_offset, allowed_count = layout.allowed_spans[index]
-        lines.extend(
+        concerns = _field_concerns(member, layout, index)
+        if concerns:
+            data_lines.append(f"    // {member.name}")
+            data_lines.extend(f"    BTSIG_CONCERN_DATA_{name}({arguments})," for name, arguments in concerns)
+        concern_expr = " | ".join(f"BTSIG_CONCERN_{name}" for name, _ in concerns) or "0"
+        row_lines.extend(
             [
                 "    {",
-                "        .limits = {",
-                f"            .raw_minimum = {_raw_limit_literal(member.minimum, member.maximum)[0]},",
-                f"            .raw_maximum = {_raw_limit_literal(member.minimum, member.maximum)[1]},",
-                f"            .flag_mask = {flag_mask},",
-                f"            .sentinels = {{{sentinel_offset}, {sentinel_count}}},",
-                f"            .allowed = {{{allowed_offset}, {allowed_count}}},",
-                "        },",
-                f"        .member = {{{member.value_kind}, offsetof({item.c_struct}, {member.name})}},",
-                "        .wire = {",
-                f"            .type = BTSIG_WIRE_{member.wire.value.upper()},",
-                f"            .bit_offset = {member.bit_offset},",
-                f"            .bit_width = {member.bit_width},",
-                f"            .utf8_capacity = {member.utf8_capacity},",
-                "        },",
-                f"        .scale = {{{member.coefficient}, {member.decimal_exponent}, {member.binary_exponent}}},",
-                f"        .text = {{{_offset_token(layout.field_name_offsets[index])}, "
-                f"{_offset_token(layout.field_unit_offsets[index])}}},",
-                f"        .unit_uuid = {unit_uuid},",
+                f"        .name_offset = {_offset_token(layout.field_name_offsets[index])},",
+                f"        .member_offset = offsetof({item.c_struct}, {member.name}),",
+                f"        .concern_data_offset = {data_offset},",
+                f"        .concerns = {concern_expr},",
+                f"        .member_kind = {member.value_kind},",
+                f"        .wire_type = BTSIG_WIRE_{member.wire.value.upper()},",
+                f"        .presence = {_presence_literal(member.presence)},",
                 "    },",
             ]
         )
-    lines.append("};")
-    lines.append("")
-    return lines
+        data_offset += sum(concern_data_octets(name) for name, _ in concerns)
+    if data_offset > _MAX_CONCERN_DATA_OCTETS:
+        raise EmitError(f"{item.name}: concern data does not fit a 16-bit offset")
+    return data_lines, row_lines, data_offset
 
 
-def _descriptor_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
+def _presence_literal(presence: Presence | None) -> str:
+    if presence is None:
+        return "BTSIG_PRESENT_ALWAYS"
+    macro = "BTSIG_PRESENT_IF_SET" if presence.when_set else "BTSIG_PRESENT_IF_CLEAR"
+    return f"{macro}({presence.bit})"
+
+
+def _field_lines(item: _Characteristic, layout: _TableLayout) -> tuple[list[str], int]:
+    data_lines, row_lines, size = _concern_data_and_rows(item, layout)
+    lines: list[str] = []
+    if size:
+        lines.extend([f"static const uint8_t {item.name}_concern_data[] = {{", *data_lines, "};", ""])
+    lines.extend([f"static const btsig_field_row {item.name}_fields[] = {{", *row_lines, "};", ""])
+    return lines, size
+
+
+def _descriptor_lines(item: _Characteristic, layout: _TableLayout, concern_data_size: int) -> list[str]:
     sentinels = f"{item.name}_sentinels" if layout.has_sentinels else "NULL"
     allowed = f"{item.name}_allowed" if layout.has_allowed else "NULL"
     unit_offset = _offset_token(layout.unit_offset)
@@ -756,6 +870,7 @@ def _descriptor_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
         f"        .sentinels = {sentinels},",
         f"        .allowed = {allowed},",
         f"        .fields = {item.name}_fields,",
+        f"        .concern_data = {item.name + '_concern_data' if concern_data_size else 'NULL'},",
         "    },",
         "    .identity = {",
         f"        .uuid = 0x{item.uuid:04X},",
@@ -766,6 +881,7 @@ def _descriptor_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
         "    .layout = {",
         f"        .size = sizeof({item.c_struct}),",
         f"        .field_count = {len(item.members)},",
+        f"        .concern_data_size = {concern_data_size},",
         "    },",
         "};",
         "",
@@ -778,6 +894,8 @@ def _assert_lines(item: _Characteristic) -> list[str]:
         f'_Static_assert(sizeof({item.c_struct}) == {item.size}, "characteristic size");',
     ]
     for member in item.members:
+        if member.shares_member:
+            continue
         lines.append(f'_Static_assert(offsetof({item.c_struct}, {member.name}) == {member.offset}, "member offset");')
         if member.c_enum_type:
             stored = member.c_enum_type if member.c_enum_is_typedef else f"enum {member.c_enum_type}"
@@ -824,8 +942,9 @@ def _translation_unit(item: _Characteristic, command: str) -> str:
     body.extend(layout.text_lines)
     body.extend(layout.sentinel_lines)
     body.extend(layout.allowed_lines)
-    body.extend(_field_lines(item, layout))
-    body.extend(_descriptor_lines(item, layout))
+    field_lines, concern_data_size = _field_lines(item, layout)
+    body.extend(field_lines)
+    body.extend(_descriptor_lines(item, layout, concern_data_size))
     body.extend(_wrapper_lines(item))
     body.extend(_assert_lines(item))
     body.append("")

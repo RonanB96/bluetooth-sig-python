@@ -146,6 +146,17 @@ class Enumerator(ContractStruct, frozen=True):
     value: int
 
 
+class Presence(ContractStruct, frozen=True):
+    """The field is on the wire only when one bit of the leading flags field has a given value.
+
+    ``bit`` indexes the raw flags word. ``when_set`` is true when a set bit presents the field
+    and false when a clear bit does.
+    """
+
+    bit: int
+    when_set: bool
+
+
 class ScalarField(ContractStruct, frozen=True):
     """One resolved field in wire order.
 
@@ -172,6 +183,8 @@ class ScalarField(ContractStruct, frozen=True):
     # this field is its own wire value.
     bit_offset: int = 0
     bit_width: int = 0
+    # Absent means the field is always on the wire. A gated field that is absent decodes to zero.
+    presence: Presence | None = None
 
 
 class Provenance(ContractStruct, frozen=True):
@@ -204,10 +217,7 @@ def _check_uuid16(value: int, location: str) -> None:
         raise _semantic_error(f"{location} must be a 16-bit UUID")
 
 
-def _validate_field(field: ScalarField, names: set[str]) -> None:
-    if field.name in names:
-        raise _semantic_error(f"duplicate field name '{field.name}'")
-    names.add(field.name)
+def _validate_field(field: ScalarField) -> None:
     if _SNAKE_CASE.fullmatch(field.name) is None:
         raise _semantic_error(f"field name '{field.name}' must be snake_case")
     if field.minimum > field.maximum:
@@ -274,6 +284,50 @@ def _validate_enumerators(field: ScalarField) -> None:
             raise _semantic_error(f"{field.name}: flag {enumerator.value} is not one bit")
 
 
+def with_presence(field: ScalarField, presence: Presence) -> ScalarField:
+    """Return the field gated by ``presence``."""
+    return msgspec.structs.replace(field, presence=presence)
+
+
+def are_variants(first: ScalarField, second: ScalarField) -> bool:
+    """True when two same-named fields are the two variants one flag bit selects between."""
+    one, other = first.presence, second.presence
+    return (
+        one is not None
+        and other is not None
+        and one.bit == other.bit
+        and one.when_set != other.when_set
+        and first.value_set is None
+        and second.value_set is None
+    )
+
+
+def _check_name(field: ScalarField, first_by_name: dict[str, ScalarField], paired: set[str]) -> None:
+    """Accept a repeated name only for two variants that one flag bit selects between."""
+    earlier = first_by_name.get(field.name)
+    if earlier is None:
+        first_by_name[field.name] = field
+        return
+    if field.name in paired or not are_variants(earlier, field):
+        raise _semantic_error(f"duplicate field name '{field.name}'")
+    paired.add(field.name)
+
+
+def _check_presence(field: ScalarField, leader: ScalarField, *, gated: bool) -> None:
+    gate = field.presence
+    if gate is None:
+        return
+    name = field.name
+    if not gated:
+        raise _semantic_error(f"{name}: the leading field is always present")
+    if field.bit_width != 0 or field.wire_type in (WireType.UTF8, WireType.GATT_UUID):
+        raise _semantic_error(f"{name}: presence applies to a fixed-width scalar")
+    if leader.bit_width != 0 or not leader.wire_type.value.startswith(("uint", "boolean")):
+        raise _semantic_error(f"{name}: presence needs an unsigned leading flags field")
+    if gate.bit < 0 or gate.bit >= WIRE_SIZE_BYTES.get(leader.wire_type, 0) * BITS_PER_OCTET:
+        raise _semantic_error(f"{name}: presence bit {gate.bit} is outside the leading field")
+
+
 def validate_ir(document: IrDocument) -> None:
     """Validate cross-field invariants that the closed schema does not express.
 
@@ -297,11 +351,15 @@ def validate_ir(document: IrDocument) -> None:
         raise _semantic_error("provenance source_identifier must match document identifier")
     if not document.fields:
         raise _semantic_error("fields must not be empty")
-    names: set[str] = set()
+    leader = document.fields[0]
+    first_by_name: dict[str, ScalarField] = {}
+    paired: set[str] = set()
     parent: ScalarField | None = None
     occupied = 0
-    for field in document.fields:
-        _validate_field(field, names)
+    for index, field in enumerate(document.fields):
+        _validate_field(field)
+        _check_name(field, first_by_name, paired)
+        _check_presence(field, leader, gated=index > 0)
         if field.bit_width == 0:
             parent = field
             occupied = sum(item.value for item in field.enumerators) if field.value_set is ValueSet.FLAGS else 0

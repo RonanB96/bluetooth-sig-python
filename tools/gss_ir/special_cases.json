@@ -1,5 +1,10 @@
 [
   {
+    "identifier": "org.bluetooth.characteristic.battery_level_status",
+    "rule": "presence",
+    "detail": "Additional Status expands to more than one member"
+  },
+  {
     "identifier": "org.bluetooth.characteristic.battery_time_status",
     "rule": "sentinel",
     "detail": "unsupported sentinel meaning 'Greater than 0xFFFFFD'"
@@ -40,9 +45,24 @@
     "detail": "endpoints do not fit sint8"
   },
   {
+    "identifier": "org.bluetooth.characteristic.enhanced_intermediate_cuff_pressure",
+    "rule": "presence",
+    "detail": "Measurement Status expands to more than one member"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.heart_rate_measurement",
+    "rule": "presence",
+    "detail": "size '0 or n*2' is not '0 or N' for a gated field"
+  },
+  {
     "identifier": "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list",
     "rule": "struct_ref",
     "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.new_alert",
+    "rule": "utf8",
+    "detail": "utf8 length is the whole value"
   },
   {
     "identifier": "org.bluetooth.characteristic.preferred_units",
@@ -63,6 +83,11 @@
     "identifier": "org.bluetooth.characteristic.time_exponential_8",
     "rule": "range",
     "detail": "endpoints do not fit uint8"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.udi_for_medical_devices",
+    "rule": "presence",
+    "detail": "size 'variable' is not '0 or N' for a gated field"
   },
   {
     "identifier": "org.bluetooth.characteristic.volume_flow",

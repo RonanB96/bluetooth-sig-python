@@ -142,6 +142,17 @@
         "bit_width": {
           "type": "integer",
           "default": 0
+        },
+        "presence": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Presence"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -269,6 +280,24 @@
         "enumeration",
         "flags"
       ]
+    },
+    "Presence": {
+      "title": "Presence",
+      "description": "The field is on the wire only when one bit of the leading flags field has a given value.\n\n    ``bit`` indexes the raw flags word. ``when_set`` is true when a set bit presents the field\n    and false when a clear bit does.",
+      "type": "object",
+      "properties": {
+        "bit": {
+          "type": "integer"
+        },
+        "when_set": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bit",
+        "when_set"
+      ],
+      "additionalProperties": false
     }
   }
 }

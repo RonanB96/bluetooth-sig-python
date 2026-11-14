@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -19,17 +20,21 @@ from tools.gss_ir.v1 import (
     IR_VERSION,
     IrContractError,
     IrDocument,
+    Presence,
     Provenance,
     ScalarField,
     Transform,
     WireType,
+    are_variants,
     validate_ir,
+    with_presence,
 )
 
 from .field_name import parse_field_name
 from .fixed_size import parse_fixed_size
 from .gatt_uuid import is_gatt_uuid_type, parse_gatt_uuid_size
 from .named_values import apply_named_values, closed_value_table
+from .presence import optional_size, parse_presence
 from .prohibited import parse_prohibited
 from .result import Unsupported
 from .sentinel import parse_sentinels
@@ -406,6 +411,29 @@ def _field_variants(
     return named if isinstance(named, tuple) else (named,)
 
 
+_REAL_WIRE = frozenset({WireType.MEDFLOAT16, WireType.MEDFLOAT32, WireType.FLOAT32})
+
+
+def _member_family(field: ScalarField) -> str:
+    """The kind of C member a field is stored in; two variants share one member only within a family."""
+    if field.wire_type in _REAL_WIRE or (field.transform is not None and field.transform != Transform()):
+        return "real"
+    return "signed" if field.wire_type.value.startswith("sint") else "unsigned"
+
+
+def _gated_raw(raw: GssField, leader_name: str, position: int) -> tuple[GssField, Presence | None] | Unsupported:
+    """Split a gated entry into its plain-sized field and the presence rule."""
+    gate = parse_presence(raw.description, leader_name)
+    if gate is None or isinstance(gate, Unsupported):
+        return gate if isinstance(gate, Unsupported) else (raw, None)
+    if position == 0:
+        return Unsupported(rule="presence", detail="the leading field cannot be optional")
+    width = optional_size(raw.size)
+    if width is None:
+        return Unsupported(rule="presence", detail=f"size {raw.size!r} is not '0 or N' for a gated field")
+    return replace(raw, size=width), gate
+
+
 def _build_fields(
     raw_fields: tuple[GssField, ...],
     tables: dict[str, GssValueTable],
@@ -417,18 +445,32 @@ def _build_fields(
     defined: frozenset[str],
 ) -> tuple[ScalarField, ...] | Unsupported:
     fields: list[ScalarField] = []
-    for raw in raw_fields:
+    leader = parse_field_name(raw_fields[0].field)
+    leader_name = "" if isinstance(leader, Unsupported) else leader
+    for position, entry in enumerate(raw_fields):
+        gated = _gated_raw(entry, leader_name, position)
+        if isinstance(gated, Unsupported):
+            return gated
+        raw, gate = gated
         expanded = _field_variants(
             raw, tables, root=root, units=units, stack=stack, identifier=identifier, defined=defined
         )
         if isinstance(expanded, Unsupported):
             return expanded
+        if gate is not None:
+            if len(expanded) != 1:
+                return Unsupported(rule="presence", detail=f"{raw.field} expands to more than one member")
+            expanded = (with_presence(expanded[0], gate),)
         for item in expanded:
             fitted = _require_wire_fit(item)
             if isinstance(fitted, Unsupported):
                 return fitted
-            if any(existing.name == fitted.name for existing in fields):
-                return Unsupported(rule="field_name", detail=f"duplicate field name '{fitted.name}'")
+            earlier = next((existing for existing in fields if existing.name == fitted.name), None)
+            if earlier is not None:
+                if not are_variants(earlier, fitted) or sum(item.name == fitted.name for item in fields) > 1:
+                    return Unsupported(rule="field_name", detail=f"duplicate field name '{fitted.name}'")
+                if _member_family(earlier) != _member_family(fitted):
+                    return Unsupported(rule="presence", detail=f"variants of '{fitted.name}' differ in member type")
             fields.append(fitted)
     if any(field.wire_type is WireType.UTF8 for field in fields) and len(fields) != 1:
         return Unsupported(rule="utf8", detail="utf8 length is the whole value")
