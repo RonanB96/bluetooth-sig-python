@@ -8,7 +8,7 @@ C API under `btsig/`. Named decode/encode is present. Lookup by assigned UUID is
 | `btsig_encode_<name>(value, context, output, written)` | `btsig_error`, fills `output` |
 | `btsig_codec_decode` / `btsig_codec_encode` | same, for a descriptor |
 
-Headers: `btsig/generated/<name>/include/btsig/`, `btsig/modules/codec/include/btsig/codec/`. Link `btsig::characteristics`.
+Headers: `btsig/generated/<name>/include/btsig/`, `btsig/modules/codec/include/btsig/codec/`. Link `btsig::btsig`.
 
 ```bash
 python -m tools.gss_ir.generate tools/gss_ir/characteristics.json

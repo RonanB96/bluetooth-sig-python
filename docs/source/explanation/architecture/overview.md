@@ -8,7 +8,7 @@ btsig/override/<name> replaces btsig/generated/<name>
 btsig_decode_* / btsig_encode_* → btsig_codec_* → btsig_wire
 ```
 
-Targets: `btsig::types`, `btsig::schema`, `btsig::wire`, `btsig::codec`, `btsig::characteristics`.
+Targets: `btsig::btsig` (library) and `btsig::warnings`.
 `btsig_wire` and `btsig_codec` link libm. Callers own the value buffer. The library does not open a connection.
 
 Coverage and service YAML scope: ADR-015 and `.tmp/plan.md`.

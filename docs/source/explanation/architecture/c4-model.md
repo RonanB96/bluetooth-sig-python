@@ -16,6 +16,6 @@ Out of scope: BLE stack, ATT, L2CAP, HCI, adapters, advertising PDUs.
 
 ## Components
 
-`btsig::characteristics` → `btsig::codec` → `btsig::wire` and `btsig::schema` → `btsig::types`.
+`btsig::btsig` contains the layers characteristics → codec → wire and schema → types as source directories.
 
 Field rows hold no pointers. Headers: `btsig/modules/*/include/btsig/` and `btsig/generated/<name>/include/btsig/`.

@@ -10,7 +10,7 @@ tools/gss_ir               YAML → IR → C
 generated/errors.json      normaliser failures
 ```
 
-`btsig/modules/CMakeLists.txt` builds `btsig::characteristics` from `generated/*/src/*.c`, skipping a name that exists under `override/`.
+`btsig/CMakeLists.txt` defines `btsig::btsig`. Each subdirectory adds its sources; `generated/` skips a name that exists under `override/`.
 
 ## Call
 
@@ -31,4 +31,4 @@ python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
 
 `tools/gss_ir/characteristics.json` is the blacklist. Empty means attempt every characteristic. Only `tools/gss_ir/sources/` reads YAML.
 
-Sample: `examples/characteristic_api/` links `btsig::characteristics`.
+Sample: `examples/characteristic_api/` links `btsig::btsig`.

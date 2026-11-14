@@ -11,9 +11,9 @@ endif()
 project(btsig_characteristic_api LANGUAGES C)
 
 add_subdirectory(
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../btsig/modules"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../btsig"
     "${CMAKE_CURRENT_BINARY_DIR}/btsig"
 )
 
 add_executable(characteristic_api_c c/main.c)
-target_link_libraries(characteristic_api_c PRIVATE btsig::characteristics btsig::warnings)
+target_link_libraries(characteristic_api_c PRIVATE btsig::btsig btsig::warnings)
