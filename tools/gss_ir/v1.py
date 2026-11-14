@@ -152,19 +152,25 @@ class ScalarField(ContractStruct, frozen=True):
     A UTF-8 field stores ``0`` for both. ``utf8_capacity`` is the octet maximum:
     ``N`` for ``utf8s{N}`` or the high end of a size range starting at 0. A
     ``variable`` size with no maximum omits it. ``enumerators`` is empty unless
-    ``value_set`` is ``enumeration`` or ``flags``.
+    ``value_set`` is ``enumeration`` or ``flags``. ``description`` retains the
+    source field description for generated API documentation.
     """
 
     name: str
     wire_type: WireType
     minimum: int
     maximum: int
+    description: str = ""
     transform: Transform | None = None
     unit: UnitRef | None = None
     sentinels: tuple[Sentinel, ...] = ()
     utf8_capacity: int | None = None
     enumerators: tuple[Enumerator, ...] = ()
     value_set: ValueSet | None = None
+    # A named or reserved slice extracted from the preceding wire word. Both stay 0 when
+    # this field is its own wire value.
+    bit_offset: int = 0
+    bit_width: int = 0
 
 
 class Provenance(ContractStruct, frozen=True):
@@ -175,13 +181,14 @@ class Provenance(ContractStruct, frozen=True):
 
 
 class IrDocument(ContractStruct, frozen=True):
-    """One self-contained characteristic document."""
+    """One self-contained characteristic document, including its source description."""
 
     schema_version: int
     identifier: str
     uuid: int
     provenance: Provenance
     fields: tuple[ScalarField, ...]
+    description: str = ""
 
 
 _DECODER = msgspec.json.Decoder(IrDocument, strict=True)
@@ -222,6 +229,19 @@ def _validate_field(field: ScalarField, names: set[str]) -> None:
         if sentinel.raw_value in seen_raw:
             raise _semantic_error(f"{field.name}: duplicate sentinel raw value {sentinel.raw_value}")
         seen_raw.add(sentinel.raw_value)
+    span = field.bit_offset + field.bit_width
+    if field.bit_width < 0 or field.bit_offset < 0 or span > BITS_PER_OCTET * BITS_PER_OCTET:
+        raise _semantic_error(f"{field.name}: bit span does not fit in 64 bits")
+    if field.bit_width == 0 and field.bit_offset != 0:
+        raise _semantic_error(f"{field.name}: bit offset requires a bit width")
+    if field.bit_width != 0:
+        capacity = WIRE_SIZE_BYTES.get(field.wire_type, 0) * BITS_PER_OCTET
+        if not field.wire_type.value.startswith("uint") or capacity < field.bit_width:
+            raise _semantic_error(f"{field.name}: bit slice requires a fitting unsigned integer")
+        if field.minimum < 0 or field.maximum >= 1 << field.bit_width:
+            raise _semantic_error(f"{field.name}: range does not fit the bit slice")
+        if field.transform is not None or field.sentinels or field.unit is not None:
+            raise _semantic_error(f"{field.name}: bit slice cannot carry transforms, sentinels or units")
     _validate_enumerators(field)
 
 
@@ -275,8 +295,25 @@ def validate_ir(document: IrDocument) -> None:
     if not document.fields:
         raise _semantic_error("fields must not be empty")
     names: set[str] = set()
+    parent: ScalarField | None = None
+    occupied = 0
     for field in document.fields:
         _validate_field(field, names)
+        if field.bit_width == 0:
+            parent = field
+            occupied = sum(item.value for item in field.enumerators) if field.value_set is ValueSet.FLAGS else 0
+            continue
+        if parent is None or parent.value_set is not ValueSet.FLAGS:
+            raise _semantic_error(f"{field.name}: bit slice requires a preceding flags word")
+        if not parent.wire_type.value.startswith(("uint", "boolean")):
+            raise _semantic_error(f"{field.name}: packed word requires an unsigned wire")
+        width = WIRE_SIZE_BYTES.get(parent.wire_type, 0) * BITS_PER_OCTET
+        if field.bit_offset + field.bit_width > width:
+            raise _semantic_error(f"{field.name}: bit slice exceeds its wire word")
+        mask = ((1 << field.bit_width) - 1) << field.bit_offset
+        if occupied & mask:
+            raise _semantic_error(f"{field.name}: bit slice overlaps")
+        occupied |= mask
 
 
 def encode_ir(document: IrDocument) -> bytes:

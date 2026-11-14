@@ -3,7 +3,7 @@
   "$defs": {
     "IrDocument": {
       "title": "IrDocument",
-      "description": "One self-contained characteristic document.",
+      "description": "One self-contained characteristic document, including its source description.",
       "type": "object",
       "properties": {
         "schema_version": {
@@ -23,6 +23,10 @@
           "items": {
             "$ref": "#/$defs/ScalarField"
           }
+        },
+        "description": {
+          "type": "string",
+          "default": ""
         }
       },
       "required": [
@@ -54,7 +58,7 @@
     },
     "ScalarField": {
       "title": "ScalarField",
-      "description": "One resolved field in wire order.\n\n    Integer, boolean, and real fields store a raw ``minimum`` and ``maximum``.\n    A UTF-8 field stores ``0`` for both. ``utf8_capacity`` is the octet maximum:\n    ``N`` for ``utf8s{N}`` or the high end of a size range starting at 0. A\n    ``variable`` size with no maximum omits it. ``enumerators`` is empty unless\n    ``value_set`` is ``enumeration`` or ``flags``.",
+      "description": "One resolved field in wire order.\n\n    Integer, boolean, and real fields store a raw ``minimum`` and ``maximum``.\n    A UTF-8 field stores ``0`` for both. ``utf8_capacity`` is the octet maximum:\n    ``N`` for ``utf8s{N}`` or the high end of a size range starting at 0. A\n    ``variable`` size with no maximum omits it. ``enumerators`` is empty unless\n    ``value_set`` is ``enumeration`` or ``flags``. ``description`` retains the\n    source field description for generated API documentation.",
       "type": "object",
       "properties": {
         "name": {
@@ -68,6 +72,10 @@
         },
         "maximum": {
           "type": "integer"
+        },
+        "description": {
+          "type": "string",
+          "default": ""
         },
         "transform": {
           "anyOf": [
@@ -126,6 +134,14 @@
             }
           ],
           "default": null
+        },
+        "bit_offset": {
+          "type": "integer",
+          "default": 0
+        },
+        "bit_width": {
+          "type": "integer",
+          "default": 0
         }
       },
       "required": [
