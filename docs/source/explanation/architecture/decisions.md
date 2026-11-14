@@ -145,7 +145,7 @@ Assigned numbers and GATT Specification Supplement YAML are the source for chara
 
 `tools/gss_ir/sources/` is the only reader of the `bluetooth_sig` submodule. The normaliser writes canonical IR at schema version 1. `python -m tools.gss_ir.generate` writes that IR for every characteristic that is not listed in `tools/gss_ir/characteristics.json`. That file is the blacklist. A characteristic the normaliser cannot express is recorded in `generated/errors.json`, and generation continues (`tools/gss_ir/generate.py`).
 
-`python -m tools.gss_ir.emit_cpp` reads the IR only and writes `btsig/generated/<name>/`. CMake adds those sources to `btsig::btsig`. A directory of the same name under `btsig/override/` replaces the generated codec (`btsig/override/CMakeLists.txt`, `btsig/generated/CMakeLists.txt`). The configure step stops when `btsig/generated/` has no characteristic sources.
+`python -m tools.gss_ir.emit_cpp` reads the IR only and writes `btsig/generated/<name>/`. CMake adds those sources to `btsig::btsig`. A directory of the same name under `btsig/override/` replaces the generated codec (`btsig/CMakeLists.txt`, `btsig/override/CMakeLists.txt`). The configure step stops when `btsig/generated/` has no characteristic sources.
 The IR retains characteristic and field descriptions so generated public headers can document the API without reading YAML.
 
 ### Consequences
