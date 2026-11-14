@@ -163,11 +163,21 @@ static void check_abstract(void) {
     assert(btsig_decode_packed_contract((btsig_bytes){bad_wire, 3}, NULL, &value).status == BTSIG_OUT_OF_RANGE);
     assert(memcmp(&value, &before, sizeof value) == 0);
 
-    btsig_field_descriptor fields[5];
-    memcpy(fields, packed_contract_descriptor.tables.fields, sizeof fields);
+    // Move the slice of row 2 to bit 0 so that it overlaps the slice before it.
+    uint8_t concern_data[sizeof packed_contract_concern_data];
+    memcpy(concern_data, packed_contract_concern_data, sizeof concern_data);
+    const btsig_field_row* row = &packed_contract_fields[2];
+    static const uint8_t lower_concern_octets[] = {16, 8, 3, 2, 4, 4, 2};
+    size_t slice_at = row->concern_data_offset;
+    for (size_t bit = 0; bit < sizeof lower_concern_octets; ++bit) {
+        if ((row->concerns & (1U << bit)) != 0U) {
+            slice_at += lower_concern_octets[bit];
+        }
+    }
+    assert((row->concerns & BTSIG_CONCERN_SLICE) != 0U);
+    concern_data[slice_at] = 0;
     btsig_characteristic_descriptor descriptor = packed_contract_descriptor;
-    descriptor.tables.fields = fields;
-    fields[2].wire.bit_offset = 0;
+    descriptor.tables.concern_data = concern_data;
     assert(btsig_codec_decode(&descriptor, (btsig_bytes){wire, 3}, NULL, &value, sizeof value).status ==
            BTSIG_INVALID_ARGUMENT);
     assert(memcmp(&value, &before, sizeof value) == 0);

@@ -4,7 +4,7 @@ FieldRefs codec_field_refs(const btsig_characteristic_descriptor* descriptor, co
     FieldRefs refs = {0};
     const btsig_tables* tables = &descriptor->tables;
     if (tables->text != NULL) {
-        refs.name = tables->text + field->text.name;
+        refs.name = tables->text + field->text.name_offset;
     }
     if (field->limits.sentinels.count != 0 && tables->sentinels != NULL) {
         refs.sentinels = tables->sentinels + field->limits.sentinels.offset;
@@ -61,4 +61,12 @@ bool codec_value_accepted(int64_t raw, const btsig_field_descriptor* field, cons
         }
     }
     return false;
+}
+
+bool codec_present(uint8_t presence, int64_t leading_raw) {
+    if (presence == BTSIG_PRESENT_ALWAYS) {
+        return true;
+    }
+    const bool bit_set = (((uint64_t)leading_raw >> (presence & BTSIG_PRESENT_BIT_MASK)) & 1U) != 0;
+    return bit_set != ((presence & BTSIG_PRESENT_WHEN_CLEAR) != 0);
 }

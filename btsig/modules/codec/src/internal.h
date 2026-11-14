@@ -18,6 +18,9 @@ typedef struct MeasuredWire {
     // The last field is a UUID of 2 or 16 octets.
     bool uuid_tail;
     bool bit_packed;
+    // Some rows are gated by the leading flags word, so the wire length depends on the value.
+    // fixed_octets then counts only the rows that are always present.
+    bool optional;
     uint16_t utf8_capacity;
 } MeasuredWire;
 
@@ -50,6 +53,15 @@ bool codec_slice_valid(const btsig_characteristic_descriptor* descriptor, size_t
 // layout.c
 btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, MeasuredWire* measured);
 
+// field.c: stored rows to working views.
+// Fills `view` from row `index`. False means the row has an unknown concern bit, concern data outside the table, or a
+// wire type with no domain.
+bool codec_field_load(const btsig_characteristic_descriptor* descriptor, size_t index, btsig_field_descriptor* view);
+// Octets of concern data that the concern at bit position `bit` of btsig_concern occupies. Zero for an unknown bit.
+size_t codec_concern_octets(size_t bit);
+// The raw domain a row without a stored range accepts. `slice_width` is zero unless the row is a bit slice.
+bool codec_wire_domain(uint8_t type, uint8_t slice_width, int64_t* minimum, int64_t* maximum);
+
 // scale.c: raw wire values to and from members.
 double codec_scale_raw(int64_t raw, const btsig_field_descriptor* field);
 btsig_error codec_raw_from_scaled(double member, const btsig_field_descriptor* field, int64_t* raw);
@@ -59,6 +71,8 @@ FieldRefs codec_field_refs(const btsig_characteristic_descriptor* descriptor, co
 const btsig_sentinel* codec_find_sentinel(const btsig_sentinel* sentinels, uint16_t count, int64_t raw);
 btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning);
 bool codec_value_accepted(int64_t raw, const btsig_field_descriptor* field, const int64_t* allowed);
+// True when a row with this presence gate is on the wire, given the raw word of the leading field.
+bool codec_present(uint8_t presence, int64_t leading_raw);
 
 // member.c: the C struct member a field is stored in.
 bool codec_member_fits(const btsig_field_descriptor* field, size_t struct_size);

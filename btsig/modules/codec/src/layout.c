@@ -3,10 +3,26 @@
 
 #include "internal.h"
 
+// A gated row follows the leading field and is a fixed-width scalar the leading word can address.
+static bool gate_valid(const btsig_characteristic_descriptor* descriptor, size_t index,
+                       const btsig_field_descriptor* field) {
+    btsig_field_descriptor leader;
+    if (index == 0 || !codec_field_load(descriptor, 0, &leader)) {
+        return false;
+    }
+    const btsig_wire_type type = field->wire.type;
+    if (field->wire.bit_width != 0 || btsig_wire_bit_width(type) != 0 || type == BTSIG_WIRE_UTF8 ||
+        type == BTSIG_WIRE_GATT_UUID || leader.wire.bit_width != 0 || btsig_wire_bit_width(leader.wire.type) != 0) {
+        return false;
+    }
+    const size_t leader_bits = btsig_wire_width(leader.wire.type) * BTSIG_WIRE_BITS_PER_OCTET;
+    return (field->wire.presence & BTSIG_PRESENT_GATED) != 0 &&
+           (size_t)(field->wire.presence & BTSIG_PRESENT_BIT_MASK) < leader_bits;
+}
+
 // Add one non-slice field to the measured layout. False means the descriptor is malformed.
-static bool measure_field(const btsig_characteristic_descriptor* descriptor, size_t index, MeasuredWire* measured,
-                          size_t* packed_bits) {
-    const btsig_field_descriptor* field = &descriptor->tables.fields[index];
+static bool measure_field(const btsig_characteristic_descriptor* descriptor, size_t index,
+                          const btsig_field_descriptor* field, MeasuredWire* measured, size_t* packed_bits) {
     const size_t bits = btsig_wire_bit_width(field->wire.type);
     if (bits != 0) {
         if (measured->utf8_tail || measured->fixed_octets != 0) {
@@ -40,6 +56,10 @@ static bool measure_field(const btsig_characteristic_descriptor* descriptor, siz
     if (field_width == 0 || measured->fixed_octets > SIZE_MAX - field_width) {
         return false;
     }
+    if (field->wire.presence != BTSIG_PRESENT_ALWAYS) {
+        measured->optional = true;
+        return true;
+    }
     measured->fixed_octets += field_width;
     return true;
 }
@@ -47,24 +67,32 @@ static bool measure_field(const btsig_characteristic_descriptor* descriptor, siz
 btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, MeasuredWire* measured) {
     *measured = (MeasuredWire){0};
     const btsig_error invalid = codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
-    const btsig_tables* tables = &descriptor->tables;
-    if (descriptor->layout.field_count != 0 && tables->fields == NULL) {
+    if (descriptor->layout.field_count != 0 && descriptor->tables.fields == NULL) {
         return invalid;
     }
     size_t packed_bits = 0;
     uint64_t occupied = 0;
     for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
-        const btsig_field_descriptor* field = &tables->fields[index];
-        if (field->wire.bit_width != 0) {
+        btsig_field_descriptor field;
+        if (!codec_field_load(descriptor, index, &field)) {
+            return invalid;
+        }
+        if (field.wire.presence != BTSIG_PRESENT_ALWAYS && !gate_valid(descriptor, index, &field)) {
+            return invalid;
+        }
+        if (field.wire.bit_width != 0) {
             if (!codec_slice_valid(descriptor, index, &occupied)) {
                 return invalid;
             }
             continue;
         }
-        occupied = field->limits.flag_mask;
-        if (!measure_field(descriptor, index, measured, &packed_bits)) {
+        occupied = field.limits.flag_mask;
+        if (!measure_field(descriptor, index, &field, measured, &packed_bits)) {
             return invalid;
         }
+    }
+    if (measured->optional && (measured->bit_packed || measured->utf8_tail || measured->uuid_tail)) {
+        return invalid;
     }
     if (measured->bit_packed) {
         if (packed_bits == 0 || packed_bits % BTSIG_WIRE_BITS_PER_OCTET != 0) {

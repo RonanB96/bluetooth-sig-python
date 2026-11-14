@@ -21,7 +21,7 @@ btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor
     if (input.size < measured.fixed_octets) {
         return codec_make_error(BTSIG_INSUFFICIENT_DATA, NULL, input);
     }
-    if (!measured.utf8_tail && !measured.uuid_tail && input.size != measured.fixed_octets) {
+    if (!measured.utf8_tail && !measured.uuid_tail && !measured.optional && input.size != measured.fixed_octets) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
     if (measured.utf8_tail && input.size - measured.fixed_octets > measured.utf8_capacity) {
@@ -81,7 +81,8 @@ btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor
                                uint8_t* out, size_t out_size, size_t* written) {
     if (written != NULL && descriptor != NULL && descriptor->tables.fields != NULL) {
         for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
-            if (descriptor->tables.fields[index].wire.bit_width == 0) {
+            btsig_field_descriptor field;
+            if (codec_field_load(descriptor, index, &field) && field.wire.bit_width == 0) {
                 continue;
             }
             size_t checked_size = 0;

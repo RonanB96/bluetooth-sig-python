@@ -18,11 +18,11 @@ int64_t codec_extract_span(int64_t raw, uint8_t offset, uint8_t width) {
 uint64_t codec_reserved_mask(const btsig_characteristic_descriptor* descriptor, size_t index) {
     uint64_t mask = 0;
     for (size_t next = index + 1U; next < descriptor->layout.field_count; ++next) {
-        const btsig_wire_spec* wire = &descriptor->tables.fields[next].wire;
-        if (wire->bit_width == 0) {
+        btsig_field_descriptor slice;
+        if (!codec_field_load(descriptor, next, &slice) || slice.wire.bit_width == 0) {
             break;
         }
-        mask |= codec_low_mask(wire->bit_width) << wire->bit_offset;
+        mask |= codec_low_mask(slice.wire.bit_width) << slice.wire.bit_offset;
     }
     return mask;
 }
@@ -99,23 +99,26 @@ static bool slice_domain_fits(const btsig_field_descriptor* field) {
 
 // A slice shares the nearest preceding flags word, adds no octets, and may not overlap another slice.
 bool codec_slice_valid(const btsig_characteristic_descriptor* descriptor, size_t index, uint64_t* occupied) {
-    const btsig_field_descriptor* field = &descriptor->tables.fields[index];
-    const btsig_wire_spec* slice = &field->wire;
+    btsig_field_descriptor field;
+    if (!codec_field_load(descriptor, index, &field)) {
+        return false;
+    }
+    const btsig_wire_spec* slice = &field.wire;
     if (index == 0 || (size_t)slice->bit_offset + slice->bit_width > CODEC_WORD_BITS) {
         return false;
     }
     size_t parent = index - 1U;
-    while (parent > 0 && descriptor->tables.fields[parent].wire.bit_width != 0) {
+    btsig_field_descriptor word;
+    while (codec_field_load(descriptor, parent, &word) && word.wire.bit_width != 0 && parent > 0) {
         --parent;
     }
-    const btsig_field_descriptor* word = &descriptor->tables.fields[parent];
-    if (!parent_holds_slices(word)) {
+    if (!codec_field_load(descriptor, parent, &word) || !parent_holds_slices(&word)) {
         return false;
     }
-    const size_t parent_bits = btsig_wire_width(word->wire.type) * BTSIG_WIRE_BITS_PER_OCTET;
+    const size_t parent_bits = btsig_wire_width(word.wire.type) * BTSIG_WIRE_BITS_PER_OCTET;
     const uint64_t mask = codec_low_mask(slice->bit_width) << slice->bit_offset;
     if ((size_t)slice->bit_offset + slice->bit_width > parent_bits || (*occupied & mask) != 0 ||
-        !slice_domain_fits(field) || !slice_is_plain(field)) {
+        !slice_domain_fits(&field) || !slice_is_plain(&field)) {
         return false;
     }
     *occupied |= mask;
