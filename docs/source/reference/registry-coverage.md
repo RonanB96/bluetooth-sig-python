@@ -1,6 +1,14 @@
 # Registry Coverage
 
-Quick reference for Bluetooth SIG registry implementation status. Registry source files are located in `bluetooth_sig/assigned_numbers/`.
+:::{warning}
+This page describes the **archived Python** runtime registries under `archived/python-lib/`.
+It is not the coverage tracker for the C11 library. Characteristic codec gaps live in
+`generated/errors.json`. Service schema work is tracked in `.tmp/plan.md` (stories C–D) and
+ADR-015.
+:::
+
+Quick reference for the former Python Bluetooth SIG registry implementation status. Registry
+source files are located in `bluetooth_sig/assigned_numbers/`.
 
 ## Implementation Summary
 

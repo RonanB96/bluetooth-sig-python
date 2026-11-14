@@ -1,129 +1,14 @@
-# Architecture Documentation
+# Architecture Overview
 
-This section contains architecture documentation for contributors and maintainers.
+C11 characteristic codec in `btsig/`. A known characteristic or an assigned UUID plus bytes returns the schema value. Encode is the reverse. Decisions: [decisions.md](decisions.md).
 
-## Documentation Structure
-
-```mermaid
-graph TB
-    A[Architecture Overview<br/>You are here] --> B[Design Decisions]
-    A --> C[Deep Dive Guides]
-
-    B --> B1[decisions.md<br/>Why we made key choices]
-
-    C --> C1[internals.md<br/>Internal implementation details]
-    C --> C2[registry-system.md<br/>UUID registry deep dive]
-
-    style A fill:#e3f2fd
-    style B fill:#fff3e0
-    style C fill:#f3e5f5
+```text
+bluetooth_sig YAML → tools/gss_ir → btsig/generated
+btsig/override/<name> replaces btsig/generated/<name>
+btsig_decode_* / btsig_encode_* → btsig_codec_* → btsig_wire
 ```
 
-## Core Architecture Principles
+Targets: `btsig::types`, `btsig::schema`, `btsig::wire`, `btsig::codec`, `btsig::characteristics`.
+`btsig_wire` and `btsig_codec` link libm. Callers own the value buffer. The library does not open a connection.
 
-### Framework-Agnostic Design
-
-- Zero dependencies on BLE backends (bleak, simplepyble, etc.)
-- Accepts `bytes`, returns typed Python objects
-- You manage connections, we handle parsing
-
-### Standards-Driven Parsing
-
-- All logic follows official Bluetooth SIG specifications
-- YAML data loaded from `bluetooth_sig/` git submodule
-- Automatic compliance with specification updates
-
-### Type Safety
-
-- Complete type hints on all public APIs
-- Dataclasses for structured data (no raw `dict`/`tuple`)
-- Validation during parsing, not at usage time
-
-### Lazy Loading with Thread Safety
-
-- Registry YAML loads on first access
-- Characteristic and service classes load on first import of that name
-- Double-checked locking for concurrent safety
-- Minimal startup overhead
-
-## Key Patterns
-
-| Pattern | Purpose | Location |
-|---------|---------|----------|
-| **Registry Pattern** | Dynamic discovery of characteristics | [Internal Architecture](internals.md) |
-| **Singleton Pattern** | Single translator/registry instances | [Internal Architecture](internals.md) |
-| **Template Method** | Abstract parsing contracts | [Internal Architecture](internals.md) |
-| **Lazy Initialization** | On-demand data loading | [Registry System](registry-system.md) |
-
-## System Layers
-
-```mermaid
-graph TB
-    subgraph API["Public API"]
-        T[BluetoothSIGTranslator<br/>Single entry point]
-    end
-
-    subgraph Char["Characteristic Parsing"]
-        B[BaseCharacteristic<br/>Abstract base]
-        S[500+ assigned UUIDs<br/>~96% parsers]
-        C[Custom Characteristics]
-    end
-
-    subgraph Reg["Registry System"]
-        CR[CharacteristicRegistry]
-        UR[UuidRegistry]
-    end
-
-    subgraph Data["Data Source"]
-        Y[Bluetooth SIG YAML Files]
-    end
-
-    T --> B
-    T --> CR
-    CR --> S
-    CR --> C
-    S --> B
-    C --> B
-    B --> UR
-    UR --> Y
-
-    style API fill:#e3f2fd
-    style Char fill:#fff3e0
-    style Reg fill:#f3e5f5
-    style Data fill:#e8f5e9
-```
-
-## Documentation Map
-
-### For Understanding Design
-
-- **[Design Decisions](decisions.md)** - Architectural Decision Records explaining why key choices were made
-
-### For Implementation Details
-
-- **[Internal Architecture](internals.md)** - Detailed implementation of core systems
-- **[Registry System](registry-system.md)** - Deep dive into UUID registry and YAML loading
-
-### For Contributing
-
-- **[Adding Characteristics](../../how-to/adding-characteristics.md)** - Step-by-step guide for new characteristics
-- **[Contributing Guide](../../how-to/contributing.md)** - Development setup and workflows
-
-### For Performance
-
-- **[Performance Guide](../../how-to/performance-tuning.md)** - Optimization techniques
-- **[Benchmarks](../../performance/benchmarks.md)** - Live benchmark results
-
-## Visual Diagrams
-
-### Package Dependencies
-
-![Package Dependencies](../../diagrams/deps/bluetooth_sig.svg)
-
-### Package Hierarchy
-
-![Package Hierarchy](../../diagrams/svg/packages_bluetooth_sig.svg)
-
-### Class Hierarchy
-
-![Class Diagram](../../diagrams/svg/classes_bluetooth_sig.svg)
+Coverage and service YAML scope: ADR-015 and `.tmp/plan.md`.

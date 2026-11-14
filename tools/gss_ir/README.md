@@ -1,8 +1,8 @@
 # GSS IR v1 Contract
 
-This package defines the supported build-time contract between Bluetooth SIG GSS normalisation,
-C table generation, and the desktop `RuntimeIrBackend`. It is tooling and is not imported by the
-Python runtime package.
+This package is the build-time contract between Bluetooth SIG GSS normalisation and C table
+generation for the `btsig/` library. Runtime C does not import it. The former Python runtime is
+under `archived/python-lib/` and does not import this package either.
 
 ## Authority and boundaries
 

@@ -1,6 +1,6 @@
 # Architectural Decision Records
 
-These records describe the characteristic codec as it is built. The library is a C11 codec for Bluetooth SIG characteristics. A decode and encode path for every characteristic is the goal of the library.
+These records describe the codec as it is built. A known characteristic, or an assigned UUID, plus bytes, returns the value the schema defines. Encode is the reverse.
 
 ADR-001 to ADR-011 described the former Python runtime. That package is under `archived/python-lib/`. Those records are superseded by ADR-012.
 
@@ -18,9 +18,11 @@ The codec has to stay small, express each characteristic value as a concrete C t
 
 ### Decision
 
-The core is C11. `btsig_types`, `btsig_schema`, `btsig_wire`, `btsig_codec`, and `btsig_characteristics` are C targets (`btsig/modules/CMakeLists.txt`). `btsig_wire` and `btsig_codec` link libm. IEEE-11073 conversion uses `double` and calls `isnan`, `isinf`, and `fabs` (`btsig/modules/wire/src/medfloat.c`). The scale `raw * coefficient * 10^decimal_exponent * 2^binary_exponent` is `double` arithmetic in `btsig_codec_decode` and `btsig_codec_encode` (`btsig/modules/codec/src/codec.c`).
+C11 targets: `btsig::types`, `btsig::schema`, `btsig::wire`, `btsig::codec`, `btsig::characteristics`. `btsig_wire` and `btsig_codec` link libm. Embedded means C11 with libm.
 
-A call returns `btsig_error`. `btsig_status` names the outcome, including insufficient data, length mismatch, unknown UUID, out of range, buffer too small, invalid argument, not known, and not valid (`btsig/modules/types/include/btsig/types/status.h`). Public headers keep an `extern "C"` block so a C++ translation unit can call the C API (`btsig/modules/codec/include/btsig/codec/codec.h`).
+The member is the schema value (ADR-013). No second raw view. Scale is `raw * coefficient * 10^decimal_exponent * 2^binary_exponent` in `codec.c`. IEEE-11073 uses `isnan`, `isinf`, and `fabs` in `medfloat.c`. +∞, −∞, and NaN stay those values. NRes and reserved return `BTSIG_OUT_OF_RANGE`. A sentinel returns `BTSIG_NOT_KNOWN` or `BTSIG_NOT_VALID`.
+
+A call returns `btsig_error`. `btsig_status` is `BTSIG_OK`, `BTSIG_INSUFFICIENT_DATA`, `BTSIG_LENGTH_MISMATCH`, `BTSIG_UNKNOWN_UUID`, `BTSIG_OUT_OF_RANGE`, `BTSIG_BUFFER_TOO_SMALL`, `BTSIG_INVALID_ARGUMENT`, `BTSIG_NOT_KNOWN`, or `BTSIG_NOT_VALID` (`btsig/modules/types/include/btsig/types/status.h`). Public headers wrap the API in `extern "C"`.
 
 ### Consequences
 
@@ -46,7 +48,12 @@ A call returns `btsig_error`. `btsig_status` names the outcome, including insuff
 #### Python objects as the codec result
 
 - **ALT-003**: **Description**: Parse into Python structs at the centre of the library.
-- **ALT-004**: **Rejection Reason**: The codec result is a C struct and a `btsig_error`. A Python API is deferred (ADR-015).
+- **ALT-004**: **Rejection Reason**: The codec result is a C struct and a `btsig_error`. A Python binding is outside the baseline (ADR-015).
+
+#### Store the raw wire word and leave the scale to the caller
+
+- **ALT-019**: **Description**: Keep scaled and real fields as raw integers or bit patterns. Apply the SIG formula in an optional helper.
+- **ALT-020**: **Rejection Reason**: The codec must return the value the schema defines. A raw member is not that value and adds a second interpretation of the same field.
 
 ### Implementation Notes
 
@@ -72,9 +79,16 @@ Characteristics share wire widths, ranges, sentinels, units, and the same scale 
 
 ### Decision
 
-One codec interprets a `btsig_characteristic_descriptor`. A field descriptor holds ranges, a flag mask, offsets, the wire type, the value kind, and the scale integers. It holds no pointers. Names, units, sentinels, and allowed values are addressed from the characteristic descriptor that owns the field, so the field table can stay in flash (`btsig/modules/schema/include/btsig/schema/descriptor.h`, `BTSIG_SCHEMA_VERSION` 1).
+One codec reads a `btsig_characteristic_descriptor` (`descriptor.h`, `BTSIG_SCHEMA_VERSION` 1). A field row holds ranges, a flag mask, offsets, the wire type, the value kind, and the scale integers. It holds no pointers. Names, units, sentinels, and allowed values are addressed from the characteristic descriptor. The emitter writes a struct, a `const` descriptor, and `btsig_decode_<name>` / `btsig_encode_<name>` (`emit_cpp.py`). Those functions call `btsig_codec_decode` / `btsig_codec_encode` with `sizeof` the struct. Generated units `_Static_assert` schema version, size, offsets, and enum width.
 
-The emitter writes a typed struct, a `const` descriptor, and `btsig_decode_<name>` / `btsig_encode_<name>`. Those functions call `btsig_codec_decode` and `btsig_codec_encode` with `sizeof` the struct (`tools/gss_ir/emit_cpp.py`). An integer member stores the raw value. A scaled member, and `medfloat16`, `medfloat32`, and `float32`, store a `double`. A UTF-8 member is `uint16_t size` plus `uint8_t data[capacity]`. A closed code set or a named flag word is a C enum. The generated translation unit static-asserts the schema version, the struct size, each member offset, and each enumeration width.
+| Schema | Member | Failure |
+|---|---|---|
+| Unscaled integer | That integer | Out of range |
+| Scaled decimal | `double` in the YAML unit | Sentinel → `BTSIG_NOT_KNOWN` or `BTSIG_NOT_VALID`; else out of range |
+| `medfloat16`, `medfloat32` | `double` = mantissa × 10^exponent. ±∞ and NaN stay those values | NRes and reserved → `BTSIG_OUT_OF_RANGE` |
+| `float32` | `double` | IEEE-754 non-finite values |
+| UTF-8 | `uint16_t size` + `uint8_t data[capacity]` | Invalid UTF-8. `capacity` is the schema maximum, or 512 if none |
+| Enum or flags | C enum | Code or bit outside the schema |
 
 ### Consequences
 
@@ -88,6 +102,7 @@ The emitter writes a typed struct, a `const` descriptor, and `btsig_decode_<name
 
 - **NEG-004**: A layout the descriptor cannot express needs a handwritten codec (ADR-014).
 - **NEG-005**: The emitter module is still named `tools.gss_ir.emit_cpp`. It writes C and deletes a stale `.hpp` or `.cpp` for that characteristic.
+- **NEG-011**: `btsig/modules/codec/src/codec.c` copies UTF-8 octets and does not reject an invalid sequence. Story B in `.tmp/plan.md` closes that gap.
 
 ### Alternatives Considered
 
@@ -139,7 +154,7 @@ Assigned numbers and GATT Specification Supplement YAML are the source for chara
 
 #### Negative
 
-- **NEG-006**: Full characteristic coverage is unfinished while `generated/errors.json` lists characteristics and while identifiers remain on the blacklist without an override.
+- **NEG-006**: Full characteristic coverage is unfinished while `generated/errors.json` lists characteristics and while identifiers remain on the blacklist without an override. Service schema generation is a separate baseline epic (ADR-015).
 - **NEG-007**: An override for a characteristic that also has GSS YAML is reported when generation runs (`tools/gss_ir/sources/overrides.py`). The override still replaces the generated codec.
 
 ### Alternatives Considered
@@ -165,59 +180,68 @@ Assigned numbers and GATT Specification Supplement YAML are the source for chara
 - **REF-005**: `tools/gss_ir/README.md` for the IR contract.
 - **REF-006**: ADR-015 for the coverage goal.
 
-## ADR-015: Characteristic coverage is the library boundary
+## ADR-015: Schema serialisation boundary and coverage baseline
 
 **Accepted** | Proposed | Rejected | Superseded | Deprecated
 
-**Date**: 2026-10-26
+**Date**: 2026-11-14
 
 **Supersedes**: ADR-005, ADR-008
 
 ### Context
 
-The repository used to expose characteristics, services, and advertising through a Python API. The codec work is the library that replaces that centre.
+The codec resolves a known characteristic or an assigned UUID and applies that characteristic's schema. It does not invent fields the schema does not contain.
 
 ### Decision
 
-The library is the C characteristic codec. Its goal is a decode and encode path for every SIG characteristic, either generated from IR or supplied as an override.
+1. Every GSS characteristic has a generated or override codec. Decode and encode use the named functions or an assigned UUID (16-bit, or the 128-bit SIG base form of that UUID). Any other UUID returns `BTSIG_UNKNOWN_UUID`. There is no public lookup yet.
+2. Emit `service_uuids.yaml` as `uuid`, `name`, and `id`, and each `*_permitted_characteristics.yaml` as the characteristic ids it lists. Add nothing those files do not contain.
 
-A Python API, service definitions, profiles, and an advertising serialiser are deferred. They are not part of this library. The former Python package remains in `archived/python-lib/`.
-
-The codec accepts bytes and returns a filled struct. It does not open a BLE connection.
+The library does not open a connection.
 
 ### Consequences
 
 #### Positive
 
-- **POS-010**: Work on the library is characteristic coverage: shrink the blacklist and `generated/errors.json` until every characteristic has a codec.
-- **POS-011**: The public surface is the generated and override C APIs plus `btsig_codec_decode` and `btsig_codec_encode`.
+- **POS-010**: Coverage is every GSS characteristic, by name and by assigned UUID, plus the service YAML fields that exist.
+- **POS-011**: One C ABI for embedded and host callers. Embedded means C11 with libm.
+- **POS-012**: Overrides are the exception. The schema stays the source.
 
 #### Negative
 
-- **NEG-008**: Callers that need services, profiles, advertising, or Python wrap this library themselves, or wait until a later library exists.
-- **NEG-009**: Documentation outside this page still describes the archived Python package. Those pages are not the codec contract.
+- **NEG-008**: Advertising, profiles, and connection handling are outside this codec.
+- **NEG-009**: Ten generated characteristic names are also listed in `generated/errors.json`.
+- **NEG-010**: Service YAML tables are not emitted yet. Characteristic coverage is unfinished while `generated/errors.json` has rows that are not approved overrides.
 
 ### Alternatives Considered
 
-#### Grow the C core to services, profiles, and advertising now
+#### Characteristics only; defer services
 
-- **ALT-013**: **Description**: Add those serialisers beside the characteristic codec before characteristic coverage is complete.
-- **ALT-014**: **Rejection Reason**: Characteristic coverage is the goal of this library. Those serialisers are deferred.
+- **ALT-013**: **Description**: Add mandatory or optional flags, or other membership rules, that the service YAML does not contain.
+- **ALT-014**: **Rejection Reason**: The codec emits the schema fields. It does not add fields the schema does not define.
 
-#### Make the Python package the supported API now
+#### Grow the C core to advertising, profiles, and a Python API before coverage is complete
 
-- **ALT-015**: **Description**: Restore `bluetooth_sig` as the interface and keep the C codec internal.
-- **ALT-016**: **Rejection Reason**: The supported library is the C codec. A Python API is deferred.
+- **ALT-015**: **Description**: Rebuild the former Python feature set beside the codec first.
+- **ALT-016**: **Rejection Reason**: Those features are deferred until the characteristic and service baseline is met.
+
+#### Make the archived Python package the supported API
+
+- **ALT-017**: **Description**: Restore `bluetooth_sig` as the interface and keep the C codec internal.
+- **ALT-018**: **Rejection Reason**: The supported library is the C codec. A Python binding is deferred.
 
 ### Implementation Notes
 
-- **IMP-012**: Coverage is complete for a characteristic when `btsig_characteristics` contains its generated codec or an override of the same directory name.
-- **IMP-013**: `generated/errors.json` and `tools/gss_ir/characteristics.json` are the lists of characteristics still outside that set.
+- **IMP-012**: Characteristic coverage is complete when `btsig_characteristics` contains a generated codec or an override of the same directory name for every GSS characteristic.
+- **IMP-013**: `generated/errors.json` and `tools/gss_ir/characteristics.json` list characteristics still outside that set. An empty blacklist means generation attempts every characteristic.
+- **IMP-014**: Service output is complete when every `service_uuids.yaml` entry and every `*_permitted_characteristics.yaml` file has a generated table of the fields that file contains.
+- **IMP-015**: Build-time Python under `tools/gss_ir/` reads SIG YAML. Runtime C under `btsig/` does not parse YAML.
 
 ### References
 
-- **REF-007**: ADR-012, ADR-013, and ADR-014 for the codec those characteristics use.
+- **REF-007**: ADR-012, ADR-013, and ADR-014 for the characteristic codec.
 - **REF-008**: `archived/python-lib/` for the former Python package.
+- **REF-009**: `.tmp/plan.md` for the remaining coverage execution table.
 
 ## Superseded records
 

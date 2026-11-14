@@ -41,45 +41,41 @@ This directory contains GitHub Actions workflows for automated testing, code qua
 
 ## Local Development
 
-To run the same checks locally:
-
 ```bash
-# Install development dependencies
+git submodule update --init --recursive
 pip install -e ".[dev]"
 
-# Initialise git submodules (required for UUID registry)
-git submodule update --init --recursive
+# Regenerate characteristic C sources
+python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
+python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
 
-# Run tests with coverage
-python -m pytest tests/ --cov=src/bluetooth_sig --cov-report=term-missing
+# Build the C library sample (same tree as btsig.yml)
+cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
+cmake --build .tmp/btsig-sample-build
 
-# Run linting
-python -m ruff check src/ tests/
-python -m ruff format --check src/ tests/
+# IR / tooling tests
+python -m pytest tests/tools/gss_ir --noconftest -q
 
-# Run type checking
-python -m mypy src/bluetooth_sig/
+# Python tooling lint (tools/, tests/, examples/)
+./scripts/lint.sh --all
 ```
 
 ## Environment Setup Requirements
 
 ### For Copilot Coding Agent
 
-When testing locally or in agent environments, ensure:
-
-1. **Python 3.11+** is available
-1. **Git submodules** are initialised: `git submodule update --init --recursive`
-1. **Package installation** in development mode: `pip install -e ".[dev]"`
-1. **Tool execution** via Python modules: Use `python -m tool_name` instead of direct commands
+1. **Python 3.11+**, CMake, Ninja, and `clang-format-18` / `clang-tidy-18` as used by `btsig.yml`
+1. **Git submodule** `bluetooth_sig` initialised
+1. **Package installation** for tooling: `pip install -e ".[dev]"`
+1. Prefer `python -m` for Python tools
 
 ### Key Environment Dependencies
 
-- Git submodule `bluetooth_sig` must be present for UUID registry functionality
-- All linting/formatting is handled by `ruff` — configured in `pyproject.toml`
+- `bluetooth_sig` submodule is the build-time SIG YAML input for `tools/gss_ir`
+- C lint config is `btsig/.clang-tidy`; format config is `btsig/.clang-format`
+- Ruff and mypy settings for `tools/` live in `pyproject.toml`
 
 ## Notes
 
-- All tool configurations are defined in `pyproject.toml`
-- The Python library coverage job is disabled. `btsig/.clang-tidy` is the C lint config.
-- Git submodules are automatically initialised for the Bluetooth SIG UUID registry dependency
-- Use `python -m` prefix for all tools to ensure proper package and configuration loading
+- The Python library pytest coverage job is disabled. `btsig.yml` is the primary library check.
+- Migration work targets `v2_dev`. Do not merge that line into `main` until confirmed.
