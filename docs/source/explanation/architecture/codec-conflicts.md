@@ -1,0 +1,170 @@
+# Codec conflicts and deferred validation
+
+## Current policy
+
+SIG YAML context governs current codec mappings. Differences with retained specification text
+remain recorded here; they do not trigger changes to generation. Existing generated
+interpretations remain in place where the YAML itself is inconsistent.
+
+RFU bit validation and UTF-8 content validation are deferred. Declared reserved bit spans remain
+available for application-specific use, and UTF-8 members retain their octets without content
+validation. No additional Unicode library or custom UTF-8 checks are required by the current policy.
+
+Existing wire-width, range, enumeration, flag-mask and octet-capacity checks remain active.
+Any RFU or UTF-8 validation enhancement requires an explicit opt-in design decision.
+
+Permissive serialisation does not establish Bluetooth-compliant transmission. Core Specification
+6.3, Volume 1, Part E, Section 2.4.1 requires senders to set RFU fields to zero and receivers to
+ignore those fields; it separately prohibits sending RFU enumeration values. The retained source
+is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
+
+## Conflict register
+
+### KC-001: UTF-8 content validation
+
+- **Status:** Deferred validation.
+- **Affected:** Generated UTF-8 characteristics.
+- **Current behaviour:** Decode and encode accept octets within the declared capacity, including
+  malformed UTF-8. The assessment reproduces acceptance of the overlong sequence `C0 AF`.
+- **Source:** Core Specification 6.3, Volume 1, Part E, Section 2.9.3 defines `utf8s` as UTF-8 text.
+  This establishes the representation without assigning validation to a particular software layer.
+- **Resolution evidence:** An approved opt-in validation contract, including malformed sequences,
+  valid boundary encodings and preservation of the default octet-copying behaviour.
+
+### KC-002: Non-zero RFU bit spans
+
+- **Status:** Deferred validation; permissive behaviour retained.
+- **Affected:** Alert Category ID Bit Mask, Alert Status, Battery Critical Status, Blood Pressure
+  Feature, CSC Feature, Glucose Feature, LN Feature and RSC Feature.
+- **Current behaviour:** Reserved span members preserve non-zero bits through decode and encode.
+- **Source conflict:** Core Specification 6.3, Volume 1, Part E, Section 2.4.1 requires zero on
+  transmission. Running Speed and Cadence Service 1.0.1, Section 3.2 states this explicitly for
+  RSC Feature (`.tmp/sig-specs/txt/running-speed-and-cadence-service_spec.txt`, line 394).
+- **Resolution evidence:** An approved opt-in send-validation contract that preserves permissive
+  defaults and receive-side acceptance of RFU fields.
+
+### KC-003: RFU singleton enumeration codes
+
+- **Status:** Deferred classification and validation.
+- **Affected:** Heart Rate Control Point, Temperature Type and Cycling Power Feature.
+- **Current behaviour:** Code zero is emitted as an enumeration constant and accepted by both
+  codecs; other RFU code ranges are excluded from their accepted enumerations.
+  Cycling Power Feature similarly emits and accepts the discrete reserved code `0b11` in
+  its Distributed System Support slice, while rejecting values above that slice's two-bit width.
+- **Sources:** GATT Specification Supplement v9, Sections 3.111.1 and 3.218.1 mark zero RFU.
+  Core Specification 6.3, Volume 1, Part E, Section 2.4.1 prohibits sending RFU enumeration values.
+  Cycling Power Feature YAML, lines 91-100, and supplementary GATT Specification Supplement
+  v9, Section 3.64.1 (retained text lines 6010-6016), define its reserved code.
+- **Resolution evidence:** An approved distinction between named valid codes and reserved codes,
+  with explicit receive and opt-in send-validation policies.
+
+### KC-004: High Voltage resolution and transform
+
+- **Status:** Unresolved source conflict; current YAML transform retained.
+- **Affected:** High Voltage.
+- **Current behaviour:** Binary exponent `+6` produces 64 V steps and a raw maximum of 4096.
+  Raw 64 decodes to 4096 V; encoding 1 V produces zero.
+- **Sources:** [High Voltage YAML](../../../../bluetooth_sig/gss/org.bluetooth.characteristic.high_voltage.yaml)
+  and GATT Specification Supplement v9, Section 3.119 both state `1/64 V` resolution while
+  specifying `b = 6`. The stated maximum is 262143.97 V.
+- **Resolution evidence:** Authoritative clarification of the exponent and upper boundary,
+  a recorded transformation owner, and independent encode/decode vectors. An exponent of `-6`
+  agrees with the stated resolution but remains an unapproved correction.
+
+### KC-005: Fixed String wire lengths
+
+- **Status:** Unresolved source conflict; current YAML prose interpretation retained.
+- **Affected:** Fixed String 8, 16, 24, 36 and 64.
+- **Current behaviour:** Each codec accepts zero through its maximum octet count and emits only
+  the counted octets; a one-character value produces one octet.
+- **Sources:** [Fixed String 16 YAML](../../../../bluetooth_sig/gss/org.bluetooth.characteristic.fixed_string_16.yaml)
+  describes a variable-length maximum but declares `utf8s{16}` with size 16. GATT Specification
+  Supplement v9, Sections 3.96-3.100 describe fixed octet lengths. Core Specification 6.3,
+  Volume 1, Part E, Section 2.9.3 requires the first unused octet of `utf8s{N}` to be zero.
+- **Resolution evidence:** Authoritative source/version precedence, followed by independent
+  checks of wire extent, text length, termination and maximum-length values.
+
+### KC-006: Power upper boundary
+
+- **Status:** Unresolved source-version conflict; current YAML retained.
+- **Affected:** Power and Power Specification.
+- **Current behaviour:** `0xFFFFFE` is not-valid, and the ordinary maximum is 1677721.3 W.
+- **Sources:** [Power YAML](../../../../bluetooth_sig/gss/org.bluetooth.characteristic.power.yaml)
+  defines that boundary and sentinel. GATT Specification Supplement v9, Section 3.172 instead
+  defines 1677721.4 W as the maximum and only `0xFFFFFF` as not-known.
+- **Resolution evidence:** An authoritative revision or erratum establishing the boundary and
+  sentinel meanings, with vectors for `0xFFFFFD`, `0xFFFFFE` and `0xFFFFFF`.
+
+### KC-007: Referenced status enumeration tables
+
+- **Status:** Deferred type-mapping gap.
+- **Affected:** Contact Status 8 and Pushbutton Status 8.
+- **Current behaviour:** All twelve status members are `uint8_t`; their shared named enumeration
+  tables are absent from IR. Both characteristics pass all 256 one-octet packing/round-trip cases.
+- **Sources:** [Contact Status 8 YAML](../../../../bluetooth_sig/gss/org.bluetooth.characteristic.contact_status_8.yaml)
+  and [Pushbutton Status 8 YAML](../../../../bluetooth_sig/gss/org.bluetooth.characteristic.pushbutton_status_8.yaml)
+  reference shared tables through field descriptions. The normaliser currently matches tables
+  by the structure field name.
+- **Resolution evidence:** Reference-target resolution in the normaliser, shared generated
+  enumerations and unchanged exhaustive packing results.
+
+### KC-008: Sentinel value representation
+
+- **Status:** Documented API limitation; current contract retained.
+- **Affected:** Characteristics with not-known or not-valid sentinels, including compound values.
+- **Current behaviour:** Sentinel decode returns a status without populating the value. Encode
+  has no sentinel-valued member representation; a partially unknown compound loses its known
+  fields at this API boundary.
+- **Source:** [ADR-013](decisions.md) specifies sentinel-as-error behaviour. The YAML defines
+  the special values, including an unknown year in Date of Birth.
+- **Resolution evidence:** An approved value/API representation derived from the declared
+  sentinel meanings, without parallel raw members, and compound sentinel round-trip checks.
+
+### KC-009: Voltage endpoint meanings
+
+- **Status:** Deferred semantic representation decision.
+- **Affected:** Voltage, Voltage Specification and Relative Value in a Voltage Range.
+- **Current behaviour:** Numeric bounds and scaling are represented; endpoint inequality
+  qualifiers are absent. Encoding 1200 V is rejected by the ordinary range check.
+- **Source:** [Voltage YAML](../../../../bluetooth_sig/gss/org.bluetooth.characteristic.voltage.yaml)
+  says endpoint values represent minimum-or-lower and maximum-or-higher.
+- **Resolution evidence:** An approved mapping of endpoint meanings into the value/API contract.
+  The source does not explicitly prescribe automatic encode clamping.
+
+### KC-010: Temperature Type dangling table reference
+
+- **Status:** Source defect; the characteristic is rejected until the source is corrected.
+- **Affected:** Temperature Type.
+- **Current behaviour:** Normalisation reports `missing value table` and emits no codec.
+- **Source:** [Temperature Type YAML](../../../../bluetooth_sig/gss/org.bluetooth.characteristic.temperature_type.yaml)
+  references `temperature_text_description`. The only definition under `fields` is named
+  `Temperature Type Description`, so the reference names no definition. Matching the two by
+  similarity would be a guess.
+- **Resolution evidence:** A corrected reference in the SIG YAML, or an approved explicit
+  source-grounded mapping rule.
+
+## Verification gaps
+
+The assessment has no matching characteristic definitions in the retained GATT Specification
+Supplement v9 text for:
+
+- Acceleration Detection Status
+- Contact Status 8
+- Cooking Temperature
+- Door/Window Status
+- Humidity 8
+- Illuminance 16
+- Percentage 8 Steps
+- Pushbutton Status 8
+
+Their YAML-to-IR, generated-code and compiled behaviour checks do not establish independent
+characteristic-specific textual verification. Resolution requires the relevant authoritative
+definitions and source-qualified vectors.
+
+Body Composition Feature, Cycling Power Feature and Weight Scale Feature have matching full code
+tables in supplementary GATT Specification Supplement v9 (Sections 3.33.1, 3.64.1 and 3.251.1).
+That document describes itself as not a Bluetooth specification (retained text lines 19-21).
+Retained adopted Body Composition Service 1.0.1, Cycling Power Service 1.1.1 and Weight Scale
+Service 1.0.1 confirm relevant spans or selected meanings, and refer full code definitions elsewhere.
+The generated mappings and compiled vectors verify YAML and supplementary text agreement;
+independent adopted-text verification of the complete code tables remains a gap.

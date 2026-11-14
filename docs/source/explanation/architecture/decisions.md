@@ -87,8 +87,11 @@ One codec reads a `btsig_characteristic_descriptor` (`descriptor.h`, `BTSIG_SCHE
 | Scaled decimal | `double` in the YAML unit | Sentinel → `BTSIG_NOT_KNOWN` or `BTSIG_NOT_VALID`; else out of range |
 | `medfloat16`, `medfloat32` | `double` = mantissa × 10^exponent. ±∞ and NaN stay those values | NRes and reserved → `BTSIG_OUT_OF_RANGE` |
 | `float32` | `double` | IEEE-754 non-finite values |
-| UTF-8 | `uint16_t size` + `uint8_t data[capacity]` | Invalid UTF-8. `capacity` is the schema maximum, or 512 if none |
+| UTF-8 | `uint16_t size` + `uint8_t data[capacity]` | Octet count above capacity. `capacity` is the schema maximum, or 512 if none |
 | Enum or flags | C enum | Code or bit outside the schema |
+
+Source precedence, deferred validation and known mapping conflicts are defined in the
+[codec conflict register](codec-conflicts.md).
 
 ### Consequences
 
@@ -102,7 +105,6 @@ One codec reads a `btsig_characteristic_descriptor` (`descriptor.h`, `BTSIG_SCHE
 
 - **NEG-004**: A layout the descriptor cannot express needs a handwritten codec (ADR-014).
 - **NEG-005**: The emitter module is still named `tools.gss_ir.emit_cpp`. It writes C and deletes a stale `.hpp` or `.cpp` for that characteristic.
-- **NEG-011**: `btsig/modules/codec/src/codec.c` copies UTF-8 octets and does not reject an invalid sequence. Story B in `.tmp/plan.md` closes that gap.
 
 ### Alternatives Considered
 
@@ -120,6 +122,7 @@ One codec reads a `btsig_characteristic_descriptor` (`descriptor.h`, `BTSIG_SCHE
 
 - **IMP-003**: `btsig_value_kind` selects the member width the codec reads and writes: `uint8`, `uint16`, `uint32`, `uint64`, `sint8`, `sint16`, `sint32`, `double`, or UTF-8.
 - **IMP-004**: Sub-byte `uint1` and `uint2` fields are packed from bit 0 of the first octet. A UTF-8 field is the tail of the value.
+- **IMP-016**: A flags word can contain named integer or enumeration slices. Each slice records its bit offset and width, shares the preceding flags word, and adds no wire octets. The flags member holds only its named flag bits; there is no parallel raw member.
 
 ### References
 
@@ -143,6 +146,7 @@ Assigned numbers and GATT Specification Supplement YAML are the source for chara
 `tools/gss_ir/sources/` is the only reader of the `bluetooth_sig` submodule. The normaliser writes canonical IR at schema version 1. `python -m tools.gss_ir.generate` writes that IR for every characteristic that is not listed in `tools/gss_ir/characteristics.json`. That file is the blacklist. A characteristic the normaliser cannot express is recorded in `generated/errors.json`, and generation continues (`tools/gss_ir/generate.py`).
 
 `python -m tools.gss_ir.emit_cpp` reads the IR only and writes `btsig/generated/<name>/`. CMake builds `btsig_characteristics` from those sources. A directory of the same name under `btsig/override/` replaces the generated codec (`btsig/modules/CMakeLists.txt`). The configure step stops when `btsig/generated/` has no characteristic sources.
+The IR retains characteristic and field descriptions so generated public headers can document the API without reading YAML.
 
 ### Consequences
 

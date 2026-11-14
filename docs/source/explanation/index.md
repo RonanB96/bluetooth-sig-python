@@ -12,6 +12,7 @@ what-it-solves
 limitations
 architecture/overview
 architecture/decisions
+architecture/codec-conflicts
 architecture/c4-model
 architecture/internals
 architecture/registry-system
