@@ -164,10 +164,10 @@ static void check_abstract(void) {
     assert(memcmp(&value, &before, sizeof value) == 0);
 
     btsig_field_descriptor fields[5];
-    memcpy(fields, packed_contract_descriptor.fields, sizeof fields);
+    memcpy(fields, packed_contract_descriptor.tables.fields, sizeof fields);
     btsig_characteristic_descriptor descriptor = packed_contract_descriptor;
-    descriptor.fields = fields;
-    fields[2].bit_offset = 0;
+    descriptor.tables.fields = fields;
+    fields[2].wire.bit_offset = 0;
     assert(btsig_codec_decode(&descriptor, (btsig_bytes){wire, 3}, NULL, &value, sizeof value).status ==
            BTSIG_INVALID_ARGUMENT);
     assert(memcmp(&value, &before, sizeof value) == 0);

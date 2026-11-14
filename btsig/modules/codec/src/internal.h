@@ -55,7 +55,7 @@ btsig_error codec_raw_from_scaled(double member, const btsig_field_descriptor* f
 // check.c: sentinels, ranges and allowed codes.
 FieldRefs codec_field_refs(const btsig_characteristic_descriptor* descriptor, const btsig_field_descriptor* field);
 const btsig_sentinel* codec_find_sentinel(const btsig_sentinel* sentinels, uint16_t count, int64_t raw);
-btsig_status codec_sentinel_status(uint8_t meaning);
+btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning);
 bool codec_value_accepted(int64_t raw, const btsig_field_descriptor* field, const int64_t* allowed);
 
 // member.c: the C struct member a field is stored in.

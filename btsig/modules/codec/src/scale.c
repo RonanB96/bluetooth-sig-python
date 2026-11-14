@@ -33,12 +33,14 @@ static double apply_binary(double value, int8_t exponent) {
 }
 
 double codec_scale_raw(int64_t raw, const btsig_field_descriptor* field) {
-    const double coefficient = (double)field->coefficient;
-    return apply_binary(apply_decimal((double)raw * coefficient, field->decimal_exponent), field->binary_exponent);
+    const btsig_scale_spec* scale = &field->scale;
+    const double coefficient = (double)scale->coefficient;
+    return apply_binary(apply_decimal((double)raw * coefficient, scale->decimal_exponent), scale->binary_exponent);
 }
 
 static double scale_factor(const btsig_field_descriptor* field) {
-    return apply_binary(apply_decimal((double)field->coefficient, field->decimal_exponent), field->binary_exponent);
+    const btsig_scale_spec* scale = &field->scale;
+    return apply_binary(apply_decimal((double)scale->coefficient, scale->decimal_exponent), scale->binary_exponent);
 }
 
 btsig_error codec_raw_from_scaled(double member, const btsig_field_descriptor* field, int64_t* raw) {

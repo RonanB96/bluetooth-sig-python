@@ -9,8 +9,9 @@ descriptor and does not evaluate them.
 The handwritten headers this output includes, which this task does not create:
 
 - ``btsig/types/status.h``: ``btsig_bytes``, ``btsig_error``, ``btsig_context``, ``btsig_status``.
-- ``btsig/schema/descriptor.h``: ``BTSIG_SCHEMA_VERSION``, wire and sentinel enumerators,
-  ``btsig_sentinel``, ``btsig_field_descriptor``, and ``btsig_characteristic_descriptor``.
+- ``btsig/schema/descriptor.h``: ``BTSIG_SCHEMA_VERSION``, ``btsig_wire_type`` and ``btsig_sentinel_meaning``
+  enumerators, ``btsig_sentinel``, ``btsig_field_descriptor`` (one struct per concern: limits, member, wire,
+  scale, text) and ``btsig_characteristic_descriptor`` (tables and identity).
 - ``btsig/codec/codec.h``: ``btsig_codec_decode`` and ``btsig_codec_encode``. The scalar ``M``, ``d``, ``b``
   transform stays in the codec.
 
@@ -663,35 +664,34 @@ def _field_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
         unit_uuid = "0" if member.unit is None else f"0x{member.unit.uuid:04X}"
         sentinel_offset, sentinel_count = layout.sentinel_spans[index]
         if member.value_set is ValueSet.FLAGS:
-            mask = 0
+            flag_mask_value = 0
             for enumerator in member.enumerators:
-                mask |= enumerator.value
-            flag_mask = f"0x{mask:X}"
+                flag_mask_value |= enumerator.value
+            flag_mask = f"0x{flag_mask_value:X}"
         else:
             flag_mask = "0"
         allowed_offset, allowed_count = layout.allowed_spans[index]
         lines.extend(
             [
                 "    {",
-                f"        {member.minimum},",
-                f"        {member.maximum},",
-                f"        {flag_mask},",
-                f"        {_offset_token(layout.field_name_offsets[index])},",
-                f"        {_offset_token(layout.field_unit_offsets[index])},",
-                f"        offsetof({item.c_struct}, {member.name}),",
-                f"        {sentinel_offset},",
-                f"        {sentinel_count},",
-                f"        {allowed_offset},",
-                f"        {allowed_count},",
-                f"        {member.utf8_capacity},",
-                f"        {unit_uuid},",
-                f"        {member.value_kind},",
-                f"        BTSIG_WIRE_{member.wire.value.upper()},",
-                f"        {member.coefficient},",
-                f"        {member.decimal_exponent},",
-                f"        {member.binary_exponent},",
-                f"        {member.bit_offset},",
-                f"        {member.bit_width},",
+                "        .limits = {",
+                f"            .raw_minimum = {member.minimum},",
+                f"            .raw_maximum = {member.maximum},",
+                f"            .flag_mask = {flag_mask},",
+                f"            .sentinels = {{{sentinel_offset}, {sentinel_count}}},",
+                f"            .allowed = {{{allowed_offset}, {allowed_count}}},",
+                "        },",
+                f"        .member = {{{member.value_kind}, offsetof({item.c_struct}, {member.name})}},",
+                "        .wire = {",
+                f"            .type = BTSIG_WIRE_{member.wire.value.upper()},",
+                f"            .bit_offset = {member.bit_offset},",
+                f"            .bit_width = {member.bit_width},",
+                f"            .utf8_capacity = {member.utf8_capacity},",
+                "        },",
+                f"        .scale = {{{member.coefficient}, {member.decimal_exponent}, {member.binary_exponent}}},",
+                f"        .text = {{{_offset_token(layout.field_name_offsets[index])}, "
+                f"{_offset_token(layout.field_unit_offsets[index])}}},",
+                f"        .unit_uuid = {unit_uuid},",
                 "    },",
             ]
         )
@@ -701,24 +701,27 @@ def _field_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
 
 
 def _descriptor_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
-    flags_only = bool(item.members) and all(member.value_set is ValueSet.FLAGS for member in item.members)
-    bitfield = "1" if flags_only else "0"
     sentinels = f"{item.name}_sentinels" if layout.has_sentinels else "NULL"
     allowed = f"{item.name}_allowed" if layout.has_allowed else "NULL"
     unit_offset = _offset_token(layout.unit_offset)
     return [
         f"static const btsig_characteristic_descriptor {item.name}_descriptor = {{",
-        f"    {item.name}_text,",
-        f"    {sentinels},",
-        f"    {allowed},",
-        f"    {item.name}_fields,",
-        f"    {layout.name_offset},",
-        f"    {layout.id_offset},",
-        f"    {unit_offset},",
-        f"    0x{item.uuid:04X},",
-        f"    sizeof({item.c_struct}),",
-        f"    {len(item.members)},",
-        f"    {bitfield},",
+        "    .tables = {",
+        f"        .text = {item.name}_text,",
+        f"        .sentinels = {sentinels},",
+        f"        .allowed = {allowed},",
+        f"        .fields = {item.name}_fields,",
+        "    },",
+        "    .identity = {",
+        f"        .uuid = 0x{item.uuid:04X},",
+        f"        .name_offset = {layout.name_offset},",
+        f"        .id_offset = {layout.id_offset},",
+        f"        .unit_offset = {unit_offset},",
+        "    },",
+        "    .layout = {",
+        f"        .size = sizeof({item.c_struct}),",
+        f"        .field_count = {len(item.members)},",
+        "    },",
         "};",
         "",
     ]

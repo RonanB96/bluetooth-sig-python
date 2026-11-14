@@ -33,13 +33,14 @@ static btsig_error read_raw(btsig_bytes input, const DecodeCursor* cursor, size_
 
 static bool refs_usable(const btsig_characteristic_descriptor* descriptor, const btsig_field_descriptor* field,
                         const FieldRefs* refs) {
-    return codec_member_fits(field, descriptor->size) && (field->sentinel_count == 0 || refs->sentinels != NULL) &&
-           (field->allowed_count == 0 || refs->allowed != NULL);
+    return codec_member_fits(field, descriptor->layout.size) &&
+           (field->limits.sentinels.count == 0 || refs->sentinels != NULL) &&
+           (field->limits.allowed.count == 0 || refs->allowed != NULL);
 }
 
 static btsig_error decode_slice(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
                                 const DecodeCursor* cursor) {
-    const int64_t extracted = codec_extract_span(cursor->word, field->bit_offset, field->bit_width);
+    const int64_t extracted = codec_extract_span(cursor->word, field->wire.bit_offset, field->wire.bit_width);
     if (!cursor->have_word || !codec_value_accepted(extracted, field, refs->allowed) ||
         (in->output != NULL && !codec_store_member(in->output, field, extracted))) {
         return codec_make_error(cursor->have_word ? BTSIG_OUT_OF_RANGE : BTSIG_INVALID_ARGUMENT, refs->name, in->bytes);
@@ -51,10 +52,10 @@ static btsig_error decode_utf8(const DecodeInput* in, const btsig_field_descript
     if (in->output != NULL) {
         const size_t tail = in->bytes.size - cursor->octet;
         if (tail != 0) {
-            memcpy(in->output + field->offset + sizeof(uint16_t), in->bytes.data + cursor->octet, tail);
+            memcpy(in->output + field->member.offset + sizeof(uint16_t), in->bytes.data + cursor->octet, tail);
         }
         const uint16_t length = (uint16_t)tail;
-        memcpy(in->output + field->offset, &length, sizeof length);
+        memcpy(in->output + field->member.offset, &length, sizeof length);
     }
     cursor->octet = in->bytes.size;
     return accepted(in->bytes);
@@ -63,7 +64,7 @@ static btsig_error decode_utf8(const DecodeInput* in, const btsig_field_descript
 // The value a sentinel or an out-of-domain raw reading stands for, or OK when the raw value is usable.
 static btsig_error classify_raw(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
                                 int64_t stored_raw) {
-    const btsig_sentinel* sentinel = codec_find_sentinel(refs->sentinels, field->sentinel_count, stored_raw);
+    const btsig_sentinel* sentinel = codec_find_sentinel(refs->sentinels, field->limits.sentinels.count, stored_raw);
     if (sentinel != NULL) {
         return codec_make_error(codec_sentinel_status(sentinel->meaning), refs->name, in->bytes);
     }
@@ -75,14 +76,14 @@ static btsig_error classify_raw(const DecodeInput* in, const btsig_field_descrip
 
 static btsig_error store_raw(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
                              int64_t raw) {
-    if (btsig_wire_is_real(field->wire)) {
+    if (btsig_wire_is_real(field->wire.type)) {
         double decoded = 0.0;
-        const btsig_error error = btsig_wire_decode_real(field->wire, raw, &decoded);
+        const btsig_error error = btsig_wire_decode_real(field->wire.type, raw, &decoded);
         if (error.status != BTSIG_OK) {
             return codec_annotate(error, refs->name, in->bytes);
         }
         if (in->output != NULL) {
-            memcpy(in->output + field->offset, &decoded, sizeof decoded);
+            memcpy(in->output + field->member.offset, &decoded, sizeof decoded);
         }
         return accepted(in->bytes);
     }
@@ -91,10 +92,10 @@ static btsig_error store_raw(const DecodeInput* in, const btsig_field_descriptor
 }
 
 static btsig_error decode_scalar(const DecodeInput* in, size_t index, const FieldRefs* refs, DecodeCursor* cursor) {
-    const btsig_field_descriptor* field = &in->descriptor->fields[index];
-    const size_t bits = btsig_wire_bit_width(field->wire);
+    const btsig_field_descriptor* field = &in->descriptor->tables.fields[index];
+    const size_t bits = btsig_wire_bit_width(field->wire.type);
     int64_t raw = 0;
-    const btsig_error read = read_raw(in->bytes, cursor, bits, field->wire, &raw);
+    const btsig_error read = read_raw(in->bytes, cursor, bits, field->wire.type, &raw);
     if (read.status != BTSIG_OK) {
         return codec_annotate(read, refs->name, in->bytes);
     }
@@ -113,7 +114,7 @@ static btsig_error decode_scalar(const DecodeInput* in, size_t index, const Fiel
         return stored;
     }
     if (bits == 0) {
-        cursor->octet += btsig_wire_width(field->wire);
+        cursor->octet += btsig_wire_width(field->wire.type);
     } else {
         cursor->bit += bits;
     }
@@ -121,11 +122,11 @@ static btsig_error decode_scalar(const DecodeInput* in, size_t index, const Fiel
 }
 
 static btsig_error decode_field(const DecodeInput* in, size_t index, const FieldRefs* refs, DecodeCursor* cursor) {
-    const btsig_field_descriptor* field = &in->descriptor->fields[index];
-    if (field->bit_width != 0) {
+    const btsig_field_descriptor* field = &in->descriptor->tables.fields[index];
+    if (field->wire.bit_width != 0) {
         return decode_slice(in, field, refs, cursor);
     }
-    if (field->wire == BTSIG_WIRE_UTF8) {
+    if (field->wire.type == BTSIG_WIRE_UTF8) {
         return decode_utf8(in, field, cursor);
     }
     return decode_scalar(in, index, refs, cursor);
@@ -135,8 +136,8 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
                                 const MeasuredWire* measured, uint8_t* output) {
     const DecodeInput in = {descriptor, input, output};
     DecodeCursor cursor = {0};
-    for (size_t index = 0; index < descriptor->field_count; ++index) {
-        const btsig_field_descriptor* field = &descriptor->fields[index];
+    for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
+        const btsig_field_descriptor* field = &descriptor->tables.fields[index];
         const FieldRefs refs = codec_field_refs(descriptor, field);
         if (!refs_usable(descriptor, field, &refs)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, refs.name, input);

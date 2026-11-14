@@ -17,12 +17,12 @@ int64_t codec_extract_span(int64_t raw, uint8_t offset, uint8_t width) {
 // Slice rows follow the flags word they share, so the mask of a word is the union of the rows after it.
 uint64_t codec_reserved_mask(const btsig_characteristic_descriptor* descriptor, size_t index) {
     uint64_t mask = 0;
-    for (size_t next = index + 1U; next < descriptor->field_count; ++next) {
-        const btsig_field_descriptor* field = &descriptor->fields[next];
-        if (field->bit_width == 0) {
+    for (size_t next = index + 1U; next < descriptor->layout.field_count; ++next) {
+        const btsig_wire_spec* wire = &descriptor->tables.fields[next].wire;
+        if (wire->bit_width == 0) {
             break;
         }
-        mask |= codec_low_mask(field->bit_width) << field->bit_offset;
+        mask |= codec_low_mask(wire->bit_width) << wire->bit_offset;
     }
     return mask;
 }
@@ -30,7 +30,8 @@ uint64_t codec_reserved_mask(const btsig_characteristic_descriptor* descriptor, 
 // Named flag bits stay in `stored`; slices are checked on their own rows.
 btsig_status codec_separate_reserved(int64_t raw, const btsig_field_descriptor* field, uint64_t reserved,
                                      int64_t* stored) {
-    if (field->flag_mask == 0 && reserved == 0) {
+    const uint64_t flag_mask = field->limits.flag_mask;
+    if (flag_mask == 0 && reserved == 0) {
         *stored = raw;
         return BTSIG_OK;
     }
@@ -38,11 +39,11 @@ btsig_status codec_separate_reserved(int64_t raw, const btsig_field_descriptor* 
         return BTSIG_OUT_OF_RANGE;
     }
     const uint64_t bits = (uint64_t)raw;
-    if (field->flag_mask != 0) {
-        if ((bits & ~(field->flag_mask | reserved)) != 0U) {
+    if (flag_mask != 0) {
+        if ((bits & ~(flag_mask | reserved)) != 0U) {
             return BTSIG_OUT_OF_RANGE;
         }
-        *stored = (int64_t)(bits & field->flag_mask);
+        *stored = (int64_t)(bits & flag_mask);
         return BTSIG_OK;
     }
     if ((bits & ~reserved) != 0U) {
@@ -54,7 +55,7 @@ btsig_status codec_separate_reserved(int64_t raw, const btsig_field_descriptor* 
 
 static bool slice_storable(const btsig_field_descriptor* field) {
     uint64_t maximum = 0;
-    switch (field->value_kind) {
+    switch (field->member.kind) {
     case BTSIG_VALUE_UINT8:
         maximum = UINT8_MAX;
         break;
@@ -73,45 +74,47 @@ static bool slice_storable(const btsig_field_descriptor* field) {
     default:
         return false;
     }
-    return field->wire <= BTSIG_WIRE_UINT64 && field->raw_minimum >= 0 && field->raw_maximum >= field->raw_minimum &&
-           (uint64_t)field->raw_maximum <= maximum;
+    const btsig_limits_spec* limits = &field->limits;
+    return field->wire.type <= BTSIG_WIRE_UINT64 && limits->raw_minimum >= 0 &&
+           limits->raw_maximum >= limits->raw_minimum && (uint64_t)limits->raw_maximum <= maximum;
 }
 
 static bool parent_holds_slices(const btsig_field_descriptor* parent) {
-    if (parent->bit_width != 0 || btsig_wire_bit_width(parent->wire) != 0 || parent->flag_mask == 0) {
+    const btsig_wire_type type = parent->wire.type;
+    if (parent->wire.bit_width != 0 || btsig_wire_bit_width(type) != 0 || parent->limits.flag_mask == 0) {
         return false;
     }
-    return parent->wire <= BTSIG_WIRE_UINT64 ||
-           (parent->wire >= BTSIG_WIRE_BOOLEAN8 && parent->wire <= BTSIG_WIRE_BOOLEAN32);
+    return type <= BTSIG_WIRE_UINT64 || (type >= BTSIG_WIRE_BOOLEAN8 && type <= BTSIG_WIRE_BOOLEAN32);
 }
 
 static bool slice_is_plain(const btsig_field_descriptor* field) {
-    return field->coefficient == 1 && field->decimal_exponent == 0 && field->binary_exponent == 0 &&
-           field->sentinel_count == 0;
+    return field->scale.coefficient == 1 && field->scale.decimal_exponent == 0 && field->scale.binary_exponent == 0 &&
+           field->limits.sentinels.count == 0;
 }
 
 static bool slice_domain_fits(const btsig_field_descriptor* field) {
-    return slice_storable(field) && field->raw_minimum >= 0 &&
-           (uint64_t)field->raw_maximum <= codec_low_mask(field->bit_width);
+    return slice_storable(field) && field->limits.raw_minimum >= 0 &&
+           (uint64_t)field->limits.raw_maximum <= codec_low_mask(field->wire.bit_width);
 }
 
 // A slice shares the nearest preceding flags word, adds no octets, and may not overlap another slice.
 bool codec_slice_valid(const btsig_characteristic_descriptor* descriptor, size_t index, uint64_t* occupied) {
-    const btsig_field_descriptor* field = &descriptor->fields[index];
-    if (index == 0 || (size_t)field->bit_offset + field->bit_width > CODEC_WORD_BITS) {
+    const btsig_field_descriptor* field = &descriptor->tables.fields[index];
+    const btsig_wire_spec* slice = &field->wire;
+    if (index == 0 || (size_t)slice->bit_offset + slice->bit_width > CODEC_WORD_BITS) {
         return false;
     }
     size_t parent = index - 1U;
-    while (parent > 0 && descriptor->fields[parent].bit_width != 0) {
+    while (parent > 0 && descriptor->tables.fields[parent].wire.bit_width != 0) {
         --parent;
     }
-    const btsig_field_descriptor* word = &descriptor->fields[parent];
+    const btsig_field_descriptor* word = &descriptor->tables.fields[parent];
     if (!parent_holds_slices(word)) {
         return false;
     }
-    const size_t parent_bits = btsig_wire_width(word->wire) * BTSIG_WIRE_BITS_PER_OCTET;
-    const uint64_t mask = codec_low_mask(field->bit_width) << field->bit_offset;
-    if ((size_t)field->bit_offset + field->bit_width > parent_bits || (*occupied & mask) != 0 ||
+    const size_t parent_bits = btsig_wire_width(word->wire.type) * BTSIG_WIRE_BITS_PER_OCTET;
+    const uint64_t mask = codec_low_mask(slice->bit_width) << slice->bit_offset;
+    if ((size_t)slice->bit_offset + slice->bit_width > parent_bits || (*occupied & mask) != 0 ||
         !slice_domain_fits(field) || !slice_is_plain(field)) {
         return false;
     }

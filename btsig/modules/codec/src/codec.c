@@ -8,7 +8,7 @@ btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor
     if (descriptor == NULL || value == NULL || (input.data == NULL && input.size != 0)) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, input);
     }
-    if (value_size < descriptor->size) {
+    if (value_size < descriptor->layout.size) {
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, NULL, input);
     }
     MeasuredWire measured = {0};
@@ -31,7 +31,7 @@ btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor
         return accepted;
     }
     uint8_t* output = value;
-    memset(output, 0, descriptor->size);
+    memset(output, 0, descriptor->layout.size);
     return codec_decode_fields(descriptor, input, &measured, output);
 }
 
@@ -42,7 +42,7 @@ static btsig_error encode_value(const btsig_characteristic_descriptor* descripto
     if (descriptor == NULL || value == NULL || written == NULL || (out == NULL && out_size != 0)) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
     }
-    if (value_size < descriptor->size) {
+    if (value_size < descriptor->layout.size) {
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, NULL, buffer);
     }
     MeasuredWire measured = {0};
@@ -71,9 +71,9 @@ static btsig_error encode_value(const btsig_characteristic_descriptor* descripto
 
 btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, const void* value, size_t value_size,
                                uint8_t* out, size_t out_size, size_t* written) {
-    if (written != NULL && descriptor != NULL && descriptor->fields != NULL) {
-        for (size_t index = 0; index < descriptor->field_count; ++index) {
-            if (descriptor->fields[index].bit_width == 0) {
+    if (written != NULL && descriptor != NULL && descriptor->tables.fields != NULL) {
+        for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
+            if (descriptor->tables.fields[index].wire.bit_width == 0) {
                 continue;
             }
             size_t checked_size = 0;

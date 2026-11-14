@@ -30,22 +30,22 @@ static size_t member_size(btsig_value_kind kind) {
 }
 
 static size_t member_bytes(const btsig_field_descriptor* field) {
-    if (field->wire == BTSIG_WIRE_UTF8) {
-        if (field->utf8_capacity == 0) {
+    if (field->wire.type == BTSIG_WIRE_UTF8) {
+        if (field->wire.utf8_capacity == 0) {
             return 0;
         }
-        return btsig_stored_utf8_bytes(field->utf8_capacity);
+        return btsig_stored_utf8_bytes(field->wire.utf8_capacity);
     }
-    return member_size(field->value_kind);
+    return member_size(field->member.kind);
 }
 
 bool codec_member_fits(const btsig_field_descriptor* field, size_t struct_size) {
     const size_t size = member_bytes(field);
-    return size != 0 && field->offset <= struct_size && size <= struct_size - field->offset;
+    return size != 0 && field->member.offset <= struct_size && size <= struct_size - field->member.offset;
 }
 
 bool codec_member_storable(const btsig_field_descriptor* field) {
-    switch (field->value_kind) {
+    switch (field->member.kind) {
     case BTSIG_VALUE_UINT8:
     case BTSIG_VALUE_UINT16:
     case BTSIG_VALUE_UINT32:
@@ -62,8 +62,8 @@ bool codec_member_storable(const btsig_field_descriptor* field) {
 }
 
 bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int64_t raw) {
-    uint8_t* address = base + field->offset;
-    switch (field->value_kind) {
+    uint8_t* address = base + field->member.offset;
+    switch (field->member.kind) {
     case BTSIG_VALUE_UINT8: {
         const uint8_t stored = (uint8_t)raw;
         memcpy(address, &stored, sizeof stored);
