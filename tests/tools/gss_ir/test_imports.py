@@ -1,4 +1,4 @@
-"""Import boundaries from ADR-0002."""
+"""Import boundaries for the build-time tools and the Python runtime."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def _role(path: Path) -> str:
         return "sources"
     if "/normalise/" in relative:
         return "normaliser"
-    if relative.endswith("/generate.py"):
+    if relative.endswith("/generate.py") or relative.endswith("/enum_types.py"):
         return "generator"
     if relative.endswith("/emit_cpp.py"):
         return "emitter"
