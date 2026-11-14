@@ -204,6 +204,9 @@ def _scalar(
         domain = implicit_raw_domain(wire)
         if domain is None:
             domain = absent_domain
+        if domain is None:
+            # No stated range means no check beyond what the wire type can hold.
+            domain = integer_domain(wire)
         if domain is not None:
             endpoints = domain
     if isinstance(endpoints, Unsupported):

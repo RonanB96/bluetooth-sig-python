@@ -568,6 +568,7 @@ def _text_piece(value: str) -> str:
 
 
 _NO_TEXT = 0xFFFF
+INT64_MAX = (1 << 63) - 1
 _MAX_TEXT_OFFSET = 0xFFFE
 
 
@@ -658,6 +659,15 @@ def _table_layout(item: _Characteristic) -> _TableLayout:
     )
 
 
+def _raw_limit_literal(minimum: int, maximum: int) -> tuple[str, str]:
+    """Return C literals for a raw range.
+
+    The codec holds a raw wire value in an int64_t, and the wire reader rejects a uint64 above
+    INT64_MAX. A maximum above INT64_MAX (the full uint64 domain) is therefore emitted as INT64_MAX.
+    """
+    return str(minimum), "INT64_MAX" if maximum > INT64_MAX else str(maximum)
+
+
 def _field_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
     lines = [f"static const btsig_field_descriptor {item.name}_fields[] = {{"]
     for index, member in enumerate(item.members):
@@ -675,8 +685,8 @@ def _field_lines(item: _Characteristic, layout: _TableLayout) -> list[str]:
             [
                 "    {",
                 "        .limits = {",
-                f"            .raw_minimum = {member.minimum},",
-                f"            .raw_maximum = {member.maximum},",
+                f"            .raw_minimum = {_raw_limit_literal(member.minimum, member.maximum)[0]},",
+                f"            .raw_maximum = {_raw_limit_literal(member.minimum, member.maximum)[1]},",
                 f"            .flag_mask = {flag_mask},",
                 f"            .sentinels = {{{sentinel_offset}, {sentinel_count}}},",
                 f"            .allowed = {{{allowed_offset}, {allowed_count}}},",

@@ -16,26 +16,28 @@ ROOT = Path(__file__).resolve().parents[3]
 CHARACTERISTICS = ROOT / "tools/gss_ir/characteristics.json"
 SPECIAL_CASES = ROOT / "tools/gss_ir/special_cases.json"
 _SPECIAL_CASE_RULES = {
+    "org.bluetooth.characteristic.battery_time_status": "sentinel",
+    "org.bluetooth.characteristic.blood_pressure_record": "wire_type",
     "org.bluetooth.characteristic.cgm_measurement": "struct_ref",
     "org.bluetooth.characteristic.chromaticity_coordinate": "range",
     "org.bluetooth.characteristic.cooking_conditions": "characteristic_uuid",
+    "org.bluetooth.characteristic.cooking_zone_capabilities": "struct_ref",
     "org.bluetooth.characteristic.cooking_zone_perceived_power": "characteristic_uuid",
     "org.bluetooth.characteristic.cosine_of_the_angle": "range",
     "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list": "struct_ref",
     "org.bluetooth.characteristic.object_type": "wire_type",
     "org.bluetooth.characteristic.preferred_units": "wire_type",
+    "org.bluetooth.characteristic.record_access_control_point": "named_values",
     "org.bluetooth.characteristic.temperature_type": "named_values",
     "org.bluetooth.characteristic.time_exponential_8": "range",
-    "org.bluetooth.characteristic.udi_for_medical_devices": "utf8",
     "org.bluetooth.characteristic.volume_flow": "range",
 }
 _PACKED_REMAINDERS = {
     "battery_level_status": ("fixed_size", "size '0 or 2' is not a single integer"),
-    "blood_pressure_record": ("range", "range is absent"),
+    "blood_pressure_record": ("wire_type", "unsupported wire type 'Determined by UUID'"),
     "cycling_power_vector": ("struct_ref", "struct reference does not name a characteristic"),
-    "elapsed_time": ("range", "range is absent"),
     "location_and_speed": ("fixed_size", "size '0 or 2' is not a single integer"),
-    "navigation": ("range", "range is absent"),
+    "navigation": ("fixed_size", "size '0 or 3' is not a single integer"),
     "position_quality": ("fixed_size", "size '0 or 1' is not a single integer"),
 }
 
@@ -113,6 +115,23 @@ def test_packed_word_remainders_stop_on_later_capabilities() -> None:
         assert isinstance(result, Unsupported)
         assert result.rule == rule
         assert result.detail == detail
+
+
+def test_integer_with_no_stated_range_takes_the_full_wire_domain() -> None:
+    result = normalise_identifier("org.bluetooth.characteristic.aerobic_heart_rate_lower_limit")
+
+    assert not isinstance(result, Unsupported)
+    field = result.fields[0]
+    assert (field.minimum, field.maximum) == integer_domain(WireType.UINT8) == (0, 255)
+
+
+def test_full_uint64_domain_is_emitted_up_to_int64_max(tmp_path: Path) -> None:
+    generate_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
+    emitted = emit_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
+
+    source = next(data for path, data in emitted.items() if path.endswith("/system_id/src/system_id.c")).decode()
+    assert ".raw_minimum = 0," in source
+    assert ".raw_maximum = INT64_MAX," in source
 
 
 def test_last_name_is_a_variable_utf8_value() -> None:

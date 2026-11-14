@@ -1,5 +1,15 @@
 [
   {
+    "identifier": "org.bluetooth.characteristic.battery_time_status",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'Greater than 0xFFFFFD'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.blood_pressure_record",
+    "rule": "wire_type",
+    "detail": "unsupported wire type 'Determined by UUID'"
+  },
+  {
     "identifier": "org.bluetooth.characteristic.cgm_measurement",
     "rule": "struct_ref",
     "detail": "struct reference does not name a characteristic"
@@ -13,6 +23,11 @@
     "identifier": "org.bluetooth.characteristic.cooking_conditions",
     "rule": "characteristic_uuid",
     "detail": "missing UUID for org.bluetooth.characteristic.cooking_conditions"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.cooking_zone_capabilities",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
   },
   {
     "identifier": "org.bluetooth.characteristic.cooking_zone_perceived_power",
@@ -40,6 +55,11 @@
     "detail": "unsupported wire type 'uint16 [1-256]'"
   },
   {
+    "identifier": "org.bluetooth.characteristic.record_access_control_point",
+    "rule": "named_values",
+    "detail": "Operator has ambiguous table references"
+  },
+  {
     "identifier": "org.bluetooth.characteristic.temperature_type",
     "rule": "named_values",
     "detail": "missing value table org.bluetooth.characteristic.temperature_type/field/temperature_text_description"
@@ -48,11 +68,6 @@
     "identifier": "org.bluetooth.characteristic.time_exponential_8",
     "rule": "range",
     "detail": "endpoints do not fit uint8"
-  },
-  {
-    "identifier": "org.bluetooth.characteristic.udi_for_medical_devices",
-    "rule": "utf8",
-    "detail": "utf8 length is the whole value"
   },
   {
     "identifier": "org.bluetooth.characteristic.volume_flow",
