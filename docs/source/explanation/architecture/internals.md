@@ -15,6 +15,10 @@ The codec's `decode.c` and `encode.c` own scalar conversion and field traversal;
 
 Schema `field.h` defines resolved field types, `concern.h` defines stored rows and concern-data encoding, and `descriptor.h` defines characteristic tables, identity and layout. Including `descriptor.h` provides all three.
 
+Build-time `emit_cpp.py` owns file I/O and the command entry point. Units under `tools/gss_ir/emission/` own naming, member layout, enumeration rendering, public headers and descriptor translation units.
+
+Normalisation `assemble.py` owns document assembly and recursive structure resolution. `field_builders.py` constructs scalar fields, `value_tables.py` resolves table references, and `source_paths.py` locates inputs. `named_values.py` dispatches ordinary tables to `code_values.py` and packed groups to `packed_values.py`; both reuse `value_names.py`, while `packed_lines.py` recognises group lines.
+
 ## Call
 
 `btsig_decode_<name>` / `btsig_encode_<name>` call `btsig_codec_decode` / `btsig_codec_encode` with the descriptor and `sizeof` the struct. Failure returns `btsig_error`.

@@ -2,20 +2,10 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import replace
-from functools import lru_cache
 from pathlib import Path
 
-from tools.gss_ir.sources import (
-    STRUCT_TYPE,
-    GssField,
-    GssSourceError,
-    GssValueTable,
-    read_characteristic,
-    read_characteristic_uuids,
-    read_unit_uuids,
-)
+from tools.gss_ir.sources import STRUCT_TYPE, GssField, GssSourceError, GssValueTable, read_characteristic
 from tools.gss_ir.v1 import (
     IR_VERSION,
     IrContractError,
@@ -30,226 +20,30 @@ from tools.gss_ir.v1 import (
     with_presence,
 )
 
+from .field_builders import _scalar, _subbyte_field, _utf8_field, _uuid_field
 from .field_name import parse_field_name
 from .fixed_size import parse_fixed_size
-from .gatt_uuid import is_gatt_uuid_type, parse_gatt_uuid_size
+from .gatt_uuid import is_gatt_uuid_type
 from .named_values import apply_named_values, closed_value_table
 from .presence import optional_size, parse_presence
-from .prohibited import parse_prohibited
 from .result import Unsupported
-from .sentinel import parse_sentinels
+from .source_paths import (
+    _GSS_DIRECTORY,
+    _assigned_numbers,
+    _paths_by_identifier,
+    _relative,
+    iter_characteristic_paths,
+    repository_root,
+)
 from .struct_ref import copied_field_name, parse_struct_reference
-from .subbyte import parse_subbyte_size, parse_subbyte_type, subbyte_domain
-from .transform import parse_transform
-from .unit import parse_unit
-from .utf8 import Utf8Type, parse_utf8_size, parse_utf8_type
-from .value_range import parse_range
-from .wire_type import implicit_raw_domain, integer_domain, outside_wire_detail, parse_wire_type
+from .subbyte import parse_subbyte_type
+from .utf8 import parse_utf8_type
+from .value_tables import _defined, _resolve_value_table, _value_tables
+from .wire_type import integer_domain, outside_wire_detail, parse_wire_type
+
+__all__ = ["iter_characteristic_paths", "normalise_identifier", "normalise_path", "repository_root"]
 
 CHARACTERISTIC_UUID_RULE = "characteristic_uuid"
-_GSS_DIRECTORY = Path("bluetooth_sig/gss")
-# Characteristic documents for identifiers the SIG GSS repository lacks, or that need replacing.
-_SUPPLEMENT_DIRECTORY = Path("tools/gss_ir/gss_supplement")
-_CHARACTERISTIC_UUIDS = Path("bluetooth_sig/assigned_numbers/uuids/characteristic_uuids.yaml")
-_UNIT_UUIDS = Path("bluetooth_sig/assigned_numbers/uuids/units.yaml")
-_TABLE_REFERENCE = re.compile(
-    r"\\autoref\{sec:(org\.bluetooth\.characteristic\.[A-Za-z0-9_.-]+)/field/([A-Za-z0-9_-]+)\}"
-)
-
-
-def repository_root() -> Path:
-    """Return the repository root that contains this package.
-
-    Returns:
-        Absolute repository path.
-    """
-    return Path(__file__).resolve().parents[3]
-
-
-def _relative(path: Path, root: Path) -> str:
-    return path.resolve().relative_to(root.resolve()).as_posix()
-
-
-@lru_cache(maxsize=4)
-def _paths_by_identifier(root: str) -> dict[str, str]:
-    base = Path(root)
-    found: dict[str, str] = {}
-    for path in iter_characteristic_paths(base):
-        try:
-            characteristic = read_characteristic(path, source_path=_relative(path, base))
-        except (GssSourceError, OSError):
-            continue
-        found.setdefault(characteristic.identifier, str(path))
-    return found
-
-
-@lru_cache(maxsize=4)
-def _assigned_numbers(root: str) -> tuple[dict[str, int], dict[str, int]]:
-    base = Path(root)
-    return (
-        read_characteristic_uuids(base / _CHARACTERISTIC_UUIDS),
-        read_unit_uuids(base / _UNIT_UUIDS),
-    )
-
-
-def _factors(transform: Transform | None) -> tuple[int, int, int]:
-    if transform is None:
-        return (1, 0, 0)
-    return (transform.coefficient, transform.decimal_exponent, transform.binary_exponent)
-
-
-def _uuid_field(raw: GssField) -> ScalarField | Unsupported:
-    name = parse_field_name(raw.field)
-    if isinstance(name, Unsupported):
-        return name
-    unsupported = parse_gatt_uuid_size(raw.size)
-    if unsupported is not None:
-        return unsupported
-    return ScalarField(
-        name=name,
-        wire_type=WireType.GATT_UUID,
-        minimum=0,
-        maximum=0,
-        description=raw.description,
-    )
-
-
-def _utf8_field(raw: GssField, utf8: Utf8Type, units: dict[str, int]) -> ScalarField | Unsupported:
-    name = parse_field_name(raw.field)
-    if isinstance(name, Unsupported):
-        return name
-    sized = parse_utf8_size(raw.size, utf8.capacity)
-    if isinstance(sized, Unsupported):
-        return sized
-    transform = parse_transform(raw.description)
-    if isinstance(transform, Unsupported):
-        return transform
-    if transform is not None:
-        return Unsupported(rule="utf8", detail="utf8 field has a transform")
-    unit = parse_unit(raw.description, units)
-    if isinstance(unit, Unsupported):
-        return unit
-    sentinels = parse_sentinels(raw.description, WireType.UTF8)
-    if isinstance(sentinels, Unsupported):
-        return sentinels
-    prohibited = parse_prohibited(raw.description)
-    if isinstance(prohibited, Unsupported):
-        return prohibited
-    return ScalarField(
-        name=name,
-        wire_type=WireType.UTF8,
-        minimum=0,
-        maximum=0,
-        description=raw.description,
-        unit=unit,
-        sentinels=sentinels,
-        utf8_capacity=sized,
-    )
-
-
-def _subbyte_field(raw: GssField, wire: WireType, units: dict[str, int]) -> ScalarField | Unsupported:
-    name = parse_field_name(raw.field)
-    if isinstance(name, Unsupported):
-        return name
-    sized = parse_subbyte_size(raw.size, wire)
-    if isinstance(sized, Unsupported):
-        return sized
-    transform = parse_transform(raw.description)
-    if isinstance(transform, Unsupported):
-        return transform
-    coefficient, decimal_exponent, binary_exponent = _factors(transform)
-    if coefficient == 0:
-        return Unsupported(rule="transform", detail="coefficient must not be zero")
-    unit = parse_unit(raw.description, units)
-    if isinstance(unit, Unsupported):
-        return unit
-    endpoints = parse_range(
-        raw.description,
-        coefficient=coefficient,
-        decimal_exponent=decimal_exponent,
-        binary_exponent=binary_exponent,
-    )
-    if isinstance(endpoints, Unsupported) and endpoints.detail == "range is absent":
-        endpoints = subbyte_domain(wire)
-    if isinstance(endpoints, Unsupported):
-        return endpoints
-    sentinels = parse_sentinels(raw.description, wire)
-    if isinstance(sentinels, Unsupported):
-        return sentinels
-    prohibited = parse_prohibited(raw.description)
-    if isinstance(prohibited, Unsupported):
-        return prohibited
-    minimum, maximum = endpoints
-    return ScalarField(
-        name=name,
-        wire_type=wire,
-        minimum=minimum,
-        maximum=maximum,
-        description=raw.description,
-        transform=transform,
-        unit=unit,
-        sentinels=sentinels,
-    )
-
-
-def _scalar(
-    raw: GssField,
-    units: dict[str, int],
-    *,
-    absent_domain: tuple[int, int] | None = None,
-) -> ScalarField | Unsupported:
-    name = parse_field_name(raw.field)
-    if isinstance(name, Unsupported):
-        return name
-    wire = parse_wire_type(raw.type_text)
-    if isinstance(wire, Unsupported):
-        return wire
-    sized = parse_fixed_size(raw.size, wire)
-    if isinstance(sized, Unsupported):
-        return sized
-    transform = parse_transform(raw.description)
-    if isinstance(transform, Unsupported):
-        return transform
-    coefficient, decimal_exponent, binary_exponent = _factors(transform)
-    if coefficient == 0:
-        return Unsupported(rule="transform", detail="coefficient must not be zero")
-    unit = parse_unit(raw.description, units)
-    if isinstance(unit, Unsupported):
-        return unit
-    endpoints = parse_range(
-        raw.description,
-        coefficient=coefficient,
-        decimal_exponent=decimal_exponent,
-        binary_exponent=binary_exponent,
-    )
-    if isinstance(endpoints, Unsupported) and endpoints.detail == "range is absent":
-        domain = implicit_raw_domain(wire)
-        if domain is None:
-            domain = absent_domain
-        if domain is None:
-            # No stated range means no check beyond what the wire type can hold.
-            domain = integer_domain(wire)
-        if domain is not None:
-            endpoints = domain
-    if isinstance(endpoints, Unsupported):
-        return endpoints
-    sentinels = parse_sentinels(raw.description, wire)
-    if isinstance(sentinels, Unsupported):
-        return sentinels
-    prohibited = parse_prohibited(raw.description)
-    if isinstance(prohibited, Unsupported):
-        return prohibited
-    minimum, maximum = endpoints
-    return ScalarField(
-        name=name,
-        wire_type=wire,
-        minimum=minimum,
-        maximum=maximum,
-        description=raw.description,
-        transform=transform,
-        unit=unit,
-        sentinels=sentinels,
-    )
 
 
 def _struct_field(
@@ -291,18 +85,6 @@ def _struct_field(
     )
 
 
-def _value_tables(tables: tuple[GssValueTable, ...]) -> dict[str, GssValueTable] | Unsupported:
-    indexed: dict[str, GssValueTable] = {}
-    for table in tables:
-        name = parse_field_name(table.name)
-        if isinstance(name, Unsupported):
-            return Unsupported(rule="named_values", detail=name.detail)
-        if name in indexed:
-            return Unsupported(rule="named_values", detail=f"duplicate value table '{name}'")
-        indexed[name] = table
-    return indexed
-
-
 def _require_wire_fit(field: ScalarField) -> ScalarField | Unsupported:
     span = integer_domain(field.wire_type)
     if span is None:
@@ -311,55 +93,6 @@ def _require_wire_fit(field: ScalarField) -> ScalarField | Unsupported:
     if field.minimum < low or field.maximum > high:
         return Unsupported(rule="range", detail=outside_wire_detail(field.wire_type))
     return field
-
-
-def _defined(names: tuple[str, ...]) -> frozenset[str]:
-    return frozenset(name for name in (parse_field_name(item) for item in names) if not isinstance(name, Unsupported))
-
-
-def _resolve_value_table(
-    raw: GssField,
-    tables: dict[str, GssValueTable],
-    defined: frozenset[str],
-    *,
-    identifier: str,
-    root: Path,
-) -> GssValueTable | Unsupported | None:
-    """Find the value table a structure entry names.
-
-    An explicit ``/field/`` reference selects that definition, which may sit in
-    another characteristic. A definition without values is prose and yields no
-    table. A reference to a name no definition carries is unsupported.
-    """
-    targets = set(_TABLE_REFERENCE.findall(raw.description))
-    if len(targets) > 1:
-        return Unsupported(rule="named_values", detail=f"{raw.field} has ambiguous table references")
-    if not targets:
-        name = parse_field_name(raw.field)
-        return None if isinstance(name, Unsupported) else tables.get(name)
-    target, slug = next(iter(targets))
-    name = parse_field_name(slug)
-    if isinstance(name, Unsupported):
-        return Unsupported(rule="named_values", detail=name.detail)
-    if target != identifier:
-        path = root / _GSS_DIRECTORY / f"{target}.yaml"
-        try:
-            source = read_characteristic(path, source_path=_relative(path, root))
-        except (GssSourceError, OSError) as error:
-            return Unsupported(rule="named_values", detail=f"table target {target}: {error}")
-        if source.identifier != target:
-            return Unsupported(rule="named_values", detail=f"table target identifier mismatch: {target}")
-        indexed = _value_tables(source.value_tables)
-        if isinstance(indexed, Unsupported):
-            return indexed
-        tables = indexed
-        defined = _defined(source.defined_names)
-    table = tables.get(name)
-    if table is not None:
-        return table
-    if name in defined:
-        return None
-    return Unsupported(rule="named_values", detail=f"missing value table {target}/field/{slug}")
 
 
 def _one_field(
@@ -559,22 +292,3 @@ def normalise_identifier(identifier: str, *, root: Path | None = None) -> IrDocu
             return Unsupported(rule="gss_reader", detail=f"missing {identifier}")
         path = Path(indexed)
     return normalise_path(path, root=repo)
-
-
-def iter_characteristic_paths(root: Path | None = None) -> tuple[Path, ...]:
-    """Return characteristic YAML paths in path order.
-
-    A document in ``tools/gss_ir/gss_supplement`` replaces the SIG document of the
-    same file name and adds a characteristic the SIG repository lacks.
-
-    Args:
-        root: Repository root.
-
-    Returns:
-        Sorted paths of ``org.bluetooth.characteristic.*.yaml``.
-    """
-    repo = repository_root() if root is None else root
-    pattern = "org.bluetooth.characteristic.*.yaml"
-    documents = {path.name: path for path in (repo / _GSS_DIRECTORY).glob(pattern)}
-    documents.update({path.name: path for path in (repo / _SUPPLEMENT_DIRECTORY).glob(pattern)})
-    return tuple(sorted(documents.values()))
