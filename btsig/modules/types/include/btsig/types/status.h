@@ -1,18 +1,38 @@
+/**
+ * @file
+ * @brief Common characteristic data and operation results.
+ *
+ * @par Generated API conventions
+ * Decode and encode require value; encode also requires written.
+ * Data pointers may be NULL only with zero size or capacity; context may be NULL.
+ * Source data must remain stable during a call. Source, destination and byte-count storage must not overlap.
+ * Failed decode preserves the value; failed encode preserves the byte count.
+ */
 #ifndef BTSIG_TYPES_STATUS_H
 #define BTSIG_TYPES_STATUS_H
 
 #include <stddef.h>
 #include <stdint.h>
 
+/** @brief Characteristic operation status. */
 typedef enum btsig_status {
+    /** Operation succeeded. */
     BTSIG_OK = 0,
+    /** Not enough characteristic data. */
     BTSIG_INSUFFICIENT_DATA = 1,
+    /** Characteristic data length does not match the schema. */
     BTSIG_LENGTH_MISMATCH = 2,
+    /** Unrecognised characteristic UUID. */
     BTSIG_UNKNOWN_UUID = 3,
+    /** Value is not permitted or cannot be represented. */
     BTSIG_OUT_OF_RANGE = 4,
+    /** Destination capacity is insufficient. */
     BTSIG_BUFFER_TOO_SMALL = 5,
+    /** Invalid argument. */
     BTSIG_INVALID_ARGUMENT = 6,
+    /** Characteristic data contains a not-known value. */
     BTSIG_NOT_KNOWN = 7,
+    /** Characteristic data contains a not-valid value. */
     BTSIG_NOT_VALID = 8
 } btsig_status;
 
@@ -28,18 +48,30 @@ typedef enum btsig_value_kind {
     BTSIG_VALUE_UTF8 = 8
 } btsig_value_kind;
 
+/** @brief Characteristic data and its length. */
 typedef struct btsig_bytes {
+    /** Data pointer. */
     const uint8_t* data;
+    /** Data length in bytes. */
     size_t size;
 } btsig_bytes;
 
 typedef struct btsig_characteristic btsig_characteristic;
 typedef struct btsig_context btsig_context;
 
+/**
+ * @brief Characteristic operation result.
+ *
+ * Referenced data is borrowed; this result does not own its storage.
+ */
 typedef struct btsig_error {
+    /** Operation status; @ref BTSIG_OK on success. */
     btsig_status status;
+    /** Associated characteristic, or NULL when unavailable. */
     const btsig_characteristic* characteristic;
+    /** Failing field name, or NULL when unavailable. */
     const char* field;
+    /** Input data or output buffer associated with the result, when available. */
     btsig_bytes bytes;
 } btsig_error;
 
