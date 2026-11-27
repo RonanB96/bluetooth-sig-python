@@ -10,10 +10,12 @@ extern "C" {
 #define BTSIG_WIRE_BITS_PER_OCTET 8
 #define BTSIG_WIRE_UINT1_BITS 1
 #define BTSIG_WIRE_UINT2_BITS 2
+#define BTSIG_WIRE_UINT3_BITS 3
+#define BTSIG_WIRE_UINT5_BITS 5
 #define BTSIG_WIRE_MIN_SUBBYTE_BITS BTSIG_WIRE_UINT1_BITS
 #define BTSIG_WIRE_MAX_SUBBYTE_BITS (BTSIG_WIRE_BITS_PER_OCTET - 1)
 
-// Bit width of uint1 or uint2. Zero for every other wire type.
+// Bit width of a supported sub-byte integer. Zero for every other wire type.
 size_t btsig_wire_bit_width(uint8_t wire);
 
 // Read `width` bits starting at `bit_offset`. Bit 0 is the least significant bit of the first octet.

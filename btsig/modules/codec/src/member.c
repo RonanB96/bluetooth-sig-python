@@ -32,7 +32,15 @@ static size_t member_size(btsig_value_kind kind) {
     return 0;
 }
 
+size_t codec_array_data_offset(const btsig_field_descriptor* field) {
+    const size_t width = member_size(field->member.kind);
+    return width > sizeof(uint16_t) ? width : sizeof(uint16_t);
+}
+
 static size_t member_bytes(const btsig_field_descriptor* field) {
+    if (field->wire.array_capacity) {
+        return codec_array_data_offset(field) + member_size(field->member.kind) * (size_t)field->wire.array_capacity;
+    }
     if (field->wire.type == BTSIG_WIRE_UTF8) {
         if (field->wire.utf8_capacity == 0) {
             return 0;

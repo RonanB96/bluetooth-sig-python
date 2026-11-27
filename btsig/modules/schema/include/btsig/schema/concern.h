@@ -23,9 +23,10 @@ typedef enum btsig_concern {
     BTSIG_CONCERN_UTF8 = 1U << 6,
     // Bit offset and bit width within the preceding wire word.
     BTSIG_CONCERN_SLICE = 1U << 7,
+    BTSIG_CONCERN_ARRAY = 1U << 8,
 } btsig_concern;
 
-#define BTSIG_CONCERN_COUNT 8
+#define BTSIG_CONCERN_COUNT 9
 
 // Octet i of a value, least significant first. A negative value is taken modulo 2^64.
 #define BTSIG_CONCERN_OCTET(value, i) ((uint8_t)(((uint64_t)(value) >> (8 * (i))) & 0xFFU))
@@ -46,6 +47,8 @@ typedef enum btsig_concern {
 #define BTSIG_CONCERN_DATA_SENTINELS(table_offset, count) BTSIG_CONCERN_LE16(table_offset), BTSIG_CONCERN_LE16(count)
 #define BTSIG_CONCERN_DATA_ALLOWED(table_offset, count) BTSIG_CONCERN_LE16(table_offset), BTSIG_CONCERN_LE16(count)
 #define BTSIG_CONCERN_DATA_UTF8(capacity) BTSIG_CONCERN_LE16(capacity)
+#define BTSIG_CONCERN_DATA_ARRAY(minimum, capacity, prefixed)                                                          \
+    BTSIG_CONCERN_LE16(minimum), BTSIG_CONCERN_LE16(capacity), BTSIG_CONCERN_OCTET(prefixed, 0)
 #define BTSIG_CONCERN_DATA_SLICE(bit_offset, bit_width)                                                                \
     BTSIG_CONCERN_OCTET(bit_offset, 0), BTSIG_CONCERN_OCTET(bit_width, 0)
 

@@ -110,14 +110,19 @@ static btsig_error decode_scalar(const DecodeInput* in, size_t index, const btsi
     }
     if (bits == 0) {
         cursor->octet += btsig_wire_width(field->wire.type);
+        cursor->bit = cursor->octet * BTSIG_WIRE_BITS_PER_OCTET;
     } else {
         cursor->bit += bits;
+        cursor->octet = cursor->bit / BTSIG_WIRE_BITS_PER_OCTET;
     }
     return codec_accept(in->bytes);
 }
 
 static btsig_error decode_field(const DecodeInput* in, size_t index, const btsig_field_descriptor* field,
                                 const FieldRefs* refs, DecodeCursor* cursor) {
+    if (field->wire.array_capacity) {
+        return codec_decode_array(in->bytes, in->output, field, refs, cursor->word, &cursor->octet);
+    }
     if (field->wire.bit_width != 0) {
         return decode_slice(in, field, refs, cursor);
     }
@@ -151,7 +156,7 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
     if (measured->bit_packed && cursor.bit != measured->fixed_octets * BTSIG_WIRE_BITS_PER_OCTET) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, input);
     }
-    if (measured->optional && cursor.octet != input.size) {
+    if ((measured->optional || measured->arrays) && cursor.octet != input.size) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
     return codec_accept(input);

@@ -30,9 +30,15 @@ typedef enum btsig_wire_type {
     BTSIG_WIRE_UTF8,
     BTSIG_WIRE_UINT1,
     BTSIG_WIRE_UINT2,
+    BTSIG_WIRE_UINT3,
     // A 16-bit or 128-bit UUID. The field is the rest of the value and is 2 or 16 octets long.
     BTSIG_WIRE_GATT_UUID,
+    BTSIG_WIRE_UINT5,
 } btsig_wire_type;
+
+// Packed unsigned scalar: the descriptor tag carries its width (1..7) in the low bits.
+#define BTSIG_WIRE_PACKED_UINT_BASE 0x80U
+#define BTSIG_WIRE_PACKED_UINT(width) (BTSIG_WIRE_PACKED_UINT_BASE + (width))
 
 // A field with a presence gate is on the wire only when one bit of the leading field's raw word has a given value.
 // Absent fields decode to zero and are not encoded. Zero means the field is always present.
@@ -84,6 +90,9 @@ typedef struct btsig_wire_spec {
     // The member starts at the member offset: uint16_t size, then uint8_t data[utf8_capacity].
     // The codec copies those octets and checks this capacity. It does not decode UTF-8.
     uint16_t utf8_capacity;
+    uint16_t array_minimum;
+    uint16_t array_capacity;
+    uint8_t count_prefixed;
 } btsig_wire_spec;
 
 // member = raw * coefficient * 10^decimal_exponent * 2^binary_exponent

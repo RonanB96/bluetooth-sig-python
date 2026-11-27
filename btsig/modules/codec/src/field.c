@@ -8,7 +8,7 @@
 #define RANGE_BOUND_OCTETS 8U
 #define FLAGS_MASK_OCTETS 8U
 
-static const uint8_t concern_octets[BTSIG_CONCERN_COUNT] = {16, 8, 3, 2, 4, 4, 2, 2};
+static const uint8_t concern_octets[BTSIG_CONCERN_COUNT] = {16, 8, 3, 2, 4, 4, 2, 2, 5};
 
 size_t codec_concern_octets(size_t bit) {
     return bit < BTSIG_CONCERN_COUNT ? concern_octets[bit] : 0;
@@ -95,6 +95,11 @@ static void apply_concern(btsig_field_descriptor* view, btsig_concern concern, c
         view->wire.bit_offset = at[0];
         view->wire.bit_width = at[1];
         break;
+    case BTSIG_CONCERN_ARRAY:
+        view->wire.array_minimum = (uint16_t)read_le(at, 2);
+        view->wire.array_capacity = (uint16_t)read_le(at + 2, 2);
+        view->wire.count_prefixed = at[4];
+        break;
     }
 }
 
@@ -127,6 +132,9 @@ bool codec_field_load(const btsig_characteristic_descriptor* descriptor, size_t 
         }
     }
     // The slice width is known only after the loop, and it decides the default range.
+    if ((concerns & BTSIG_CONCERN_ARRAY) && view->wire.array_capacity == 0U) {
+        return false;
+    }
     return (concerns & BTSIG_CONCERN_RANGE) != 0U ||
            codec_wire_domain(row->wire_type, view->wire.bit_width, &view->limits.raw_minimum,
                              &view->limits.raw_maximum);

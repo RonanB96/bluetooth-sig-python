@@ -21,23 +21,55 @@ static bool gate_valid(const btsig_characteristic_descriptor* descriptor, size_t
 }
 
 // Add one non-slice field to the measured layout. False means the descriptor is malformed.
+static bool array_member_valid(btsig_wire_type wire, btsig_value_kind member) {
+    return (wire == BTSIG_WIRE_UINT8 && member == BTSIG_VALUE_UINT8) ||
+           (wire == BTSIG_WIRE_UINT16 && member == BTSIG_VALUE_UINT16) ||
+           (wire == BTSIG_WIRE_UINT32 && member == BTSIG_VALUE_UINT32) ||
+           (wire == BTSIG_WIRE_SINT8 && member == BTSIG_VALUE_SINT8) ||
+           (wire == BTSIG_WIRE_SINT16 && member == BTSIG_VALUE_SINT16) ||
+           (wire == BTSIG_WIRE_SINT32 && member == BTSIG_VALUE_SINT32);
+}
+
+static bool array_valid(const btsig_characteristic_descriptor* descriptor, size_t index,
+                        const btsig_field_descriptor* field) {
+    const btsig_wire_spec* wire = &field->wire;
+    const size_t width = btsig_wire_width(wire->type);
+    if (width == 0 || wire->array_minimum > wire->array_capacity || wire->count_prefixed > 1 || wire->bit_width ||
+        wire->array_capacity > ATT_MAX_VALUE_OCTETS / width || !array_member_valid(wire->type, field->member.kind)) {
+        return false;
+    }
+    if (!wire->count_prefixed) {
+        return index + 1 == descriptor->layout.field_count;
+    }
+    btsig_field_descriptor prefix;
+    return index > 0 && codec_field_load(descriptor, index - 1, &prefix) && !prefix.wire.array_capacity &&
+           !prefix.wire.bit_width && prefix.wire.presence == wire->presence &&
+           (prefix.wire.type == BTSIG_WIRE_UINT8 || prefix.wire.type == BTSIG_WIRE_UINT16 ||
+            prefix.wire.type == BTSIG_WIRE_UINT32);
+}
+
 static bool measure_field(const btsig_characteristic_descriptor* descriptor, size_t index,
                           const btsig_field_descriptor* field, MeasuredWire* measured, size_t* packed_bits) {
     const size_t bits = btsig_wire_bit_width(field->wire.type);
+    if (field->wire.array_capacity) {
+        measured->arrays = true;
+        return array_valid(descriptor, index, field);
+    }
     if (bits != 0) {
-        if (measured->utf8_tail || measured->fixed_octets != 0) {
+        if (measured->utf8_tail || measured->uuid_tail) {
             return false;
         }
         measured->bit_packed = true;
         *packed_bits += bits;
         return true;
     }
-    if (measured->bit_packed) {
+    if (*packed_bits % BTSIG_WIRE_BITS_PER_OCTET != 0) {
         return false;
     }
     if (field->wire.type == BTSIG_WIRE_UTF8) {
         // The UTF-8 value is the remaining octets, so it has to be the last field.
-        if (measured->utf8_tail || index + 1 != descriptor->layout.field_count || field->wire.utf8_capacity == 0) {
+        if (measured->bit_packed || measured->utf8_tail || index + 1 != descriptor->layout.field_count ||
+            field->wire.utf8_capacity == 0) {
             return false;
         }
         measured->utf8_tail = true;
@@ -46,7 +78,7 @@ static bool measure_field(const btsig_characteristic_descriptor* descriptor, siz
     }
     if (field->wire.type == BTSIG_WIRE_GATT_UUID) {
         // The UUID is the remaining octets, so it has to be the last field.
-        if (index + 1 != descriptor->layout.field_count) {
+        if (measured->bit_packed || index + 1 != descriptor->layout.field_count) {
             return false;
         }
         measured->uuid_tail = true;
@@ -91,14 +123,15 @@ btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor
             return invalid;
         }
     }
-    if (measured->optional && (measured->bit_packed || measured->utf8_tail || measured->uuid_tail)) {
+    if ((measured->optional || measured->arrays) &&
+        (measured->bit_packed || measured->utf8_tail || measured->uuid_tail)) {
         return invalid;
     }
     if (measured->bit_packed) {
         if (packed_bits == 0 || packed_bits % BTSIG_WIRE_BITS_PER_OCTET != 0) {
             return invalid;
         }
-        measured->fixed_octets = packed_bits / BTSIG_WIRE_BITS_PER_OCTET;
+        measured->fixed_octets += packed_bits / BTSIG_WIRE_BITS_PER_OCTET;
     }
     return codec_make_error(BTSIG_OK, NULL, (btsig_bytes){0});
 }

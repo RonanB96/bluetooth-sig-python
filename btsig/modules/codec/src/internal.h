@@ -10,12 +10,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+enum { ATT_MAX_VALUE_OCTETS = 512 };
+
 // Wire layout of one descriptor.
 typedef struct MeasuredWire {
     size_t fixed_octets;
     bool utf8_tail;
     // The last field is a UUID of 2 or 16 octets.
     bool uuid_tail;
+    bool arrays;
     bool bit_packed;
     // Some rows are gated by the leading flags word, so the wire length depends on the value.
     // fixed_octets then counts only the rows that are always present.
@@ -81,8 +84,15 @@ bool codec_present(uint8_t presence, int64_t leading_raw);
 // member.c: the C struct member a field is stored in.
 bool codec_member_fits(const btsig_field_descriptor* field, size_t struct_size);
 bool codec_member_storable(const btsig_field_descriptor* field);
+size_t codec_array_data_offset(const btsig_field_descriptor* field);
 bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int64_t raw);
 btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, int64_t* raw);
+
+// Counted byte members store a uint16_t length immediately before their octets.
+btsig_error codec_decode_octets(btsig_bytes input, uint8_t* output, const btsig_field_descriptor* field,
+                                const char* name, uint16_t length, size_t* octet);
+btsig_error codec_encode_octets(const uint8_t* member, const CodecSink* sink, const char* name, uint16_t length,
+                                size_t* octet);
 
 // tail.c: counted UTF-8 and UUID members occupying the remaining octets.
 // Called after layout and member validation; a null output or non-writing sink validates without copying.
@@ -92,6 +102,10 @@ btsig_error codec_encode_tail(const uint8_t* base, const CodecSink* sink, const 
                               const FieldRefs* refs, size_t* octet);
 
 // decode.c and encode.c: scalar conversion and one pass over every field.
+btsig_error codec_decode_array(btsig_bytes input, uint8_t* output, const btsig_field_descriptor* field,
+                               const FieldRefs* refs, int64_t prefix, size_t* octet);
+btsig_error codec_encode_array(const uint8_t* base, const CodecSink* sink, const btsig_field_descriptor* field,
+                               const FieldRefs* refs, int64_t prefix, size_t* octet);
 // A null `output` validates the input and writes nothing.
 btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
                                 const MeasuredWire* measured, uint8_t* output);

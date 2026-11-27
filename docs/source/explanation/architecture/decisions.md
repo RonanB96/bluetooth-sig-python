@@ -121,7 +121,9 @@ Source precedence, deferred validation and known mapping conflicts are defined i
 ### Implementation Notes
 
 - **IMP-003**: `btsig_value_kind` selects the member width the codec reads and writes: `uint8`, `uint16`, `uint32`, `uint64`, `sint8`, `sint16`, `sint32`, `double`, or UTF-8.
-- **IMP-004**: Sub-byte `uint1` and `uint2` fields are packed from bit 0 of the first octet. A UTF-8 field is the tail of the value.
+- **IMP-004**: Packed unsigned fields (`uint1` through `uint7`) carry their bit width in the wire tag and use a shared least-significant-bit-first codec. A UTF-8 field is the tail of the value.
+- Homogeneous integer arrays keep the element's wire type. Their generated C member contains a `uint16_t count` and a typed `data` array. A trailing array takes its count from the remaining whole elements; a prefix supplies the count when more fields can follow. On encode, the array count must agree with its prefix.
+- UTF-8 and variable-length arrays use the same ownership rule: the decoded struct owns inline storage up to the field's maximum. A short value still reserves the full capacity in RAM, but the caller can reuse the receive buffer immediately. A build-time storage cap for memory-constrained devices is deferred to a future Kconfig option. Such a cap must preserve the SIG wire limit and report insufficient storage if a valid value does not fit.
 - **IMP-016**: A flags word can contain named integer or enumeration slices. Each slice records its bit offset and width, shares the preceding flags word, and adds no wire octets. The flags member holds only its named flag bits; there is no parallel raw member.
 
 ### References
@@ -274,7 +276,7 @@ The public API must be type safe, while the generated field table stays small da
 - **NEG-012**: Prose "Present if bit N of Flags" must be parsed; any unrecognised form must fail loudly.
 - **NEG-013**: Presence alone unblocks little. With "0 or N" sizes accepted, 1 of the 21 `fixed_size` characteristics generates; 16 then fail on an absent range and 4 on mutually exclusive variant fields that share a name.
 - **NEG-014**: Decided: a field with no stated range has no range check beyond its wire type, handled by the generator without overrides. Mutually exclusive variant fields are derived by the generator: fields gated on the same flags bit with value 0 and value 1 pair by position, and each pair becomes one member whose unit, wire type and range follow the flag. Names must match after removing the final parenthetical, else generation fails. All 6 corpus cases pass. After decode an absent member is zero-filled and the flags word is the validity indicator.
-- **NEG-015**: UUID octets follow the `uint16` and `uint128` Data Types that `object_type.yaml` names for `gatt_uuid`, which are little-endian (Core 6.3, Vol 1, Part E, 2.9). The 128-bit octets are stored in wire order. No Core example gives a UUID byte sequence, so `tests/tools/gss_ir/uuid_probe.c` fixes the 0x180D vector (`0D 18`) from that rule.
+- **NEG-015**: UUID octets follow the `uint16` and `uint128` Data Types that `object_type.yaml` names for `gatt_uuid`, which are little-endian (Core 6.3, Vol 1, Part E, 2.9). The 128-bit octets are stored in wire order. No Core example gives a UUID byte sequence, so `tests/integration/btsig/modules/codec/uuid_probe.c` fixes the 0x180D vector (`0D 18`) from that rule.
 
 ### Alternatives Considered
 

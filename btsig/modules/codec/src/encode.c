@@ -11,6 +11,7 @@ typedef struct EncodeCursor {
     size_t bit;
     // Raw word of the leading field as it is written, which gates the optional rows.
     int64_t leading;
+    int64_t previous;
 } EncodeCursor;
 
 typedef struct EncodeInput {
@@ -94,6 +95,7 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
     if (index == 0) {
         cursor->leading = raw;
     }
+    cursor->previous = raw;
     if (bits == 0 && (cursor->octet > in->sink->size || width > in->sink->size - cursor->octet)) {
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, buffer);
     }
@@ -103,8 +105,10 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
     }
     if (bits == 0) {
         cursor->octet += width;
+        cursor->bit = cursor->octet * BTSIG_WIRE_BITS_PER_OCTET;
     } else {
         cursor->bit += bits;
+        cursor->octet = cursor->bit / BTSIG_WIRE_BITS_PER_OCTET;
     }
     return codec_accept(codec_sink_bytes(in->sink));
 }
@@ -128,7 +132,9 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
             continue;
         }
         btsig_error step;
-        if (field.wire.type == BTSIG_WIRE_UTF8 || field.wire.type == BTSIG_WIRE_GATT_UUID) {
+        if (field.wire.array_capacity) {
+            step = codec_encode_array(base, sink, &field, &refs, cursor.previous, &cursor.octet);
+        } else if (field.wire.type == BTSIG_WIRE_UTF8 || field.wire.type == BTSIG_WIRE_GATT_UUID) {
             step = codec_encode_tail(base, sink, &field, &refs, &cursor.octet);
         } else {
             step = encode_scalar(&in, index, &field, &refs, &cursor);
@@ -143,7 +149,8 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
         }
         cursor.octet = measured->fixed_octets;
     }
-    if (!measured->utf8_tail && !measured->uuid_tail && !measured->optional && cursor.octet != measured->fixed_octets) {
+    if (!measured->utf8_tail && !measured->uuid_tail && !measured->optional && !measured->arrays &&
+        cursor.octet != measured->fixed_octets) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, buffer);
     }
     *produced = cursor.octet;
