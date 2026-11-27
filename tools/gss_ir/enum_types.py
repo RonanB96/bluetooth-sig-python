@@ -18,6 +18,38 @@ from tools.gss_ir.v1 import IDENTIFIER_PREFIX
 
 _VALUE_SUFFIX = "_value"
 
+# Public tags and typedef names are part of the C namespace generated enums must not reuse.
+PUBLIC_C_TYPE_NAMES = frozenset(
+    {
+        "btsig_bytes",
+        "btsig_characteristic",
+        "btsig_characteristic_descriptor",
+        "btsig_concern",
+        "btsig_context",
+        "btsig_error",
+        "btsig_field_descriptor",
+        "btsig_field_row",
+        "btsig_identity",
+        "btsig_layout",
+        "btsig_limits_spec",
+        "btsig_member_ref",
+        "btsig_scale_spec",
+        "btsig_sentinel",
+        "btsig_sentinel_meaning",
+        "btsig_status",
+        "btsig_table_ref",
+        "btsig_tables",
+        "btsig_text_ref",
+        "btsig_uuid",
+        "btsig_uuid16",
+        "btsig_uuid128",
+        "btsig_uuid_kind",
+        "btsig_value_kind",
+        "btsig_wire_spec",
+        "btsig_wire_type",
+    }
+)
+
 
 class EnumerationTypeError(ValueError):
     """Two different enumerations resolved to one C name."""
@@ -70,7 +102,8 @@ def assign_gss_enumerations(characteristics: Sequence[GssCharacteristic]) -> tup
     Raises:
         EnumerationTypeError: If two different tables resolve to one C name.
     """
-    reserved = {f"btsig_{_short(item.identifier)}" for item in characteristics}
+    reserved = set(PUBLIC_C_TYPE_NAMES)
+    reserved.update(f"btsig_{_short(item.identifier)}" for item in characteristics)
     grouped: dict[tuple[tuple[str, str, str], ...], list[tuple[str, str, str]]] = defaultdict(list)
     for characteristic in characteristics:
         for table in characteristic.value_tables:

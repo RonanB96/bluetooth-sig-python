@@ -43,6 +43,27 @@ def test_identical_enum_tables_share_one_name() -> None:
     assert shared == frozenset(names.values())
 
 
+def test_public_enum_type_name_uses_characteristic_qualified_name() -> None:
+    document = make_ir_document(
+        identifier="org.bluetooth.characteristic.imd_status",
+        fields=(
+            ScalarField(
+                name="status",
+                wire_type=WireType.UINT8,
+                minimum=0,
+                maximum=255,
+                enumerators=(Enumerator(name="changed", value=1),),
+                value_set=ValueSet.ENUMERATION,
+            ),
+        ),
+    )
+
+    names, shared = _enum_names((document,))
+
+    assert names == {("org.bluetooth.characteristic.imd_status", "status"): "btsig_imd_status_status"}
+    assert shared == frozenset()
+
+
 def test_enum_name_collision_is_an_emit_error() -> None:
     documents = (
         make_ir_document(

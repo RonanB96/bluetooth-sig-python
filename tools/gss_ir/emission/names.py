@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.gss_ir.enum_types import EnumerationTypeError, assign_enumeration_names
+from tools.gss_ir.enum_types import PUBLIC_C_TYPE_NAMES, EnumerationTypeError, assign_enumeration_names
 from tools.gss_ir.v1 import IrDocument
 
 from .model import EmitError
@@ -56,7 +56,8 @@ def _enum_names(documents: tuple[IrDocument, ...]) -> tuple[dict[tuple[str, str]
             key = (field.value_set.value, tuple((item.name, item.value) for item in field.enumerators))
             candidate = f"btsig_{_snake_pascal(_enum_type(field.name, _pascal(short)))}"
             grouped.setdefault(key, []).append((document.identifier, field.name, candidate))
-    reserved = {f"btsig_{_short_name(document.identifier)}" for document in documents}
+    reserved = set(PUBLIC_C_TYPE_NAMES)
+    reserved.update(f"btsig_{_short_name(document.identifier)}" for document in documents)
     try:
         ordered = tuple((key, tuple(uses)) for key, uses in sorted(grouped.items(), key=lambda item: item[0]))
         names = assign_enumeration_names(ordered, reserved)
