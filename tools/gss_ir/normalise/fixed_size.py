@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from tools.gss_ir.v1 import WIRE_SIZE_BYTES, WireType
+from tools.gss_ir.v1 import BITS_PER_OCTET, WIRE_SIZE_BYTES, WireType
 
 from .result import Unsupported
 
@@ -12,12 +12,13 @@ _RULE = "fixed_size"
 _INTEGER = re.compile(r"\d+\Z")
 
 
-def parse_fixed_size(size: str, wire: WireType) -> int | Unsupported:
+def parse_fixed_size(size: str, wire: WireType, *, size_in_bits: bool = False) -> int | Unsupported:
     """Accept a single integer size that matches the wire width.
 
     Args:
         size: Raw ``size`` string.
         wire: Wire type already accepted for this field.
+        size_in_bits: The structure table states field sizes in bits.
 
     Returns:
         The size in bytes, or an unsupported result.
@@ -26,6 +27,10 @@ def parse_fixed_size(size: str, wire: WireType) -> int | Unsupported:
         return Unsupported(rule=_RULE, detail=f"size {size!r} is not a single integer")
     width = int(size)
     expected = WIRE_SIZE_BYTES[wire]
+    if size_in_bits:
+        if width == expected * BITS_PER_OCTET:
+            return expected
+        return Unsupported(rule=_RULE, detail=f"bit size {size!r} disagrees with {wire.value}")
     # System ID records the EUI-64 width as 64 bits (system_id.yaml, size "64").
     if wire is WireType.UINT64 and width == expected * 8:
         return expected

@@ -73,7 +73,15 @@ class WireType(str, Enum):
     UTF8 = "utf8"
     UINT1 = "uint1"
     UINT2 = "uint2"
+    UINT3 = "uint3"
     GATT_UUID = "gatt_uuid"
+    UINT5 = "uint5"
+    UINT4 = "uint4"
+    UINT6 = "uint6"
+    UINT7 = "uint7"
+
+
+SUBBYTE_WIDTHS = {WireType(f"uint{bits}"): bits for bits in range(1, BITS_PER_OCTET)}
 
 
 WIRE_SIZE_BYTES: dict[WireType, int] = {
@@ -157,6 +165,19 @@ class Presence(ContractStruct, frozen=True):
     when_set: bool
 
 
+class ArraySpec(ContractStruct, frozen=True):
+    """Bounds in elements; a count prefix is the immediately preceding unsigned scalar."""
+
+    minimum: int
+    capacity: int
+    count_prefixed: bool = False
+
+
+ARRAY_ELEMENTS = frozenset(
+    {WireType.UINT8, WireType.SINT8, WireType.UINT16, WireType.SINT16, WireType.UINT32, WireType.SINT32}
+)
+
+
 class ScalarField(ContractStruct, frozen=True):
     """One resolved field in wire order.
 
@@ -185,6 +206,7 @@ class ScalarField(ContractStruct, frozen=True):
     bit_width: int = 0
     # Absent means the field is always on the wire. A gated field that is absent decodes to zero.
     presence: Presence | None = None
+    array: ArraySpec | None = None
 
 
 class Provenance(ContractStruct, frozen=True):
@@ -289,6 +311,16 @@ def with_presence(field: ScalarField, presence: Presence) -> ScalarField:
     return msgspec.structs.replace(field, presence=presence)
 
 
+def with_array(field: ScalarField, array: ArraySpec) -> ScalarField:
+    """Use the scalar as the element of the specified array."""
+    return msgspec.structs.replace(field, array=array)
+
+
+def with_range(field: ScalarField, minimum: int, maximum: int) -> ScalarField:
+    """Replace the field's raw range."""
+    return msgspec.structs.replace(field, minimum=minimum, maximum=maximum)
+
+
 def are_variants(first: ScalarField, second: ScalarField) -> bool:
     """True when two same-named fields are the two variants one flag bit selects between."""
     one, other = first.presence, second.presence
@@ -299,6 +331,8 @@ def are_variants(first: ScalarField, second: ScalarField) -> bool:
         and one.when_set != other.when_set
         and first.value_set is None
         and second.value_set is None
+        and first.array is None
+        and second.array is None
     )
 
 
@@ -358,6 +392,8 @@ def validate_ir(document: IrDocument) -> None:
     occupied = 0
     for index, field in enumerate(document.fields):
         _validate_field(field)
+        if field.array is not None:
+            _check_array(document.fields, index)
         _check_name(field, first_by_name, paired)
         _check_presence(field, leader, gated=index > 0)
         if field.bit_width == 0:
@@ -375,6 +411,37 @@ def validate_ir(document: IrDocument) -> None:
         if occupied & mask:
             raise _semantic_error(f"{field.name}: bit slice overlaps")
         occupied |= mask
+
+
+def _check_array(fields: tuple[ScalarField, ...], index: int) -> None:
+    field = fields[index]
+    array = field.array
+    assert array is not None
+    if (
+        field.wire_type not in ARRAY_ELEMENTS
+        or field.bit_width
+        or field.value_set
+        or field.transform
+        or field.sentinels
+    ):
+        raise _semantic_error(f"{field.name}: unsupported array element")
+    if not (0 <= array.minimum <= array.capacity and 0 < array.capacity <= 512 // WIRE_SIZE_BYTES[field.wire_type]):
+        raise _semantic_error(f"{field.name}: invalid array bounds")
+    if array.count_prefixed:
+        prefix = fields[index - 1]
+        if (
+            index == 0
+            or prefix.wire_type not in (WireType.UINT8, WireType.UINT16, WireType.UINT32)
+            or prefix.array
+            or prefix.bit_width
+            or prefix.presence != field.presence
+            or prefix.transform
+            or prefix.value_set
+            or prefix.sentinels
+        ):
+            raise _semantic_error(f"{field.name}: invalid count prefix")
+    elif index != len(fields) - 1:
+        raise _semantic_error(f"{field.name}: remaining-length array must be last")
 
 
 def encode_ir(document: IrDocument) -> bytes:

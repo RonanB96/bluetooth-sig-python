@@ -11,6 +11,32 @@ from .errors import GssSourceError
 
 STRUCT_TYPE = "struct"
 
+# PyYAML 6 safe_load follows YAML 1.1, which resolves yes/no/on/off as booleans.
+# YAML 1.2.2 core schema resolves only true/false (10.3.2 Tag Resolution).
+_YAML11_BOOL_TAG = "tag:yaml.org,2002:bool"
+_YAML11_BOOL_KEYS = frozenset("yYnNoO")
+
+
+def _core_schema_resolvers() -> dict[str, list[tuple[str, object]]]:
+    resolvers: dict[str, list[tuple[str, object]]] = {}
+    for key, entries in yaml.SafeLoader.yaml_implicit_resolvers.items():
+        kept = entries
+        if key in _YAML11_BOOL_KEYS:
+            kept = [entry for entry in entries if entry[0] != _YAML11_BOOL_TAG]
+        resolvers[key] = list(kept)
+    return resolvers
+
+
+class _GssLoader(yaml.SafeLoader):
+    """Safe loader that leaves yes/no/on/off as text."""
+
+
+_GssLoader.yaml_implicit_resolvers = _core_schema_resolvers()
+
+
+def _load_yaml(text: str) -> object:
+    return yaml.load(text, Loader=_GssLoader)
+
 
 @dataclass(frozen=True, kw_only=True)
 class GssField:
@@ -20,6 +46,7 @@ class GssField:
     type_text: str
     size: str
     description: str
+    size_in_bits: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -133,7 +160,7 @@ def _read_defined_names(body: dict[str, object]) -> tuple[str, ...]:
     )
 
 
-def _read_field(value: object, index: int) -> GssField:
+def _read_field(value: object, index: int, *, size_in_bits: bool) -> GssField:
     if not isinstance(value, dict):
         raise GssSourceError(f"structure entry {index} must be a mapping")
     description = value.get("description", "")
@@ -145,6 +172,7 @@ def _read_field(value: object, index: int) -> GssField:
         field=_require_text(value.get("field"), f"structure entry {index} field"),
         type_text=_require_text(value.get("type"), f"structure entry {index} type"),
         size=_raw_size(value.get("size")),
+        size_in_bits=size_in_bits,
         description=description.strip(),
     )
 
@@ -163,7 +191,7 @@ def read_characteristic(path: Path, *, source_path: str) -> GssCharacteristic:
         GssSourceError: If the file is not one characteristic mapping.
         OSError: If the file cannot be read.
     """
-    loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    loaded = _load_yaml(path.read_text(encoding="utf-8"))
     if not isinstance(loaded, dict) or not isinstance(loaded.get("characteristic"), dict):
         raise GssSourceError(f"{source_path} has no characteristic mapping")
     body = loaded["characteristic"]
@@ -174,7 +202,10 @@ def read_characteristic(path: Path, *, source_path: str) -> GssCharacteristic:
         identifier=_require_text(body.get("identifier"), "identifier"),
         name=_require_text(body.get("name"), "name"),
         description=_require_text(body.get("description"), "description"),
-        fields=tuple(_read_field(entry, index) for index, entry in enumerate(structure)),
+        fields=tuple(
+            _read_field(entry, index, size_in_bits=body.get("size_in_bits") is True)
+            for index, entry in enumerate(structure)
+        ),
         source_path=source_path,
         value_tables=_read_value_tables(body),
         defined_names=_read_defined_names(body),

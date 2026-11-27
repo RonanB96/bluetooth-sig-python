@@ -8,6 +8,13 @@ from .text import _banner, _doxygen_comment, _guard
 
 
 def _c_member(member: _Member) -> str:
+    if member.array:
+        return (
+            "    struct {\n"
+            "        uint16_t count;\n"
+            f"        {member.c_type} data[{member.array.capacity}];\n"
+            f"    }} {member.name};"
+        )
     if member.utf8_capacity:
         return (
             "    struct {\n"
@@ -19,7 +26,7 @@ def _c_member(member: _Member) -> str:
 
 
 def _c_struct_member(member: _Member) -> str:
-    if member.utf8_capacity:
+    if member.utf8_capacity or member.array:
         declaration = _c_member(member)
     elif member.c_enum_type:
         if member.c_enum_is_typedef:

@@ -15,6 +15,16 @@ _RULE = "prohibited"
 _KNOWN = (
     re.compile(r"All other values are prohibited\.?", re.IGNORECASE),
     re.compile(r"All other values are reserved for future use\.?", re.IGNORECASE),
+    re.compile(
+        r"All not already defined Hamming code values within 0x00 and 0xFF are reserved for future use\.?",
+        re.IGNORECASE,
+    ),
+)
+# The field is the reserved slot, or the byte is reserved for the OEM. Neither sentence is a hole
+# in some other field's declared range.
+_BENIGN = (
+    re.compile(r"(?:^|\.\s+|\n)Reserved for Future Use(?:\s*\(RFU\))?\.?", re.IGNORECASE | re.MULTILINE),
+    re.compile(r"This byte is reserved for OEM use\.", re.IGNORECASE),
 )
 _MENTION = re.compile(r"\b(?:prohibited|reserved)\b", re.IGNORECASE)
 
@@ -34,8 +44,9 @@ def parse_prohibited(description: str) -> OutsideRange | Unsupported | None:
 
     Returns:
         ``None`` when the description does not mention prohibited or reserved
-        values. An acknowledgement when every mention is the outside-range
-        sentence. A hole or an unrecognised mention is unsupported.
+        values, and when every mention names the field or byte itself as reserved.
+        An acknowledgement when every mention is the outside-range sentence.
+        A hole or an unrecognised mention is unsupported.
     """
     if _MENTION.search(description) is None:
         return None
@@ -45,6 +56,10 @@ def parse_prohibited(description: str) -> OutsideRange | Unsupported | None:
         if pattern.search(remaining):
             matched = True
             remaining = pattern.sub("", remaining)
-    if matched and _MENTION.search(remaining) is None:
-        return OutsideRange(detail="outside the declared range")
+    for pattern in _BENIGN:
+        remaining = pattern.sub("", remaining)
+    if _MENTION.search(remaining) is None:
+        if matched:
+            return OutsideRange(detail="outside the declared range")
+        return None
     return Unsupported(rule=_RULE, detail="prohibited or reserved text is not outside the declared range")

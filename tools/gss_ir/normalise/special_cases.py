@@ -10,7 +10,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from ..sources import STRUCT_TYPE, read_characteristic
+from ..sources import STRUCT_TYPE, GssSourceError, read_characteristic
 from .assemble import CHARACTERISTIC_UUID_RULE, iter_characteristic_paths, normalise_path
 from .result import Unsupported
 from .struct_ref import UNNAMED_REFERENCE
@@ -62,11 +62,15 @@ def special_cases(root: Path | None = None) -> tuple[dict[str, str], ...]:
         result = normalise_path(path, root=root)
         if not isinstance(result, Unsupported):
             continue
-        characteristic = read_characteristic(path, source_path=path.name)
-        outside_wire = result.detail.startswith(OUTSIDE_WIRE_PREFIX)
-        descriptions = tuple(
-            field.description for field in characteristic.fields if field.type_text == STRUCT_TYPE or outside_wire
-        )
+        try:
+            characteristic = read_characteristic(path, source_path=path.name)
+        except (GssSourceError, OSError):
+            descriptions = ()
+        else:
+            outside_wire = result.detail.startswith(OUTSIDE_WIRE_PREFIX)
+            descriptions = tuple(
+                field.description for field in characteristic.fields if field.type_text == STRUCT_TYPE or outside_wire
+            )
         grouped[_signature(result, descriptions)].append((path.stem, result))
     records: list[dict[str, str]] = []
     for items in grouped.values():

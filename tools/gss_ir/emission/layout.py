@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from tools.gss_ir.normalise.utf8 import ATT_MAX_VALUE_OCTETS
-from tools.gss_ir.v1 import IrDocument, ScalarField, ValueSet, WireType
+from tools.gss_ir.v1 import SUBBYTE_WIDTHS, IrDocument, ScalarField, ValueSet, WireType
 
 from .model import EmitError, _Characteristic, _Member
 from .names import _enum_type, _pascal, _short_name
@@ -25,8 +25,7 @@ _INTEGER_LAYOUT: dict[WireType, tuple[str, int, int, str]] = {
     WireType.BOOLEAN16: ("uint16_t", 2, 2, "BTSIG_VALUE_UINT16"),
     WireType.BOOLEAN24: ("uint32_t", 4, 4, "BTSIG_VALUE_UINT32"),
     WireType.BOOLEAN32: ("uint32_t", 4, 4, "BTSIG_VALUE_UINT32"),
-    WireType.UINT1: ("uint8_t", 1, 1, "BTSIG_VALUE_UINT8"),
-    WireType.UINT2: ("uint8_t", 1, 1, "BTSIG_VALUE_UINT8"),
+    **dict.fromkeys(SUBBYTE_WIDTHS, ("uint8_t", 1, 1, "BTSIG_VALUE_UINT8")),
 }
 
 
@@ -193,6 +192,7 @@ def _scalar_member(
         bit_width=field.bit_width,
         presence=field.presence,
         shares_member=first is not None,
+        array=field.array,
     )
 
 
@@ -223,6 +223,12 @@ def _layout(
                 pascal_name=pascal_name,
             )
             if not member.shares_member:
+                if field.array:
+                    align = max(2, member.align)
+                    size = _aligned_offset(2, member.align) + field.array.capacity * member.size
+                    member = replace(
+                        member, align=align, offset=_aligned_offset(offset, align), size=_aligned_offset(size, align)
+                    )
                 placed[field.name] = member
         members.append(member)
         if not member.shares_member:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from tools.gss_ir.normalise.wire_type import implicit_raw_domain, integer_domain
-from tools.gss_ir.v1 import IR_VERSION, Presence, ValueSet, WireType
+from tools.gss_ir.v1 import IR_VERSION, SUBBYTE_WIDTHS, Presence, ValueSet, WireType
 
 from .model import EmitError, _Characteristic, _Member
 from .text import _banner, _c_string
@@ -41,6 +41,12 @@ _MAX_TEXT_OFFSET = 0xFFFE
 
 def _offset_token(offset: int) -> str:
     return "BTSIG_NO_TEXT" if offset == _NO_TEXT else str(offset)
+
+
+def _wire_token(wire: WireType) -> str:
+    if wire in SUBBYTE_WIDTHS:
+        return f"BTSIG_WIRE_PACKED_UINT({SUBBYTE_WIDTHS[wire]})"
+    return f"BTSIG_WIRE_{wire.value.upper()}"
 
 
 def _append_text(chunks: list[str], value: str | None) -> int:
@@ -179,14 +185,26 @@ def _field_concerns(member: _Member, layout: _TableLayout, index: int) -> list[t
         concerns.append(("UTF8", str(member.utf8_capacity)))
     if member.bit_width:
         concerns.append(("SLICE", f"{member.bit_offset}, {member.bit_width}"))
+    if member.array:
+        array = member.array
+        concerns.append(("ARRAY", f"{array.minimum}, {array.capacity}, {int(array.count_prefixed)}"))
     return concerns
 
 
 def concern_data_octets(name: str) -> int:
     """Octets of concern data a concern occupies; the C side is checked against this in ``test_concerns.py``."""
-    return {"RANGE": 16, "FLAGS_MASK": 8, "SCALE": 3, "UNIT": 2, "SENTINELS": 4, "ALLOWED": 4, "UTF8": 2, "SLICE": 2}[
-        name
-    ]
+    sizes = {
+        "RANGE": 16,
+        "FLAGS_MASK": 8,
+        "SCALE": 3,
+        "UNIT": 2,
+        "SENTINELS": 4,
+        "ALLOWED": 4,
+        "UTF8": 2,
+        "SLICE": 2,
+        "ARRAY": 5,
+    }
+    return sizes[name]
 
 
 def _concern_data_and_rows(item: _Characteristic, layout: _TableLayout) -> tuple[list[str], list[str], int]:
@@ -208,7 +226,7 @@ def _concern_data_and_rows(item: _Characteristic, layout: _TableLayout) -> tuple
                 f"        .concern_data_offset = {data_offset},",
                 f"        .concerns = {concern_expr},",
                 f"        .member_kind = {member.value_kind},",
-                f"        .wire_type = BTSIG_WIRE_{member.wire.value.upper()},",
+                f"        .wire_type = {_wire_token(member.wire)},",
                 f"        .presence = {_presence_literal(member.presence)},",
                 "    },",
             ]

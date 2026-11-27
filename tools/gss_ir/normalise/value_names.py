@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from tools.gss_ir.v1 import BITS_PER_OCTET, WIRE_SIZE_BYTES, WireType
+from tools.gss_ir.v1 import BITS_PER_OCTET, SUBBYTE_WIDTHS, WIRE_SIZE_BYTES, WireType
 
 from .field_name import parse_field_name
 from .result import Unsupported
@@ -150,10 +150,8 @@ def _bit_bounds(raw: str) -> tuple[int, int] | None:
 
 
 def _wire_bits(wire: WireType) -> int | None:
-    if wire is WireType.UINT1:
-        return 1
-    if wire is WireType.UINT2:
-        return 2
+    if wire in SUBBYTE_WIDTHS:
+        return SUBBYTE_WIDTHS[wire]
     width = WIRE_SIZE_BYTES.get(wire)
     if width is None:
         return None
@@ -177,8 +175,17 @@ def _label(description: str, *, flags: bool) -> str:
     return first.rstrip(":").strip()
 
 
+def _leading_number(label: str) -> bool:
+    """A label whose first letter or digit is a digit, after leading punctuation."""
+    stripped = re.sub(r"^[^A-Za-z0-9]+", "", label.strip())
+    return stripped[:1].isdigit()
+
+
 def _identifier(label: str) -> str | Unsupported:
     name = parse_field_name(label)
+    # Packed lines already write ``value `` in front of a digit. ``3G`` and ``<0.1m`` do not.
+    if isinstance(name, Unsupported) and _leading_number(label):
+        name = parse_field_name(f"value {label}")
     if isinstance(name, Unsupported):
         return Unsupported(rule=_RULE, detail=name.detail)
     if name in _CPP_KEYWORDS:

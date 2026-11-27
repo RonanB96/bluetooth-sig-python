@@ -20,6 +20,7 @@ from tools.gss_ir.v1 import (
     with_presence,
 )
 
+from .arrays import array_field
 from .field_builders import _scalar, _subbyte_field, _utf8_field, _uuid_field
 from .field_name import parse_field_name
 from .fixed_size import parse_fixed_size
@@ -105,6 +106,9 @@ def _one_field(
 ) -> ScalarField | Unsupported:
     if raw.type_text == STRUCT_TYPE:
         return _struct_field(raw, root=root, stack=stack)
+    array = array_field(raw, units)
+    if array is not None:
+        return array
     if is_gatt_uuid_type(raw.type_text):
         return _uuid_field(raw)
     utf8 = parse_utf8_type(raw.type_text)
@@ -161,6 +165,8 @@ def _gated_raw(raw: GssField, leader_name: str, position: int) -> tuple[GssField
         return gate if isinstance(gate, Unsupported) else (raw, None)
     if position == 0:
         return Unsupported(rule="presence", detail="the leading field cannot be optional")
+    if "[" in raw.type_text and raw.type_text.startswith(("uint", "sint")):
+        return raw, gate
     width = optional_size(raw.size)
     if width is None:
         return Unsupported(rule="presence", detail=f"size {raw.size!r} is not '0 or N' for a gated field")
@@ -195,6 +201,12 @@ def _build_fields(
                 return Unsupported(rule="presence", detail=f"{raw.field} expands to more than one member")
             expanded = (with_presence(expanded[0], gate),)
         for item in expanded:
+            if item.array and item.array.count_prefixed:
+                prefix = raw_fields[position - 1].field if position else ""
+                if prefix != "Count" and (
+                    not prefix.endswith(" Count") or f"Count is the {prefix}." not in raw.description
+                ):
+                    return Unsupported(rule="array", detail=f"{raw.field}: unresolved Count prefix")
             fitted = _require_wire_fit(item)
             if isinstance(fitted, Unsupported):
                 return fitted

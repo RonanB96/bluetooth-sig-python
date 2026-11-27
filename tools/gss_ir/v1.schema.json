@@ -153,6 +153,17 @@
             }
           ],
           "default": null
+        },
+        "array": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ArraySpec"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -183,9 +194,14 @@
         "uint16",
         "uint2",
         "uint24",
+        "uint3",
         "uint32",
+        "uint4",
         "uint48",
+        "uint5",
+        "uint6",
         "uint64",
+        "uint7",
         "uint8",
         "utf8"
       ]
@@ -296,6 +312,28 @@
       "required": [
         "bit",
         "when_set"
+      ],
+      "additionalProperties": false
+    },
+    "ArraySpec": {
+      "title": "ArraySpec",
+      "description": "Bounds in elements; a count prefix is the immediately preceding unsigned scalar.",
+      "type": "object",
+      "properties": {
+        "minimum": {
+          "type": "integer"
+        },
+        "capacity": {
+          "type": "integer"
+        },
+        "count_prefixed": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "minimum",
+        "capacity"
       ],
       "additionalProperties": false
     }

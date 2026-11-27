@@ -5,15 +5,14 @@ from __future__ import annotations
 from itertools import pairwise
 
 from tools.gss_ir.sources.gss import GssNamedValue, GssValueTable
-from tools.gss_ir.v1 import Enumerator, ScalarField, ValueSet, WireType
+from tools.gss_ir.v1 import SUBBYTE_WIDTHS, Enumerator, ScalarField, ValueSet, WireType
 
 from .result import Unsupported
 from .value_names import _RULE, _bit_bounds, _identifier, _integer, _label, _reserved, _smallest_unsigned, _wire_bits
 
 _FLAG_WIRE = frozenset(
     {
-        WireType.UINT1,
-        WireType.UINT2,
+        *SUBBYTE_WIDTHS,
         WireType.UINT8,
         WireType.UINT16,
         WireType.UINT24,

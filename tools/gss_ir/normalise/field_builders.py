@@ -97,7 +97,11 @@ def _subbyte_field(raw: GssField, wire: WireType, units: dict[str, int]) -> Scal
         binary_exponent=binary_exponent,
     )
     if isinstance(endpoints, Unsupported) and endpoints.detail == "range is absent":
-        endpoints = subbyte_domain(wire)
+        endpoints = (
+            (0, 0)
+            if raw.description.casefold().strip() == "reserved for future use (rfu). shall be set to 0."
+            else subbyte_domain(wire)
+        )
     if isinstance(endpoints, Unsupported):
         return endpoints
     sentinels = parse_sentinels(raw.description, wire)
@@ -131,7 +135,7 @@ def _scalar(
     wire = parse_wire_type(raw.type_text)
     if isinstance(wire, Unsupported):
         return wire
-    sized = parse_fixed_size(raw.size, wire)
+    sized = parse_fixed_size(raw.size, wire, size_in_bits=raw.size_in_bits)
     if isinstance(sized, Unsupported):
         return sized
     transform = parse_transform(raw.description)
