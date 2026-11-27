@@ -58,11 +58,15 @@ jobs:
           clang-format-18 --style=file:btsig/.clang-format --dry-run --Werror "${files[@]}"
 
   build:
-    name: Build and clang-tidy
+    name: Build, test and clang-tidy (${{ matrix.compiler }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang-18]
 
     steps:
       - name: Checkout
@@ -80,7 +84,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build clang-format-18 clang-tidy-18
+          sudo apt-get install -y build-essential clang-18 cmake ninja-build clang-format-18 clang-tidy-18 libcmocka-dev
 
       - name: Install generator dependencies
         run: |
@@ -105,6 +109,35 @@ jobs:
       - name: Run sample programs
         run: |
           ./examples/characteristic_api/build/characteristic_api_c
+
+      - name: Configure C tests
+        env:
+          CC: ${{ matrix.compiler }}
+        run: |
+          cmake -S tests/c -B .tmp/btsig-c-tests -G Ninja
+
+      - name: Build C tests
+        run: |
+          cmake --build .tmp/btsig-c-tests
+
+      - name: Run C unit tests
+        run: |
+          ctest --test-dir .tmp/btsig-c-tests -L unit --output-on-failure
+
+      - name: Run C integration tests
+        run: |
+          ctest --test-dir .tmp/btsig-c-tests -L integration --output-on-failure
+
+      - name: Run C system tests
+        run: |
+          ctest --test-dir .tmp/btsig-c-tests -L system --output-on-failure
+
+      - name: Run sanitised C tests
+        if: matrix.compiler == 'gcc'
+        run: |
+          cmake -S tests/c -B .tmp/btsig-c-tests-sanitize -G Ninja -DBTSIG_TEST_SANITIZERS=ON
+          cmake --build .tmp/btsig-c-tests-sanitize
+          ctest --test-dir .tmp/btsig-c-tests-sanitize --output-on-failure
 
       - name: Run clang-tidy
         run: |
