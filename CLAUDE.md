@@ -13,7 +13,7 @@ python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
 python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
 cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
 cmake --build .tmp/btsig-sample-build
-python -m pytest tests/tools/gss_ir --noconftest -q
+python -m pytest tests/ -q
 ```
 
 ## Canonical Guidance

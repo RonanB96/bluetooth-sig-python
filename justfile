@@ -18,11 +18,11 @@ install:
 qa:
     ./scripts/format.sh --fix
     ./scripts/lint.sh --all
-    python -m pytest tests/ -n auto --ignore=tests/benchmarks/ -v
+    python -m pytest tests/ -n auto --ignore=tests/system/benchmarks/ -v
 
 # Run all the tests, but allow for arguments to be passed
 test *ARGS:
-    python -m pytest tests/ -n auto --ignore=tests/benchmarks/ {{ARGS}}
+    python -m pytest tests/ -n auto --ignore=tests/system/benchmarks/ {{ARGS}}
 
 # Run all the tests, but on failure, drop into the debugger (serial execution required)
 pdb *ARGS:
@@ -30,11 +30,11 @@ pdb *ARGS:
 
 # Run performance benchmarks
 benchmark:
-    python -m pytest tests/benchmarks/ --benchmark-only --benchmark-columns=min,max,mean,stddev --benchmark-sort=name
+    python -m pytest tests/system/benchmarks/ --benchmark-only --benchmark-columns=min,max,mean,stddev --benchmark-sort=name
 
 # Run coverage and build HTML report (matches CI requirements)
 coverage:
-    python -m pytest tests/ -n auto --ignore=tests/benchmarks/ --cov=src/bluetooth_sig --cov-report=html --cov-report=xml --cov-report=term-missing --cov-fail-under=70
+    python -m pytest tests/ -n auto --ignore=tests/system/benchmarks/ --cov=src/bluetooth_sig --cov-report=html --cov-report=xml --cov-report=term-missing --cov-fail-under=70
 
 # Build documentation site with Sphinx (parallel build)
 docs:
@@ -48,7 +48,7 @@ docs-serve:
 # Test all documentation pages with Playwright
 docs-test-all:
     @echo "🧪 Testing all documentation pages..."
-    DOCS_TEST_FILES='["ALL"]' pytest tests/docs/playwright_tests/ -m "built_docs and playwright" -n auto -v
+    DOCS_TEST_FILES='["ALL"]' pytest tests/system/docs/playwright_tests/ -m "built_docs and playwright" -n auto -v
 
 # Test only changed documentation pages (compares with main branch)
 docs-test-changed:
@@ -58,7 +58,7 @@ docs-test-changed:
     CHANGED=$$(python scripts/detect_changed_docs.py --base origin/main --head HEAD --verbose)
     echo "📋 Files to test: $$CHANGED"
     export DOCS_TEST_FILES="$$CHANGED"
-    pytest tests/docs/playwright_tests/ -m "built_docs and playwright" -n auto -v
+    pytest tests/system/docs/playwright_tests/ -m "built_docs and playwright" -n auto -v
 
 # Test specific documentation pages (provide space-separated paths)
 docs-test-files FILES:
@@ -67,7 +67,7 @@ docs-test-files FILES:
     FILES_JSON=$$(python -c "import sys, json; print(json.dumps(sys.argv[1:]))" {{FILES}})
     echo "📋 Testing files: $$FILES_JSON"
     export DOCS_TEST_FILES="$$FILES_JSON"
-    pytest tests/docs/playwright_tests/ -m "built_docs and playwright" -n auto -v
+    pytest tests/system/docs/playwright_tests/ -m "built_docs and playwright" -n auto -v
 
 # Build the project distribution
 build:

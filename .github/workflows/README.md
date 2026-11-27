@@ -54,7 +54,7 @@ cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
 cmake --build .tmp/btsig-sample-build
 
 # IR / tooling tests
-python -m pytest tests/tools/gss_ir --noconftest -q
+python -m pytest tests/ -q
 
 # Python tooling lint (tools/, tests/, examples/)
 ./scripts/lint.sh --all

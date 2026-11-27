@@ -292,4 +292,4 @@ These benchmarks measure the performance of key operations in the bluetooth-sig-
 
 Benchmarks are run automatically on every push to the main branch using pytest-benchmark. Results from pull requests are compared against the main branch baseline, and alerts are raised if performance regresses by more than 200%.
 
-For the complete benchmark suite and methodology, see the [tests/benchmarks/](https://github.com/RonanB96/bluetooth-sig-python/tree/main/tests/benchmarks) directory.
+For the complete benchmark suite and methodology, see the [tests/system/benchmarks/](https://github.com/RonanB96/bluetooth-sig-python/tree/main/tests/system/benchmarks) directory.

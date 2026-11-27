@@ -18,7 +18,7 @@ assignees: []
 
 ### Core Changes
 
-- [ ] <!-- Paths under btsig/, tools/gss_ir/, tests/tools/, examples/characteristic_api/ -->
+- [ ] <!-- Paths under btsig/, tools/gss_ir/, tests/, examples/characteristic_api/ -->
 - [ ] <!-- Prefer normaliser/emitter changes over new overrides -->
 - [ ] <!-- Record authoritative SIG source for any Bluetooth semantics -->
 
@@ -30,7 +30,7 @@ assignees: []
 
 ## Testing Requirements
 
-- [ ] `python -m pytest tests/tools/gss_ir --noconftest -q` when touching IR/tools
+- [ ] `python -m pytest tests/ -q` when touching IR/tools or codecs
 - [ ] Regenerate and build when touching generation or codecs:
 
 ```bash

@@ -174,25 +174,25 @@ Profile your changes against the baseline:
 
 ```bash
 # Run all benchmarks
-python -m pytest tests/benchmarks/ --benchmark-only
+python -m pytest tests/system/benchmarks/ --benchmark-only
 
 # Import startup benchmarks only
-python -m pytest tests/benchmarks/test_import_startup.py -m benchmark --benchmark-only
+python -m pytest tests/system/benchmarks/test_import_startup.py -m benchmark --benchmark-only
 
 # Run with detailed output
-python -m pytest tests/benchmarks/ --benchmark-only -v
+python -m pytest tests/system/benchmarks/ --benchmark-only -v
 
 # Generate JSON report
-python -m pytest tests/benchmarks/ --benchmark-only --benchmark-json=benchmark.json
+python -m pytest tests/system/benchmarks/ --benchmark-only --benchmark-json=benchmark.json
 
 # Save baseline
-python -m pytest tests/benchmarks/ --benchmark-only --benchmark-autosave
+python -m pytest tests/system/benchmarks/ --benchmark-only --benchmark-autosave
 
 # Compare with baseline
-python -m pytest tests/benchmarks/ --benchmark-only --benchmark-compare=0001
+python -m pytest tests/system/benchmarks/ --benchmark-only --benchmark-compare=0001
 
 # Fail if performance degrades >200%
-python -m pytest tests/benchmarks/ --benchmark-only --benchmark-compare=0001 --benchmark-compare-fail=mean:200%
+python -m pytest tests/system/benchmarks/ --benchmark-only --benchmark-compare=0001 --benchmark-compare-fail=mean:200%
 ```
 
 ## Future Optimizations

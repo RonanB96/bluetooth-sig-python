@@ -57,7 +57,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          python -m pytest tests/ -n auto --ignore=tests/benchmarks/ --junitxml=test-results.xml --cov=src/bluetooth_sig --cov-report=html --cov-report=xml --cov-report=term-missing --cov-fail-under=85
+          python -m pytest tests/ -n auto --ignore=tests/system/benchmarks/ --junitxml=test-results.xml --cov=src/bluetooth_sig --cov-report=html --cov-report=xml --cov-report=term-missing --cov-fail-under=85
 
       - name: Publish JUnit test report
         if: always()
@@ -128,7 +128,7 @@ jobs:
       - name: Run benchmarks
         run: |
           export PYTHONPATH=$GITHUB_WORKSPACE/src:$PYTHONPATH
-          python -m pytest tests/benchmarks/ \
+          python -m pytest tests/system/benchmarks/ \
             --benchmark-only \
             --benchmark-json=benchmark.json \
             --benchmark-columns=min,max,mean,stddev \
@@ -437,7 +437,7 @@ jobs:
 
           # Dynamic worker calculation via pytest hook (pytest_xdist_auto_num_workers)
           # Workers scale based on file count: few files = 1-2 workers, many files = 4-8 workers
-          pytest tests/docs/playwright_tests/ \
+          pytest tests/system/docs/playwright_tests/ \
             -m "built_docs and playwright" \
             -n auto \
             -v \
