@@ -1,0 +1,62 @@
+"""Unit tests for the matching normaliser module."""
+
+from __future__ import annotations
+
+import pytest
+
+from tools.gss_ir.normalise.result import Unsupported
+from tools.gss_ir.normalise.sentinel import parse_sentinels
+from tools.gss_ir.v1 import SentinelMeaning, WireType
+
+
+def test_temperature_sentinel_is_signed_not_known() -> None:
+    parsed = parse_sentinels('A value of 0x8000 represents "value is not known".', WireType.SINT16)
+
+    assert not isinstance(parsed, Unsupported)
+    assert parsed[0].raw_value == -32768
+    assert parsed[0].meaning is SentinelMeaning.NOT_KNOWN
+
+
+def test_sentinel_punctuation_variants() -> None:
+    curly_single = parse_sentinels(
+        "A value of 0xFFFF represents \u2018value is not known\u2019.",
+        WireType.UINT16,
+    )
+    curly_double = parse_sentinels(
+        "A value of 127 represents \u201dvalue is not known\u201d.",
+        WireType.SINT8,
+    )
+    ascii_single = parse_sentinels("A value of 0xFF represents 'value is not known'.", WireType.UINT8)
+    colon = parse_sentinels("A value of 0xFFFFFF represents: Unknown", WireType.UINT32)
+    year = parse_sentinels(
+        "In addition to the above range, a special value is defined: 0 = Year is not known",
+        WireType.UINT16,
+    )
+
+    assert not isinstance(curly_single, Unsupported)
+    assert curly_single[0].meaning is SentinelMeaning.NOT_KNOWN
+    assert not isinstance(curly_double, Unsupported)
+    assert curly_double[0].raw_value == 127
+    assert not isinstance(ascii_single, Unsupported)
+    assert ascii_single[0].raw_value == 0xFF
+    assert not isinstance(colon, Unsupported)
+    assert colon[0].raw_value == 0xFFFFFF
+    assert colon[0].meaning is SentinelMeaning.NOT_KNOWN
+    assert not isinstance(year, Unsupported)
+    assert year[0].raw_value == 0
+    assert year[0].meaning is SentinelMeaning.NOT_KNOWN
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        'The special value of 0xFF for User ID represents "unknown user".',
+        "A value of 0xFFFFFE represents: Greater than 0xFFFFFD",
+        'A value of 0x007FFFFE represents "NaN".',
+    ],
+)
+def test_sentinel_rejects_meanings_without_a_status(sentence: str) -> None:
+    result = parse_sentinels(sentence, WireType.UINT32)
+
+    assert isinstance(result, Unsupported)
+    assert result.rule == "sentinel"
