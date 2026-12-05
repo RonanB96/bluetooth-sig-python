@@ -29,19 +29,21 @@ btsig_add_component_test(
     btsig_descriptor_integration integration descriptor_integration_test.c ${CODEC_RUNTIME} ${WIRE_RUNTIME})
 
 set(GENERATED_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../btsig/generated")
-set(GENERATED_SOURCES
-    "${GENERATED_ROOT}/body_composition_feature/src/body_composition_feature.c"
-    "${GENERATED_ROOT}/media_player_name/src/media_player_name.c"
-    "${GENERATED_ROOT}/object_type/src/object_type.c"
-    "${GENERATED_ROOT}/report_map/src/report_map.c"
-    "${GENERATED_ROOT}/rsc_measurement/src/rsc_measurement.c")
 btsig_add_component_test(
     btsig_generated_codec_integration integration generated_codec_integration_test.c
-    ${CODEC_RUNTIME} ${WIRE_RUNTIME} ${GENERATED_SOURCES})
+    ${CODEC_RUNTIME} ${WIRE_RUNTIME})
 foreach(characteristic IN ITEMS
     body_composition_feature media_player_name object_type report_map rsc_measurement)
-    target_include_directories(
-        btsig_generated_codec_integration PRIVATE "${GENERATED_ROOT}/${characteristic}/include")
+    string(TOUPPER "${characteristic}" characteristic_symbol)
+    btsig_sources_ifdef(
+        CONFIG_BTSIG_CHAR_${characteristic_symbol}
+        btsig_generated_codec_integration
+        "${GENERATED_ROOT}/${characteristic}/src/${characteristic}.c")
+    btsig_include_directories_ifdef(
+        CONFIG_BTSIG_CHAR_${characteristic_symbol}
+        btsig_generated_codec_integration
+        PRIVATE
+        "${GENERATED_ROOT}/${characteristic}/include")
 endforeach()
 target_include_directories(
     btsig_generated_codec_integration PRIVATE "${GENERATED_ROOT}/enumerations/include")

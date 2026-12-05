@@ -1,6 +1,22 @@
+# btsig_sources_ifdef(<config-var> <target> <sources>...)
+# Adds sources only when the Kconfig symbol's CMake variable is true.
+function(btsig_sources_ifdef feature_toggle target)
+    if(${${feature_toggle}})
+        target_sources(${target} PRIVATE ${ARGN})
+    endif()
+endfunction()
+
+# btsig_include_directories_ifdef(<config-var> <target> <scope> <dirs>...)
+function(btsig_include_directories_ifdef feature_toggle target scope)
+    if(${${feature_toggle}})
+        target_include_directories(${target} ${scope} ${ARGN})
+    endif()
+endfunction()
+
 # btsig_add_characteristics(<target> <root> [NAMES_OUT <var>])
-# Adds <root>/<name>/src/*.c to <target> and <root>/<name>/include to its public
-# include path for every characteristic directory.
+# add_subdirectory each generated characteristic CMakeLists. Directories with
+# sources but no CMakeLists (enumerations/) are always compiled. NAMES_OUT
+# receives the directory names whose Kconfig symbol is enabled.
 function(btsig_add_characteristics target root)
     cmake_parse_arguments(ARG "" "NAMES_OUT" "" ${ARGN})
     file(GLOB entries CONFIGURE_DEPENDS LIST_DIRECTORIES true "${root}/*")
@@ -10,13 +26,21 @@ function(btsig_add_characteristics target root)
         if(NOT IS_DIRECTORY "${entry}")
             continue()
         endif()
+        if(EXISTS "${entry}/CMakeLists.txt")
+            string(TOUPPER "${name}" upper_name)
+            set(toggle "CONFIG_BTSIG_CHAR_${upper_name}")
+            add_subdirectory("${entry}")
+            if(${${toggle}})
+                list(APPEND names "${name}")
+            endif()
+            continue()
+        endif()
         file(GLOB sources CONFIGURE_DEPENDS "${entry}/src/*.c")
         if(NOT sources)
             continue()
         endif()
         target_sources(${target} PRIVATE ${sources})
         target_include_directories(${target} PUBLIC "$<BUILD_INTERFACE:${entry}/include>")
-        list(APPEND names "${name}")
     endforeach()
     if(ARG_NAMES_OUT)
         set(${ARG_NAMES_OUT} "${names}" PARENT_SCOPE)

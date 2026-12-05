@@ -53,7 +53,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e .[dev,test,examples]
+          pip install --group dev
 
       - name: Run tests with coverage
         run: |
@@ -120,7 +120,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[test]"
+          pip install --group dev
 
       - name: Set consistent Python hash seed
         run: echo "PYTHONHASHSEED=0" >> $GITHUB_ENV
@@ -280,7 +280,7 @@ jobs:
       - name: Install documentation dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[docs]"
+          pip install --group docs
 
       - name: Install system packages required for UML generation
         run: |
@@ -382,7 +382,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[test]"
+          pip install --group dev
 
       - name: Cache Playwright browsers
         uses: actions/cache@v5

@@ -44,7 +44,7 @@ This guide explains how to build and serve the Bluetooth SIG Standards Library d
 
 ```bash
 # Install documentation dependencies
-pip install -e ".[docs]"
+pip install --group docs
 
 # Install system dependencies (Ubuntu/Debian)
 sudo apt-get update
@@ -67,7 +67,7 @@ The generated site will be available at `http://127.0.0.1:8000/` when serving, o
 
 ### Python Dependencies
 
-The documentation build requires the `docs` optional dependency group defined in `pyproject.toml`
+The documentation build requires the `docs` dependency group in `pyproject.toml` (`pip install --group docs`).
 
 ### System Dependencies
 
@@ -245,7 +245,7 @@ Post-processing is handled via the `build-finished` event:
 ### Sphinx Command Not Found
 
 ```bash
-pip install -e ".[docs]"
+pip install --group docs
 ```
 
 ### PlantUML: Java Runtime Not Found
@@ -329,7 +329,7 @@ For local testing that matches CI:
 
 ```bash
 # Simulate CI environment
-pip install -e ".[docs]"
+pip install --group docs
 sudo apt-get install -y graphviz plantuml \
     openjdk-11-jre-headless
 sphinx-build -b html -W docs/source docs/build/html

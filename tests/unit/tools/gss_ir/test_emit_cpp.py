@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -90,14 +91,25 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
     characteristics = unit_files.write("config/characteristics.json", "[]")
     stale = unit_files.write("out/btsig/generated/stale/src/stale.c", "old")
     document = make_ir_document(identifier="org.bluetooth.characteristic.example", uuid=1)
-    layout = SimpleNamespace(uuid=1, name="example")
+    layout = SimpleNamespace(
+        uuid=1,
+        name="example",
+        description="Example level. Further detail.",
+        pascal_name="Example",
+        identifier="org.bluetooth.characteristic.example",
+    )
+    formatted: list[Path] = []
     monkeypatch.setattr(emit_cpp, "_read_documents", lambda destination, blocked: (document,))
     monkeypatch.setattr(emit_cpp, "_enum_names", lambda docs: ({}, frozenset()))
     monkeypatch.setattr(emit_cpp, "_layout", lambda doc, names, shared: layout)
     monkeypatch.setattr(emit_cpp, "_c_header", lambda item, command: "header")
     monkeypatch.setattr(emit_cpp, "_translation_unit", lambda item, command: "source")
     monkeypatch.setattr(emit_cpp, "_shared_enum_members", lambda layouts: ())
-    monkeypatch.setattr(emit_cpp, "_format_sources", lambda paths, style: None)
+
+    def capture_format(paths: list[Path], style: Path) -> None:
+        formatted.extend(paths)
+
+    monkeypatch.setattr(emit_cpp, "_format_sources", capture_format)
 
     generated = emit_cpp.emit_characteristics(
         characteristics,
@@ -105,8 +117,29 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
         output_root=unit_files.root / "out",
     )
 
+    kconfig = (
+        "config BTSIG_CHAR_EXAMPLE\n"
+        '\tbool "Example level. (0x0001)"\n'
+        "\tdefault y\n"
+        "\thelp\n"
+        "\t  org.bluetooth.characteristic.example\n"
+        "\t  UUID 0x0001. Example level.\n"
+    )
+    cmake_lists = (
+        "btsig_sources_ifdef(CONFIG_BTSIG_CHAR_EXAMPLE btsig src/example.c)\n"
+        "btsig_include_directories_ifdef(CONFIG_BTSIG_CHAR_EXAMPLE btsig PUBLIC "
+        '"${CMAKE_CURRENT_SOURCE_DIR}/include")\n'
+    )
     assert stale.exists() is False
     assert generated == {
         "btsig/generated/example/include/btsig/example.h": b"header",
         "btsig/generated/example/src/example.c": b"source",
+        "btsig/generated/example/Kconfig": kconfig.encode(),
+        "btsig/generated/example/CMakeLists.txt": cmake_lists.encode(),
+        "btsig/generated/Kconfig": b'source "btsig/generated/example/Kconfig"\n',
     }
+    prompt = generated["btsig/generated/example/Kconfig"].decode()
+    assert "0x0001" in prompt
+    assert "org.bluetooth.characteristic.example" in prompt
+    assert formatted
+    assert {path.suffix for path in formatted} <= {".c", ".h"}

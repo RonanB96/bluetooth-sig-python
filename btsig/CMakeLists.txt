@@ -14,6 +14,7 @@ endif()
 option(BTSIG_WERROR "Treat compiler warnings as errors in btsig" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(BtsigKconfig)
 include(BtsigCharacteristics)
 
 add_library(btsig_warnings INTERFACE)
@@ -38,9 +39,21 @@ endif()
 
 add_subdirectory(modules)
 
-# btsig/generated is regenerated and ignored by Git, so its sources are added here.
+# btsig/generated is regenerated and ignored by Git. An empty enabled-name list
+# is a successful configure: every characteristic symbol can be n.
 btsig_add_characteristics(btsig "${CMAKE_CURRENT_SOURCE_DIR}/generated" NAMES_OUT btsig_generated_names)
-if(NOT btsig_generated_names)
+file(GLOB btsig_generated_entries CONFIGURE_DEPENDS LIST_DIRECTORIES true
+    "${CMAKE_CURRENT_SOURCE_DIR}/generated/*")
+set(btsig_characteristic_sources "")
+foreach(btsig_generated_entry IN LISTS btsig_generated_entries)
+    cmake_path(GET btsig_generated_entry FILENAME btsig_generated_name)
+    if(btsig_generated_name STREQUAL "enumerations")
+        continue()
+    endif()
+    file(GLOB btsig_entry_sources CONFIGURE_DEPENDS "${btsig_generated_entry}/src/*.c")
+    list(APPEND btsig_characteristic_sources ${btsig_entry_sources})
+endforeach()
+if(NOT btsig_characteristic_sources)
     message(FATAL_ERROR
         "No generated characteristics in btsig/generated. "
         "Run `python -m tools.gss_ir.generate tools/gss_ir/characteristics.json` "

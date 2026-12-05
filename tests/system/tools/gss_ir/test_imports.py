@@ -13,6 +13,7 @@ _SOURCES = ("tools.gss_ir.sources",)
 _NORMALISER = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.normalise")
 _GENERATOR = ("tools.gss_ir", "tools.gss_ir.v1", "tools.gss_ir.normalise", "tools.gss_ir.sources")
 _EMITTER = ("tools.gss_ir", "tools.gss_ir.v1")
+_KCONFIG = ("kconfiglib",)
 
 
 def _module_name(path: Path) -> tuple[str, bool]:
@@ -38,6 +39,8 @@ def _role(path: Path) -> str:
         return "generator"
     if relative.endswith("/emit_cpp.py") or relative.startswith("tools/gss_ir/emission/"):
         return "emitter"
+    if relative.startswith("tools/kconfig/"):
+        return "kconfig"
     if relative == "tools/__init__.py":
         return "tools"
     return "unknown"
@@ -76,6 +79,8 @@ def _allowed(role: str, imported: str) -> bool:
         return _under(imported, _GENERATOR)
     if role == "emitter":
         return _under(imported, _EMITTER)
+    if role == "kconfig":
+        return _under(imported, _KCONFIG)
     return False
 
 

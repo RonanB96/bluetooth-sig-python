@@ -82,8 +82,7 @@ repos:
           - -x
           - btsig/.cache/*
 
-  # shellcheck, pydocstyle, and mypy match scripts/lint.sh. mypy stays on the
-  # packages that lint treats as strict: bluetooth_sig and tools.
+  # shellcheck, pydocstyle, and mypy match scripts/lint.sh. mypy checks tools/.
   - repo: local
     hooks:
       - id: shellcheck
@@ -105,6 +104,4 @@ repos:
         args:
           - -c
           - >-
-            MYPYPATH=src .venv/bin/python -m mypy --config-file pyproject.toml
-            -p bluetooth_sig && MYPYPATH=src .venv/bin/python -m mypy
-            --config-file pyproject.toml tools
+            .venv/bin/python -m mypy --config-file pyproject.toml tools
