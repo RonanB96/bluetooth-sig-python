@@ -1,0 +1,72 @@
+#include "internal.h"
+
+FieldRefs codec_field_refs(const btsig_characteristic_descriptor* descriptor, const btsig_field_descriptor* field) {
+    FieldRefs refs = {0};
+    const btsig_tables* tables = &descriptor->tables;
+    if (tables->text != NULL) {
+        refs.name = tables->text + field->text.name_offset;
+    }
+    if (field->limits.sentinels.count != 0 && tables->sentinels != NULL) {
+        refs.sentinels = tables->sentinels + field->limits.sentinels.offset;
+    }
+    if (field->limits.allowed.count != 0 && tables->allowed != NULL) {
+        refs.allowed = tables->allowed + field->limits.allowed.offset;
+    }
+    return refs;
+}
+
+const btsig_sentinel* codec_find_sentinel(const btsig_sentinel* sentinels, uint16_t count, int64_t raw) {
+    if (count != 0 && sentinels == NULL) {
+        return NULL;
+    }
+    for (uint16_t index = 0; index < count; ++index) {
+        if (sentinels[index].raw_value == raw) {
+            return &sentinels[index];
+        }
+    }
+    return NULL;
+}
+
+btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
+    if (meaning == BTSIG_SENTINEL_NOT_KNOWN) {
+        return BTSIG_NOT_KNOWN;
+    }
+    return BTSIG_NOT_VALID;
+}
+
+static bool in_range(int64_t raw, const btsig_field_descriptor* field) {
+    return raw >= field->limits.raw_minimum && raw <= field->limits.raw_maximum;
+}
+
+bool codec_value_accepted(int64_t raw, const btsig_field_descriptor* field, const int64_t* allowed) {
+    if (!in_range(raw, field)) {
+        return false;
+    }
+    if (field->limits.flag_mask != 0) {
+        if (raw < 0) {
+            return false;
+        }
+        const uint64_t bits = (uint64_t)raw;
+        return (bits & ~field->limits.flag_mask) == 0U;
+    }
+    if (field->limits.allowed.count == 0) {
+        return true;
+    }
+    if (allowed == NULL) {
+        return false;
+    }
+    for (uint16_t index = 0; index < field->limits.allowed.count; ++index) {
+        if (allowed[index] == raw) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool codec_present(uint8_t presence, int64_t leading_raw) {
+    if (presence == BTSIG_PRESENT_ALWAYS) {
+        return true;
+    }
+    const bool bit_set = (((uint64_t)leading_raw >> (presence & BTSIG_PRESENT_BIT_MASK)) & 1U) != 0;
+    return bit_set != ((presence & BTSIG_PRESENT_WHEN_CLEAR) != 0);
+}

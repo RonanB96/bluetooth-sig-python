@@ -107,7 +107,6 @@ asyncio_mode = "strict"
 testpaths = ["tests"]
 pythonpath = ["src", "."]
 addopts = "-m 'not benchmark and not built_docs and not playwright'"
-norecursedirs = ["tests/benchmarks"]
 markers = [
     "benchmark: marks benchmark tests (deselected by default)",
     "built_docs: marks tests that require built documentation (deselected by default)",

@@ -8,6 +8,7 @@
 extern "C" {
 #endif
 
+// Every characteristic passes through these. They check the call, then apply the descriptor.
 btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
                                const btsig_context* context, void* value, size_t value_size);
 

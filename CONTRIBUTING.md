@@ -1,142 +1,67 @@
 # Contributing
 
-Contributions are welcome, and they are greatly appreciated! Every little bit helps, and credit will always be given.
+Contributions are welcome. Credit is given for every accepted change.
 
-You can contribute in many ways:
+The supported library is the C11 schema codec under `btsig/`. Build-time tooling is Python under
+`tools/gss_ir/`. The former Python runtime is under `archived/python-lib/` and is reference only.
+Open migration pull requests against `v2_dev`, not `main`.
 
-## Types of Contributions
+## Ways to contribute
 
-### Report Bugs
+- Report bugs with OS, toolchain versions, and reproduction steps
+- Extend the normaliser or emitter so more characteristics generate cleanly
+- Add an approved override under `btsig/override/` only after the architecture stop gate in
+  `.tmp/plan.md`
+- Improve documentation that describes the C library (Explanation pages and `btsig/README.md`)
+- File focused issues for coverage gaps listed in `generated/errors.json`
 
-Report bugs at <https://github.com/ronanb96/bluetooth-sig-python/issues>.
-
-If you are reporting a bug, please include:
-
-- Your operating system name and version.
-- Any details about your local setup that might be helpful in troubleshooting.
-- Detailed steps to reproduce the bug.
-
-### Fix Bugs
-
-Look through the GitHub issues for bugs. Anything tagged with "bug" and "help wanted" is open to whoever wants to implement it.
-
-### Implement Features
-
-Look through the GitHub issues for features. Anything tagged with "enhancement" and "help wanted" is open to whoever wants to implement it.
-
-### Write Documentation
-
-Bluetooth SIG Python could always use more documentation, whether as part of the official docs, in docstrings, or even on the web in blog posts, articles, and such.
-
-### Submit Feedback
-
-The best way to send feedback is to file an issue at <https://github.com/ronanb96/bluetooth-sig-python/issues>.
-
-If you are proposing a feature:
-
-- Explain in detail how it would work.
-- Keep the scope as narrow as possible, to make it easier to implement.
-- Remember that this is a volunteer-driven project, and that contributions are welcome :)
-
-## Get Started
-
-Ready to contribute? Here's how to set up `bluetooth_sig_python` for local development.
-
-1. Fork the `bluetooth_sig_python` repo on GitHub.
-
-1. Clone your fork locally:
-
-   ```sh
-   git clone git@github.com:your_name_here/bluetooth-sig-python.git
-   ```
-
-1. Install your local copy into a virtualenv:
-
-   ```sh
-   cd bluetooth-sig-python/
-   python -m venv .venv
-   source .venv/bin/activate  # On Linux/Mac
-   # Windows: .venv\Scripts\activate
-   pip install -e ".[dev]"
-   pre-commit install
-   ```
-
-   The commit hook runs the standard `pre-commit-hooks` checks, then Ruff, `clang-format-18`, ShellCheck, pydocstyle, and mypy. There is no path filter on those hooks.
-
-1. Create a branch for local development:
-
-   ```sh
-   git checkout -b name-of-your-bugfix-or-feature
-   ```
-
-   Now you can make your changes locally.
-
-1. When you're done making changes, check that your changes pass the quality checks and tests:
-
-   ```sh
-   ./scripts/format.sh --fix    # Fix formatting
-   ./scripts/lint.sh --all      # Run all linting
-   python -m pytest tests/     # Run tests
-   ```
-
-1. Commit your changes and push your branch to GitHub:
-
-   ```sh
-   git add .
-   git commit -m "Your detailed description of your changes."
-   git push origin name-of-your-bugfix-or-feature
-   ```
-
-1. Submit a pull request through the GitHub website.
-
-## Pull Request Guidelines
-
-Before you submit a pull request, check that it meets these guidelines:
-
-1. The pull request should include tests.
-1. If the pull request adds functionality, the docs should be updated. Put your new functionality into a function with a docstring, and add the feature to the list in README.md.
-1. The pull request should work for Python 3.9+. Tests run in GitHub Actions on every pull request to the main branch, make sure that the tests pass for all supported Python versions.
-
-## Tips
-
-To run a subset of tests:
+## Local setup
 
 ```sh
-python -m pytest tests/test_specific_module.py
+git clone git@github.com:your_name_here/bluetooth-sig-python.git
+cd bluetooth-sig-python/
+git submodule update --init --recursive
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+pre-commit install
 ```
 
-## Deploying
-
-### Automated Releases
-
-Releases are automated via GitHub Actions. To create a new release:
-
-1. **Run the release preparation script**:
-   ```sh
-   ./scripts/prepare-release.sh 0.1.0
-   ```
-2. **Create and push the version tag**:
-   ```sh
-   git tag -a v0.1.0 -m "Release v0.1.0"
-   git push origin v0.1.0
-   ```
-
-The GitHub Actions workflow will automatically:
-- 🏗️  Build the package
-- 📦 Publish to Test PyPI, then PyPI (via trusted publishing)
-- 📝 Create GitHub release with changelog (via git-cliff)
-
-### Manual Releases
-
-If the release workflow fails, you can manually build and upload:
+Create a branch from up-to-date `v2_dev` for codec work:
 
 ```sh
-python -m build
-twine upload dist/*
+git fetch origin
+git checkout -b name-of-your-change origin/v2_dev
 ```
 
-Release notes are auto-generated by git-cliff from conventional commit history.
+## Quality checks
+
+```sh
+python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
+python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
+cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
+cmake --build .tmp/btsig-sample-build
+python -m pytest tests/ -q
+./scripts/format.sh --fix
+./scripts/lint.sh --all
+```
+
+CI for the C library is `.github/workflows/btsig.yml`. Do not merge `v2_dev` into `main` until
+the migration is done and confirmed.
+
+## Pull request guidelines
+
+1. Target `v2_dev` for `btsig/` and `tools/gss_ir/` changes.
+2. Include focused tests or a sample build check for the touched surface.
+3. Do not hand-edit `btsig/generated/` or invent Bluetooth semantics without recorded SIG sources.
+4. Update ADR text or `.tmp/plan.md` when the product boundary changes.
+
+## Provenance
+
+Before changing Bluetooth field layouts, ranges, units, or membership, record the authoritative
+SIG YAML or specification text, the transformation owner, and a regeneration check. See the gates
+in `.tmp/plan.md`.
 
 ## Code of Conduct
 
-Please note that this project is released with a [Contributor Code of Conduct](code-of-conduct.md). By participating in this project you agree to abide by its terms.
+This project uses the [Contributor Code of Conduct](code-of-conduct.md).

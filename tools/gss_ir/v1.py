@@ -73,6 +73,15 @@ class WireType(str, Enum):
     UTF8 = "utf8"
     UINT1 = "uint1"
     UINT2 = "uint2"
+    UINT3 = "uint3"
+    GATT_UUID = "gatt_uuid"
+    UINT5 = "uint5"
+    UINT4 = "uint4"
+    UINT6 = "uint6"
+    UINT7 = "uint7"
+
+
+SUBBYTE_WIDTHS = {WireType(f"uint{bits}"): bits for bits in range(1, BITS_PER_OCTET)}
 
 
 WIRE_SIZE_BYTES: dict[WireType, int] = {
@@ -145,6 +154,30 @@ class Enumerator(ContractStruct, frozen=True):
     value: int
 
 
+class Presence(ContractStruct, frozen=True):
+    """The field is on the wire only when one bit of the leading flags field has a given value.
+
+    ``bit`` indexes the raw flags word. ``when_set`` is true when a set bit presents the field
+    and false when a clear bit does.
+    """
+
+    bit: int
+    when_set: bool
+
+
+class ArraySpec(ContractStruct, frozen=True):
+    """Bounds in elements; a count prefix is the immediately preceding unsigned scalar."""
+
+    minimum: int
+    capacity: int
+    count_prefixed: bool = False
+
+
+ARRAY_ELEMENTS = frozenset(
+    {WireType.UINT8, WireType.SINT8, WireType.UINT16, WireType.SINT16, WireType.UINT32, WireType.SINT32}
+)
+
+
 class ScalarField(ContractStruct, frozen=True):
     """One resolved field in wire order.
 
@@ -152,19 +185,28 @@ class ScalarField(ContractStruct, frozen=True):
     A UTF-8 field stores ``0`` for both. ``utf8_capacity`` is the octet maximum:
     ``N`` for ``utf8s{N}`` or the high end of a size range starting at 0. A
     ``variable`` size with no maximum omits it. ``enumerators`` is empty unless
-    ``value_set`` is ``enumeration`` or ``flags``.
+    ``value_set`` is ``enumeration`` or ``flags``. ``description`` retains the
+    source field description for generated API documentation.
     """
 
     name: str
     wire_type: WireType
     minimum: int
     maximum: int
+    description: str = ""
     transform: Transform | None = None
     unit: UnitRef | None = None
     sentinels: tuple[Sentinel, ...] = ()
     utf8_capacity: int | None = None
     enumerators: tuple[Enumerator, ...] = ()
     value_set: ValueSet | None = None
+    # A named or reserved slice extracted from the preceding wire word. Both stay 0 when
+    # this field is its own wire value.
+    bit_offset: int = 0
+    bit_width: int = 0
+    # Absent means the field is always on the wire. A gated field that is absent decodes to zero.
+    presence: Presence | None = None
+    array: ArraySpec | None = None
 
 
 class Provenance(ContractStruct, frozen=True):
@@ -175,13 +217,14 @@ class Provenance(ContractStruct, frozen=True):
 
 
 class IrDocument(ContractStruct, frozen=True):
-    """One self-contained characteristic document."""
+    """One self-contained characteristic document, including its source description."""
 
     schema_version: int
     identifier: str
     uuid: int
     provenance: Provenance
     fields: tuple[ScalarField, ...]
+    description: str = ""
 
 
 _DECODER = msgspec.json.Decoder(IrDocument, strict=True)
@@ -196,10 +239,7 @@ def _check_uuid16(value: int, location: str) -> None:
         raise _semantic_error(f"{location} must be a 16-bit UUID")
 
 
-def _validate_field(field: ScalarField, names: set[str]) -> None:
-    if field.name in names:
-        raise _semantic_error(f"duplicate field name '{field.name}'")
-    names.add(field.name)
+def _validate_field(field: ScalarField) -> None:
     if _SNAKE_CASE.fullmatch(field.name) is None:
         raise _semantic_error(f"field name '{field.name}' must be snake_case")
     if field.minimum > field.maximum:
@@ -211,6 +251,8 @@ def _validate_field(field: ScalarField, names: set[str]) -> None:
             raise _semantic_error(f"{field.name}: utf8 capacity must be positive")
     elif field.utf8_capacity is not None:
         raise _semantic_error(f"{field.name}: utf8 capacity is only valid for utf8")
+    if field.wire_type is WireType.GATT_UUID and (field.minimum != 0 or field.maximum != 0):
+        raise _semantic_error(f"{field.name}: gatt_uuid has no integer range")
     if field.transform is not None and field.transform.coefficient == 0:
         raise _semantic_error(f"{field.name}: transform coefficient must not be zero")
     if field.unit is not None:
@@ -222,6 +264,19 @@ def _validate_field(field: ScalarField, names: set[str]) -> None:
         if sentinel.raw_value in seen_raw:
             raise _semantic_error(f"{field.name}: duplicate sentinel raw value {sentinel.raw_value}")
         seen_raw.add(sentinel.raw_value)
+    span = field.bit_offset + field.bit_width
+    if field.bit_width < 0 or field.bit_offset < 0 or span > BITS_PER_OCTET * BITS_PER_OCTET:
+        raise _semantic_error(f"{field.name}: bit span does not fit in 64 bits")
+    if field.bit_width == 0 and field.bit_offset != 0:
+        raise _semantic_error(f"{field.name}: bit offset requires a bit width")
+    if field.bit_width != 0:
+        capacity = WIRE_SIZE_BYTES.get(field.wire_type, 0) * BITS_PER_OCTET
+        if not field.wire_type.value.startswith("uint") or capacity < field.bit_width:
+            raise _semantic_error(f"{field.name}: bit slice requires a fitting unsigned integer")
+        if field.minimum < 0 or field.maximum >= 1 << field.bit_width:
+            raise _semantic_error(f"{field.name}: range does not fit the bit slice")
+        if field.transform is not None or field.sentinels or field.unit is not None:
+            raise _semantic_error(f"{field.name}: bit slice cannot carry transforms, sentinels or units")
     _validate_enumerators(field)
 
 
@@ -230,8 +285,8 @@ def _validate_enumerators(field: ScalarField) -> None:
         if field.enumerators:
             raise _semantic_error(f"{field.name}: enumerators require a value set")
         return
-    if field.wire_type is WireType.UTF8:
-        raise _semantic_error(f"{field.name}: utf8 has no enumerators")
+    if field.wire_type is WireType.UTF8 or field.wire_type is WireType.GATT_UUID:
+        raise _semantic_error(f"{field.name}: {field.wire_type.value} has no enumerators")
     if not field.enumerators:
         raise _semantic_error(f"{field.name}: value set has no enumerators")
     names: set[str] = set()
@@ -249,6 +304,62 @@ def _validate_enumerators(field: ScalarField) -> None:
             raise _semantic_error(f"{field.name}: enumerator {enumerator.value} is outside the field range")
         if field.value_set is ValueSet.FLAGS and (enumerator.value <= 0 or enumerator.value & (enumerator.value - 1)):
             raise _semantic_error(f"{field.name}: flag {enumerator.value} is not one bit")
+
+
+def with_presence(field: ScalarField, presence: Presence) -> ScalarField:
+    """Return the field gated by ``presence``."""
+    return msgspec.structs.replace(field, presence=presence)
+
+
+def with_array(field: ScalarField, array: ArraySpec) -> ScalarField:
+    """Use the scalar as the element of the specified array."""
+    return msgspec.structs.replace(field, array=array)
+
+
+def with_range(field: ScalarField, minimum: int, maximum: int) -> ScalarField:
+    """Replace the field's raw range."""
+    return msgspec.structs.replace(field, minimum=minimum, maximum=maximum)
+
+
+def are_variants(first: ScalarField, second: ScalarField) -> bool:
+    """True when two same-named fields are the two variants one flag bit selects between."""
+    one, other = first.presence, second.presence
+    return (
+        one is not None
+        and other is not None
+        and one.bit == other.bit
+        and one.when_set != other.when_set
+        and first.value_set is None
+        and second.value_set is None
+        and first.array is None
+        and second.array is None
+    )
+
+
+def _check_name(field: ScalarField, first_by_name: dict[str, ScalarField], paired: set[str]) -> None:
+    """Accept a repeated name only for two variants that one flag bit selects between."""
+    earlier = first_by_name.get(field.name)
+    if earlier is None:
+        first_by_name[field.name] = field
+        return
+    if field.name in paired or not are_variants(earlier, field):
+        raise _semantic_error(f"duplicate field name '{field.name}'")
+    paired.add(field.name)
+
+
+def _check_presence(field: ScalarField, leader: ScalarField, *, gated: bool) -> None:
+    gate = field.presence
+    if gate is None:
+        return
+    name = field.name
+    if not gated:
+        raise _semantic_error(f"{name}: the leading field is always present")
+    if field.bit_width != 0 or field.wire_type in (WireType.UTF8, WireType.GATT_UUID):
+        raise _semantic_error(f"{name}: presence applies to a fixed-width scalar")
+    if leader.bit_width != 0 or not leader.wire_type.value.startswith(("uint", "boolean")):
+        raise _semantic_error(f"{name}: presence needs an unsigned leading flags field")
+    if gate.bit < 0 or gate.bit >= WIRE_SIZE_BYTES.get(leader.wire_type, 0) * BITS_PER_OCTET:
+        raise _semantic_error(f"{name}: presence bit {gate.bit} is outside the leading field")
 
 
 def validate_ir(document: IrDocument) -> None:
@@ -274,9 +385,63 @@ def validate_ir(document: IrDocument) -> None:
         raise _semantic_error("provenance source_identifier must match document identifier")
     if not document.fields:
         raise _semantic_error("fields must not be empty")
-    names: set[str] = set()
-    for field in document.fields:
-        _validate_field(field, names)
+    leader = document.fields[0]
+    first_by_name: dict[str, ScalarField] = {}
+    paired: set[str] = set()
+    parent: ScalarField | None = None
+    occupied = 0
+    for index, field in enumerate(document.fields):
+        _validate_field(field)
+        if field.array is not None:
+            _check_array(document.fields, index)
+        _check_name(field, first_by_name, paired)
+        _check_presence(field, leader, gated=index > 0)
+        if field.bit_width == 0:
+            parent = field
+            occupied = sum(item.value for item in field.enumerators) if field.value_set is ValueSet.FLAGS else 0
+            continue
+        if parent is None or parent.value_set is not ValueSet.FLAGS:
+            raise _semantic_error(f"{field.name}: bit slice requires a preceding flags word")
+        if not parent.wire_type.value.startswith(("uint", "boolean")):
+            raise _semantic_error(f"{field.name}: packed word requires an unsigned wire")
+        width = WIRE_SIZE_BYTES.get(parent.wire_type, 0) * BITS_PER_OCTET
+        if field.bit_offset + field.bit_width > width:
+            raise _semantic_error(f"{field.name}: bit slice exceeds its wire word")
+        mask = ((1 << field.bit_width) - 1) << field.bit_offset
+        if occupied & mask:
+            raise _semantic_error(f"{field.name}: bit slice overlaps")
+        occupied |= mask
+
+
+def _check_array(fields: tuple[ScalarField, ...], index: int) -> None:
+    field = fields[index]
+    array = field.array
+    assert array is not None
+    if (
+        field.wire_type not in ARRAY_ELEMENTS
+        or field.bit_width
+        or field.value_set
+        or field.transform
+        or field.sentinels
+    ):
+        raise _semantic_error(f"{field.name}: unsupported array element")
+    if not (0 <= array.minimum <= array.capacity and 0 < array.capacity <= 512 // WIRE_SIZE_BYTES[field.wire_type]):
+        raise _semantic_error(f"{field.name}: invalid array bounds")
+    if array.count_prefixed:
+        prefix = fields[index - 1]
+        if (
+            index == 0
+            or prefix.wire_type not in (WireType.UINT8, WireType.UINT16, WireType.UINT32)
+            or prefix.array
+            or prefix.bit_width
+            or prefix.presence != field.presence
+            or prefix.transform
+            or prefix.value_set
+            or prefix.sentinels
+        ):
+            raise _semantic_error(f"{field.name}: invalid count prefix")
+    elif index != len(fields) - 1:
+        raise _semantic_error(f"{field.name}: remaining-length array must be last")
 
 
 def encode_ir(document: IrDocument) -> bytes:

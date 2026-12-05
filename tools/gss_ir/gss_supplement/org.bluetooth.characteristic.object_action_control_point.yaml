@@ -5,6 +5,7 @@ characteristic:
   name: Object Action Control Point
   description: |-
     The Object Action Control Point characteristic is used by a Client to control certain behaviors of the Server. With the exception of the Create procedure which creates a new object, the OACP procedures affect the Current Object only.
+    The one-octet Op Code is followed by a Parameter of 0 to 20 octets. For Response Code (0x60), that bound includes the Request Op Code, Result Code and any Response Parameter (Tables 3.8 and 3.10).
     The gatt_uuid format type defines UUIDs of more than one size, including a large 128-bit UUID. This service supports all UUIDs that conform to the gatt_uuid format. However, note that it will only be possible to create objects with an Object Type represented by a 128-bit UUID via this control point if the Server is able to negotiate an ATT_MTU size with the Client that is 24 octets or larger or else by using the GATT Write Long Characteristic Values sub-procedure to write the value.
     The structure of this characteristic is defined below.
   structure:
@@ -40,11 +41,10 @@ characteristic:
         See \autoref{sec:org.bluetooth.characteristic.object_action_control_point/field/mode}
         Present if Op Code is 0x06
     - field: Execute Parameter
-      type: struct
+      type: Variable
       size: variable
       description: |-
-        Parameter may be defined by a higher-level specification; none otherwise.
-        Present if Op Code is 0x04
+        Present for Op Code 0x04 only as specified by a higher-level specification; absent if none defines a parameter.
     - field: Request Op Code
       type: uint8
       size: "1"
@@ -60,16 +60,17 @@ characteristic:
       type: uint32
       size: "4"
       description: |-
-        Present if Op Code is 0x60 and Request Op Code is 0x03
+        Present if Op Code is 0x60, Request Op Code is 0x03 and Result Code is 0x01 (Success).
     - field: Execute Response Parameter
-      type: struct
+      type: variable
       size: variable
       description: |-
-        Response Parameter may be defined by a higher-level specification; none otherwise.
-        Present if Op Code is 0x60 and Request Op Code is 0x04
+        Present for Op Code 0x60 and Request Op Code 0x04 only as specified by a higher-level specification; absent if none defines a response parameter.
   fields:
     - name: Op Code and Parameter
-      description: The values of these fields are defined below.
+      description: |-
+        The values of these fields are defined below.
+        C.1: Abort is optional when the server supports OACP Read and excluded otherwise.
       section_title: Object Action Control Point Procedure Requirements
       table_caption: Object Action Control Point Procedure Requirements
       values:

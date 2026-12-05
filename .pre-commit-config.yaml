@@ -18,6 +18,12 @@ repos:
       - id: check-symlinks
       - id: destroyed-symlinks
       - id: check-added-large-files
+      - id: check-added-large-files
+        alias: btsig-size
+        name: btsig source size
+        files: ^btsig/.*\.(c|h)$
+        exclude: /(?:build|\.cache)/
+        args: ["--maxkb=100", "--enforce-all"]
       - id: detect-private-key
       - id: detect-aws-credentials
         args: [--allow-missing-credentials]
@@ -43,17 +49,43 @@ repos:
       - id: ruff-check
       - id: ruff-format
 
-  # Same clang-format-18 and btsig/.clang-format as btsig.yml.
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.8
+    hooks:
+      - id: clang-format
+        types_or: [c, c++]
+        args: ["--style=file:btsig/.clang-format"]
+
+  - repo: https://github.com/pocc/pre-commit-hooks
+    rev: v1.5.0
+    hooks:
+      - id: clang-tidy
+        files: ^btsig/.*\.c$
+        exclude: /(?:build|\.cache)/
+        args: ["-p=btsig/build"]
+
+  - repo: https://github.com/johnor/pre-commit-lizard
+    rev: v1.17.10
+    hooks:
+      - id: lizard-cpp
+        files: ^btsig/
+        pass_filenames: false
+        args:
+          - btsig
+          - -l
+          - cpp
+          - -C25
+          - -L100
+          - -a8
+          - -x
+          - btsig/build/*
+          - -x
+          - btsig/.cache/*
+
   # shellcheck, pydocstyle, and mypy match scripts/lint.sh. mypy stays on the
   # packages that lint treats as strict: bluetooth_sig and tools.
   - repo: local
     hooks:
-      - id: clang-format
-        name: clang-format-18
-        entry: clang-format-18
-        language: system
-        types_or: [c, c++]
-        args: ["--style=file:btsig/.clang-format", "-i"]
       - id: shellcheck
         name: shellcheck
         entry: shellcheck

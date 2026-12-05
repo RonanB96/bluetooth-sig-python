@@ -400,7 +400,7 @@ To add support for a new characteristic:
 
 1. See the [Adding Characteristics](../how-to/adding-characteristics.md) guide
 2. Follow the existing patterns in `src/bluetooth_sig/gatt/characteristics/`
-3. Add tests for your new characteristic in `tests/gatt/characteristics/`
+3. Add tests for your new characteristic in `tests/unit/gatt/characteristics/`
 4. Submit a pull request
 
 ## Official Bluetooth SIG Registry

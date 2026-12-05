@@ -23,6 +23,7 @@ characteristic:
       size: Count * 4
       description: |-
         The concatenation of the 4-byte codes for the supported observations from IEEE 11073-10101.
+        Count is the Supported Observation Types Count.
         See Table 3.4.
     - field: Supported Device Specializations Count
       type: uint8
@@ -36,6 +37,7 @@ characteristic:
       size: 0 or Count * 3
       description: |-
         The concatenation of tuples consisting of the 2-byte codes for the supported device specializations from the infrastructure partition, partition 8, in IEEE 11073-10101 and their 1-byte version numbers.
+        Count is the Supported Device Specializations Count.
         See \autoref{sec:org.bluetooth.characteristic.health_sensor_features/field/device_specializations}.
         Present if bit 0 of Flags field is set to 1
   fields:

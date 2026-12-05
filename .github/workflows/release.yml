@@ -87,7 +87,7 @@ jobs:
         run: |
           python -m pytest tests/ \
             -m packaging \
-            --ignore=tests/docs \
+            --ignore=tests/system/docs \
             --override-ini="pythonpath=" \
             -v
 

@@ -1,5 +1,60 @@
 [
   {
+    "identifier": "org.bluetooth.characteristic.acs_control_point",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.active_preset_index",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'no preset is active'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.altitude",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'Altitude is less than or equal to -1000 decimeters'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.battery_level_status",
+    "rule": "presence",
+    "detail": "Additional Status expands to more than one member"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.battery_time_status",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'Greater than 0xFFFFFD'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.blood_pressure_record",
+    "rule": "wire_type",
+    "detail": "unsupported wire type 'Determined by UUID'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.boot_keyboard_output_report",
+    "rule": "named_values",
+    "detail": "leds bit 5–7 has no closed code table or integer range"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.boot_mouse_input_report",
+    "rule": "named_values",
+    "detail": "buttons bit 3–7 has no closed code table or integer range"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.bss_control_point",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.bss_response",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.cardiorespiratory_activity_summary_data",
+    "rule": "named_values",
+    "detail": "header bit 2–7 has no closed code table or integer range"
+  },
+  {
     "identifier": "org.bluetooth.characteristic.cgm_measurement",
     "rule": "struct_ref",
     "detail": "struct reference does not name a characteristic"
@@ -15,6 +70,21 @@
     "detail": "missing UUID for org.bluetooth.characteristic.cooking_conditions"
   },
   {
+    "identifier": "org.bluetooth.characteristic.cooking_zone_actual_cooking_conditions",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.cooking_zone_capabilities",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.cooking_zone_desired_cooking_conditions",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
     "identifier": "org.bluetooth.characteristic.cooking_zone_perceived_power",
     "rule": "characteristic_uuid",
     "detail": "missing UUID for org.bluetooth.characteristic.cooking_zone_perceived_power"
@@ -25,19 +95,129 @@
     "detail": "endpoints do not fit sint8"
   },
   {
+    "identifier": "org.bluetooth.characteristic.device_time_feature",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'E2E-CRC feature is not supported'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.esl_sensor_information",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.first_use_date",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'value is not yet set'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.floor_number",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'floor -20 and any floor below that'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.gap.peripheral_preferred_connection_parameters",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'no specific value is requested'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.health_sensor_features",
+    "rule": "presence",
+    "detail": "size '0 or Count * 3' is not '0 or N' for a gated field"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.hid_iso_properties",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.idd_annunciation_status",
+    "rule": "wire_type",
+    "detail": "unsupported wire type 'uint8[2]'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.idd_features",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'E2E-Protection Supported bit of the Flags field is not set'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.idd_record_access_control_point",
+    "rule": "named_values",
+    "detail": "Operand has ambiguous table references"
+  },
+  {
     "identifier": "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list",
     "rule": "struct_ref",
     "detail": "struct reference does not name a characteristic"
   },
   {
-    "identifier": "org.bluetooth.characteristic.object_type",
-    "rule": "wire_type",
-    "detail": "unsupported wire type 'gatt_uuid'"
+    "identifier": "org.bluetooth.characteristic.live_health_observations",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
   },
   {
-    "identifier": "org.bluetooth.characteristic.preferred_units",
+    "identifier": "org.bluetooth.characteristic.local_east_coordinate",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'Local East Coordinate information is not configured'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.local_north_coordinate",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'Local North Coordinate information is not configured'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.physical_activity_monitor_features",
     "rule": "wire_type",
-    "detail": "unsupported wire type 'uint16 [1-256]'"
+    "detail": "unsupported wire type 'boolean[64]'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.physical_activity_session_descriptor",
+    "rule": "presence",
+    "detail": "presence is gated on 'Flags field is set to 1 and bit 1 of Flags', not the leading field"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.plx_features",
+    "rule": "presence",
+    "detail": "Measurement Status Support expands to more than one member"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.rc_feature",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'E2E-safety is not supported'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.rc_settings",
+    "rule": "named_values",
+    "detail": "settings bit 8–9: unrecognised group line 'These two bits describe the configuration of advertising:'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.record_access_control_point",
+    "rule": "named_values",
+    "detail": "Operator has ambiguous table references"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.registered_user",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.seeking_speed",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'not seeking'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.tds_control_point",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.temperature_type",
+    "rule": "named_values",
+    "detail": "missing value table org.bluetooth.characteristic.temperature_type/field/temperature_text_description"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.time_change_log_data",
+    "rule": "named_values",
+    "detail": "segmentation_header bit 2–7 has no closed code table or integer range"
   },
   {
     "identifier": "org.bluetooth.characteristic.time_exponential_8",
@@ -45,9 +225,19 @@
     "detail": "endpoints do not fit uint8"
   },
   {
-    "identifier": "org.bluetooth.characteristic.udi_for_medical_devices",
-    "rule": "utf8",
-    "detail": "utf8 length is the whole value"
+    "identifier": "org.bluetooth.characteristic.tire_pressure",
+    "rule": "struct_ref",
+    "detail": "struct reference does not name a characteristic"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.track_duration",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'no current track or the duration of the current track is unknown'"
+  },
+  {
+    "identifier": "org.bluetooth.characteristic.track_position",
+    "rule": "sentinel",
+    "detail": "unsupported sentinel meaning 'UNAVAILABLE'"
   },
   {
     "identifier": "org.bluetooth.characteristic.volume_flow",

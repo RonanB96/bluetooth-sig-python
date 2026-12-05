@@ -15,6 +15,7 @@ characteristic:
       description: |-
         Base Unit: org.bluetooth.unit.unitless
         See \autoref{sec:org.bluetooth.characteristic.descriptor_value_changed/field/flags}.
+        Reserved bits shall be set to zero.
     - field: Characteristic UUID
       type: gatt_uuid
       size: 2 or 16
@@ -50,5 +51,7 @@ characteristic:
             Change to Characteristic User Description Descriptor
             0 = False
             1 = True
+        # Source discrepancy: Table 3.16 reserves bit 5; the prose in Section 3.2.1.1
+        # includes it among the change indicators but gives it no descriptor assignment.
         - bit: 5–15
           description: Reserved for Future Use

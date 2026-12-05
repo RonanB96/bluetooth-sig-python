@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -114,6 +115,8 @@ def generate_characteristics(
     if unknown is not None:
         raise GenerateError(f"blacklist identifier is not a characteristic: {unknown}")
     blocked_ids = set(blocked)
+    # The IR tree is rebuilt from scratch so a characteristic that is no longer supported leaves no file behind.
+    shutil.rmtree(destination / f"generated/ir/{IR_VERSION}", ignore_errors=True)
     documents: list[IrDocument] = []
     errors: list[dict[str, str]] = []
     seen_identifiers: dict[str, str] = {}

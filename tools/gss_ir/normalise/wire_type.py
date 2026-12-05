@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.gss_ir.v1 import BITS_PER_OCTET, WIRE_SIZE_BYTES, WireType
+from tools.gss_ir.v1 import BITS_PER_OCTET, SUBBYTE_WIDTHS, WIRE_SIZE_BYTES, WireType
 
 from .result import Unsupported
 from .subbyte import subbyte_domain
@@ -10,6 +10,8 @@ from .subbyte import subbyte_domain
 _RULE = "wire_type"
 # GSS writes ``boolean[N]`` and ``int16``. The IR stores the wire type name.
 _WIRE_ALIASES: dict[str, WireType] = {
+    # Core Section 2.9.1 stores one Boolean in an octet. GSS writes the width on a flag field.
+    "boolean": WireType.BOOLEAN8,
     "boolean[8]": WireType.BOOLEAN8,
     "boolean[16]": WireType.BOOLEAN16,
     "boolean[24]": WireType.BOOLEAN24,
@@ -29,7 +31,6 @@ _UNSIGNED_WIRE = frozenset(
     }
 )
 _SIGNED_WIRE = frozenset({WireType.SINT8, WireType.SINT16, WireType.SINT24, WireType.SINT32})
-_SUBBYTE_WIRE = frozenset({WireType.UINT1, WireType.UINT2})
 OUTSIDE_WIRE_PREFIX = "endpoints do not fit "
 
 
@@ -41,16 +42,20 @@ def parse_wire_type(type_text: str) -> WireType | Unsupported:
 
     Returns:
         The wire type, or an unsupported result for any other type string.
-        ``boolean[N]`` and ``int16`` are stored under their IR names.
+        ``boolean``, ``boolean[N]``, and ``int16`` are stored under their IR names.
     """
     text = type_text.strip()
     alias = _WIRE_ALIASES.get(text)
     if alias is not None:
         return alias
     try:
-        return WireType(text)
+        wire = WireType(text)
     except ValueError:
         return Unsupported(rule=_RULE, detail=f"unsupported wire type {type_text!r}")
+    if wire is WireType.GATT_UUID:
+        # Variable length, so it is read by the gatt_uuid parser and not as a fixed width.
+        return Unsupported(rule=_RULE, detail=f"unsupported wire type {type_text!r}")
+    return wire
 
 
 def integer_domain(wire: WireType) -> tuple[int, int] | None:
@@ -62,7 +67,7 @@ def integer_domain(wire: WireType) -> tuple[int, int] | None:
     Returns:
         Inclusive minimum and maximum, or ``None`` for UTF-8, boolean, and real wires.
     """
-    if wire in _SUBBYTE_WIRE:
+    if wire in SUBBYTE_WIDTHS:
         return subbyte_domain(wire)
     if wire not in _UNSIGNED_WIRE and wire not in _SIGNED_WIRE:
         return None

@@ -1,1 +1,1 @@
-"""Test package for the Bluetooth SIG standards library."""
+"""Active btsig and build-tool tests."""

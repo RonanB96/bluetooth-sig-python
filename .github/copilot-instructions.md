@@ -3,58 +3,61 @@ description: Core project layout, non-negotiable rules, workflow, and quality ga
 alwaysApply: true
 ---
 
-# Bluetooth SIG Standards Library
+# Bluetooth SIG Schema Library
 
-Pure Python library for Bluetooth SIG standards interpretation (GATT characteristics, services, advertisements).
+C11 characteristic codec. A known characteristic, or an assigned UUID, plus bytes returns the
+value the schema defines. Encode is the reverse. An assigned UUID is the 16-bit value or the
+128-bit SIG base form of that value. Any other UUID is `BTSIG_UNKNOWN_UUID`. Do not add fields
+the schema does not define. Generate from SIG YAML. Override only after the stop gate in
+`.tmp/plan.md`.
 
 ## Project Layout
 
 ```
-bluetooth_sig/          ← READ-ONLY submodule (SIG YAML data). Never modify.
-  gss/                  ← Characteristic YAML definitions (source of truth)
-  assigned_numbers/     ← Company IDs, UUIDs, service discovery data
-  dp/                   ← Device properties
-src/bluetooth_sig/      ← Implementation code (framework-agnostic, no BLE backend imports)
-  core/                 ← Public API facade and engines
-  gatt/characteristics/ ← Characteristic modules
-    base.py             ← BaseCharacteristic[T] — uses composition via _template, NOT inheritance
-    templates/          ← Reusable coding templates (numeric, scaled, string, composite, etc.)
-    pipeline/           ← Parse/encode pipelines + validation
-  registry/             ← Thread-safe singleton registries (lazy-load from YAML)
-  advertising/          ← BLE advertising packet parsing
-  device/               ← Device abstraction layer
-  stream/               ← Stream parsing
-  types/                ← Type definitions & enums
-tests/                  ← Mirrors src/ structure; primary location: gatt/characteristics/
+bluetooth_sig/          ← READ-ONLY submodule (SIG YAML). Never modify.
+  gss/                  ← Characteristic YAML definitions
+  assigned_numbers/     ← UUIDs, units, service class IDs
+tools/gss_ir/           ← Build-time IR: sources → normalise → generate → emit C
+generated/              ← IR output and errors.json (regenerated; do not hand-edit)
+btsig/
+  modules/              ← C11 types, schema, wire, codec
+  generated/            ← Emitted characteristic codecs
+  override/             ← Handwritten codecs replacing a generated name
+examples/characteristic_api/  ← C sample
+archived/python-lib/    ← Former Python runtime (reference only)
+docs/source/explanation/architecture/decisions.md  ← Living ADRs (ADR-012+)
+.tmp/plan.md            ← Active coverage execution plan (local)
 ```
 
 ## Non-Negotiable Rules
 
-1. **YAML is read-only.** If Python and YAML disagree, fix the Python.
-2. **No framework imports** (`homeassistant`, `bleak`, `simplepyble`) in `src/bluetooth_sig/`.
-3. **No hardcoded UUIDs** in implementation — use registry resolution.
-4. **No `Optional`** — use `Type | None`.
-5. **Top-of-module imports** — see `python-implementation.instructions.md` (Imports).
-6. **No raw `dict`/`tuple` returns** — use `msgspec.Struct`.
-7. **No bare `except:`** or silent `pass`.
-8. **No `hasattr`/`getattr`** when direct access works.
-9. **All public functions fully typed.** `Any` requires inline justification.
-10. **Never set `_python_type`** on new characteristics — `BaseCharacteristic[T]` auto-resolves it.
+1. **YAML is read-only.** If generated C and YAML disagree, fix the generator or override after
+   the architecture stop gate — never edit `bluetooth_sig/`.
+2. **No Bluetooth semantics by hand** without recorded authoritative input, transformation owner,
+   and reproduction check (see `.tmp/plan.md` gates).
+3. **No BLE stack imports** in `btsig/` (no host BLE backends inside the codec).
+4. **Overrides replace generated codecs by directory name** under `btsig/override/`.
+5. **Do not merge `v2_dev` into `main`** until the migration is done and the user confirms.
+6. **Build-time Python** under `tools/` follows the project Python standards. The codec is C11.
 
 ## Workflow
 
 1. **Research** — Cite official Bluetooth SIG specs (see "Fetching SIG Specs" below)
-2. **Test** — Success + 2 failure cases minimum per function
-3. **Implement** — Use templates from `gatt/characteristics/templates/`. Override `_decode_value()` for composites.
-4. **Validate** — Run quality gates (no exceptions)
-5. **Document** — Google-style docstrings. Update `docs/` if code changes break examples.
+2. **Test** — Contract tests for IR; C sample or focused checks for codecs
+3. **Implement** — Prefer normaliser/emitter changes over one-off overrides
+4. **Validate** — Run quality gates for the touched surface
+5. **Document** — Update ADRs or `.tmp/plan.md` when the boundary changes
 
 ## Quality Gates
 
 ```bash
-./scripts/format.sh --fix && ./scripts/format.sh --check
+python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
+python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
+cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
+cmake --build .tmp/btsig-sample-build
+python -m pytest tests/ -q
+# When touching tools Python:
 ./scripts/lint.sh --all
-python -m pytest tests/ -v
 ```
 
 ## Fetching SIG Specs
@@ -73,7 +76,7 @@ Assigned Numbers remain https://www.bluetooth.com/specifications/assigned-number
 ## Sub-Instructions
 
 Detailed rules are in `.github/instructions/` (symlinked from `.cursor/rules/`):
-- `bluetooth-gatt.instructions.md` — GATT layer, templates, pipeline, characteristic patterns
-- `python-implementation.instructions.md` — Python coding standards, type safety, data modelling
-- `testing.instructions.md` — Test structure, fixtures, edge cases, commands
-- `documentation.instructions.md` — Doc style, code samples, diagrams
+- `bluetooth-gatt.instructions.md` — SIG sources, generation, overrides
+- `python-implementation.instructions.md` — Python coding standards for `tools/`
+- `testing.instructions.md` — Test structure and commands
+- `documentation.instructions.md` — Doc style
