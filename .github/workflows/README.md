@@ -32,18 +32,13 @@ This directory contains GitHub Actions workflows for automated testing, code qua
 ### Release (`release.yml`)
 
 - **Trigger**: Push of a `v*.*.*` tag (e.g. `v0.1.0`)
-- **Purpose**: Build, publish to PyPI, and create a GitHub Release
-- **Jobs**:
-  1. **build** — builds sdist + wheel using `hatchling`, verifies with `twine check`
-  2. **publish-pypi** — publishes to PyPI via trusted publisher (OIDC). Requires the `pypi` GitHub environment.
-  3. **github-release** — generates release notes with `git-cliff` and creates a GitHub Release with the distribution artefacts.
-- **Prerequisites**: The repository must have a `pypi` environment configured with PyPI trusted publisher credentials.
+- **Purpose**: Create a GitHub Release for the tag. The codec is C and is not published as a Python package.
 
 ## Local Development
 
 ```bash
 git submodule update --init --recursive
-pip install -e ".[dev]"
+pip install --group dev
 
 # Regenerate characteristic C sources
 python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
@@ -66,7 +61,7 @@ python -m pytest tests/ -q
 
 1. **Python 3.11+**, CMake, Ninja, and `clang-format-18` / `clang-tidy-18` as used by `btsig.yml`
 1. **Git submodule** `bluetooth_sig` initialised
-1. **Package installation** for tooling: `pip install -e ".[dev]"`
+1. **Package installation** for tooling: `pip install --group dev`
 1. Prefer `python -m` for Python tools
 
 ### Key Environment Dependencies

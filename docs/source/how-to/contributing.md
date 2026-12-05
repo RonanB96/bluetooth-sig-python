@@ -57,7 +57,7 @@ Ready to contribute? Here's how to set up `bluetooth_sig_python` for local devel
    python -m venv .venv
    source .venv/bin/activate  # On Linux/Mac
    # Windows: .venv\Scripts\activate
-   pip install -e ".[dev]"
+   pip install --group dev
    ```
 
 1. Create a branch for local development:

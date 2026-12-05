@@ -69,9 +69,9 @@ check_venv() {
         else
             if [ -n "${PROJECT_ROOT:-}" ]; then
                 print_warning "No .venv found at $PROJECT_ROOT/.venv"
-                print_warning "Create one with: python -m venv .venv && source .venv/bin/activate && pip install -e '.[dev]'"
+                print_warning "Create one with: python -m venv .venv && source .venv/bin/activate && pip install --group dev"
             else
-                print_warning "Create one with: python -m venv .venv && source .venv/bin/activate && pip install -e '.[dev]'"
+                print_warning "Create one with: python -m venv .venv && source .venv/bin/activate && pip install --group dev"
             fi
         fi
     else

@@ -39,7 +39,7 @@ jobs:
       - name: Install generator dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install 'msgspec>=0.18.0' 'pyyaml~=6.0.0'
+          pip install --group tools
 
       - name: Generate characteristic sources
         run: |
@@ -89,7 +89,7 @@ jobs:
       - name: Install generator dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install 'msgspec>=0.18.0' 'pyyaml~=6.0.0' 'kconfiglib==14.1.0'
+          pip install --group tools
 
       - name: Generate characteristic sources
         run: |

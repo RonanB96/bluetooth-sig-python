@@ -23,7 +23,7 @@ cd bluetooth-sig-python/
 git submodule update --init --recursive
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install --group dev
 pre-commit install
 ```
 
