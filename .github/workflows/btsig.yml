@@ -98,7 +98,7 @@ jobs:
 
       - name: Configure and build the library
         run: |
-          cmake -S btsig/modules -B btsig/build -G Ninja
+          cmake -S btsig -B btsig/build -G Ninja
           cmake --build btsig/build
 
       - name: Configure and build the samples
