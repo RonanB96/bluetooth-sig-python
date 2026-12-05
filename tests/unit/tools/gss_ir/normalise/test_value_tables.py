@@ -10,8 +10,26 @@ from pytest import MonkeyPatch
 from tests.unit.support.test_fakes import FakeFileTree, make_characteristic, make_value_table
 from tools.gss_ir.normalise import Unsupported, value_tables
 from tools.gss_ir.normalise.assemble import _build_fields, _resolve_value_table
+from tools.gss_ir.normalise.value_tables import unapplied_prose_table
 from tools.gss_ir.sources.gss import GssCharacteristic, GssField, GssValueTable
 from tools.gss_ir.v1 import ValueSet
+
+
+def test_bare_see_link_to_prose_is_unapplied() -> None:
+    raw = GssField(
+        field="User ID",
+        type_text="uint8",
+        size="0 or 1",
+        description=(
+            "See \\autoref{sec:org.bluetooth.characteristic.example/field/user_id}\n"
+            "Present if bit 2 of Flags field is set to 1"
+        ),
+    )
+
+    result = unapplied_prose_table(raw, {}, frozenset({"user_id"}))
+
+    assert isinstance(result, Unsupported)
+    assert result.detail == "field table org.bluetooth.characteristic.example/field/user_id has no values"
 
 
 def test_referenced_table_reused_by_abstract_members(unit_files: FakeFileTree) -> None:

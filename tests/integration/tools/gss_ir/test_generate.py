@@ -10,43 +10,35 @@ from tools.gss_ir.generate import generate_characteristics
 from tools.gss_ir.normalise import Unsupported, iter_characteristic_paths, normalise_identifier, normalise_path
 from tools.gss_ir.normalise.special_cases import special_cases
 from tools.gss_ir.normalise.wire_type import integer_domain
-from tools.gss_ir.v1 import ValueSet, WireType, decode_ir, encode_ir
+from tools.gss_ir.v1 import SentinelMeaning, ValueSet, WireType, decode_ir, encode_ir
 
 ROOT = Path(__file__).resolve().parents[4]
 CHARACTERISTICS = ROOT / "tools/gss_ir/characteristics.json"
 SPECIAL_CASES = ROOT / "tools/gss_ir/special_cases.json"
 _SPECIAL_CASE_RULES = {
-    "org.bluetooth.characteristic.acs_control_point": "struct_ref",
     "org.bluetooth.characteristic.active_preset_index": "sentinel",
     "org.bluetooth.characteristic.altitude": "sentinel",
     "org.bluetooth.characteristic.battery_level_status": "presence",
     "org.bluetooth.characteristic.battery_time_status": "sentinel",
     "org.bluetooth.characteristic.blood_pressure_record": "wire_type",
+    "org.bluetooth.characteristic.body_composition_measurement": "named_values",
     "org.bluetooth.characteristic.boot_keyboard_output_report": "named_values",
     "org.bluetooth.characteristic.boot_mouse_input_report": "named_values",
     "org.bluetooth.characteristic.bss_control_point": "struct_ref",
-    "org.bluetooth.characteristic.bss_response": "struct_ref",
     "org.bluetooth.characteristic.cardiorespiratory_activity_summary_data": "named_values",
-    "org.bluetooth.characteristic.cgm_measurement": "struct_ref",
     "org.bluetooth.characteristic.chromaticity_coordinate": "range",
     "org.bluetooth.characteristic.cooking_conditions": "characteristic_uuid",
-    "org.bluetooth.characteristic.cooking_zone_actual_cooking_conditions": "struct_ref",
-    "org.bluetooth.characteristic.cooking_zone_capabilities": "struct_ref",
-    "org.bluetooth.characteristic.cooking_zone_desired_cooking_conditions": "struct_ref",
     "org.bluetooth.characteristic.cooking_zone_perceived_power": "characteristic_uuid",
     "org.bluetooth.characteristic.cosine_of_the_angle": "range",
     "org.bluetooth.characteristic.device_time_feature": "sentinel",
-    "org.bluetooth.characteristic.esl_sensor_information": "struct_ref",
     "org.bluetooth.characteristic.first_use_date": "sentinel",
     "org.bluetooth.characteristic.floor_number": "sentinel",
     "org.bluetooth.characteristic.gap.peripheral_preferred_connection_parameters": "sentinel",
     "org.bluetooth.characteristic.health_sensor_features": "presence",
-    "org.bluetooth.characteristic.hid_iso_properties": "struct_ref",
     "org.bluetooth.characteristic.idd_annunciation_status": "wire_type",
     "org.bluetooth.characteristic.idd_features": "sentinel",
     "org.bluetooth.characteristic.idd_record_access_control_point": "named_values",
     "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list": "struct_ref",
-    "org.bluetooth.characteristic.live_health_observations": "struct_ref",
     "org.bluetooth.characteristic.local_east_coordinate": "sentinel",
     "org.bluetooth.characteristic.local_north_coordinate": "sentinel",
     "org.bluetooth.characteristic.physical_activity_monitor_features": "wire_type",
@@ -55,30 +47,85 @@ _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.rc_feature": "sentinel",
     "org.bluetooth.characteristic.rc_settings": "named_values",
     "org.bluetooth.characteristic.record_access_control_point": "named_values",
-    "org.bluetooth.characteristic.registered_user": "struct_ref",
     "org.bluetooth.characteristic.seeking_speed": "sentinel",
-    "org.bluetooth.characteristic.tds_control_point": "struct_ref",
     "org.bluetooth.characteristic.temperature_type": "named_values",
     "org.bluetooth.characteristic.time_change_log_data": "named_values",
     "org.bluetooth.characteristic.time_exponential_8": "range",
-    "org.bluetooth.characteristic.tire_pressure": "struct_ref",
     "org.bluetooth.characteristic.track_duration": "sentinel",
     "org.bluetooth.characteristic.track_position": "sentinel",
     "org.bluetooth.characteristic.volume_flow": "range",
+    "org.bluetooth.characteristic.weight_measurement": "sentinel",
 }
 # These share a signature with another characteristic, so they are not one-offs, and they stay unsupported.
 _SHARED_UNSUPPORTED = {
+    "org.bluetooth.characteristic.acs_control_point": "struct_ref",
+    "org.bluetooth.characteristic.battery_information": "format_ref",
+    "org.bluetooth.characteristic.bss_response": "struct_ref",
+    "org.bluetooth.characteristic.cgm_measurement": "struct_ref",
+    "org.bluetooth.characteristic.cooking_zone_actual_cooking_conditions": "struct_ref",
+    "org.bluetooth.characteristic.cooking_zone_capabilities": "struct_ref",
+    "org.bluetooth.characteristic.cooking_zone_desired_cooking_conditions": "struct_ref",
     "org.bluetooth.characteristic.enhanced_intermediate_cuff_pressure": "presence",
+    "org.bluetooth.characteristic.estimated_service_date": "format_ref",
+    "org.bluetooth.characteristic.esl_sensor_information": "struct_ref",
+    "org.bluetooth.characteristic.hid_iso_properties": "struct_ref",
+    "org.bluetooth.characteristic.intermediate_temperature": "format_ref",
+    "org.bluetooth.characteristic.live_health_observations": "struct_ref",
     "org.bluetooth.characteristic.new_alert": "utf8",
+    "org.bluetooth.characteristic.registered_user": "struct_ref",
+    "org.bluetooth.characteristic.relative_runtime_in_a_correlated_color_temperature_range": "format_ref",
+    "org.bluetooth.characteristic.tds_control_point": "struct_ref",
+    "org.bluetooth.characteristic.temperature_measurement": "format_ref",
+    "org.bluetooth.characteristic.tire_pressure": "struct_ref",
     "org.bluetooth.characteristic.udi_for_medical_devices": "presence",
 }
 _PACKED_REMAINDERS = {
     "battery_level_status": ("presence", "Additional Status expands to more than one member"),
     "blood_pressure_record": ("wire_type", "unsupported wire type 'Determined by UUID'"),
     "cycling_power_vector": ("struct_ref", "struct reference does not name a characteristic"),
-    "location_and_speed": ("struct_ref", "struct reference does not name a characteristic"),
-    "navigation": ("struct_ref", "struct reference does not name a characteristic"),
 }
+
+
+def test_date_time_reference_copies_each_fixed_width_member() -> None:
+    created = normalise_identifier("org.bluetooth.characteristic.object_first-created")
+    measured = normalise_identifier("org.bluetooth.characteristic.temperature_measurement")
+
+    assert not isinstance(created, Unsupported)
+    assert [field.name for field in created.fields] == [
+        "object_first_created_year",
+        "object_first_created_month",
+        "object_first_created_day",
+        "object_first_created_hours",
+        "object_first_created_minutes",
+        "object_first_created_seconds",
+    ]
+    assert created.fields[0].minimum == 1582
+    assert created.fields[0].maximum == 9999
+    assert [(field.minimum, field.maximum) for field in created.fields[1:]] == [
+        (1, 12),
+        (1, 31),
+        (0, 23),
+        (0, 59),
+        (0, 59),
+    ]
+    assert [field.sentinels[0].raw_value for field in created.fields[:3]] == [0, 0, 0]
+    assert all(field.sentinels[0].meaning is SentinelMeaning.NOT_KNOWN for field in created.fields[:3])
+    assert all(not field.sentinels for field in created.fields[3:])
+    located = normalise_identifier("org.bluetooth.characteristic.location_and_speed")
+    assert not isinstance(located, Unsupported)
+    stamp = [field for field in located.fields if field.name.startswith("utc_time_")]
+    assert [field.name for field in stamp] == [
+        "utc_time_year",
+        "utc_time_month",
+        "utc_time_day",
+        "utc_time_hours",
+        "utc_time_minutes",
+        "utc_time_seconds",
+    ]
+    assert all(field.presence is not None and field.presence.bit == 6 and field.presence.when_set for field in stamp)
+    assert isinstance(measured, Unsupported)
+    assert measured.rule == "format_ref"
+    assert "temperature_type" in measured.detail
 
 
 def test_body_sensor_location_is_an_enumeration() -> None:
@@ -154,6 +201,27 @@ def test_packed_word_remainders_stop_on_later_capabilities() -> None:
         assert isinstance(result, Unsupported)
         assert result.rule == rule
         assert result.detail == detail
+
+
+def test_time_zone_keeps_the_unknown_offset_outside_the_stated_range() -> None:
+    result = normalise_identifier("org.bluetooth.characteristic.time_zone")
+
+    assert not isinstance(result, Unsupported)
+    field = result.fields[0]
+    assert (field.minimum, field.maximum) == (-48, 56)
+    assert len(field.sentinels) == 1
+    assert field.sentinels[0].raw_value == -128
+    assert field.sentinels[0].meaning is SentinelMeaning.NOT_KNOWN
+
+
+def test_time_accuracy_keeps_raw_steps_inside_the_wire() -> None:
+    result = normalise_identifier("org.bluetooth.characteristic.time_accuracy")
+
+    assert not isinstance(result, Unsupported)
+    field = result.fields[0]
+    assert (field.minimum, field.maximum) == (0, 255)
+    assert field.transform is not None
+    assert field.transform.binary_exponent == -3
 
 
 def test_integer_with_no_stated_range_takes_the_full_wire_domain() -> None:

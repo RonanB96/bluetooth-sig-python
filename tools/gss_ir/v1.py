@@ -321,6 +321,11 @@ def with_range(field: ScalarField, minimum: int, maximum: int) -> ScalarField:
     return msgspec.structs.replace(field, minimum=minimum, maximum=maximum)
 
 
+def with_name(field: ScalarField, name: str) -> ScalarField:
+    """Return the field with a different name."""
+    return msgspec.structs.replace(field, name=name)
+
+
 def are_variants(first: ScalarField, second: ScalarField) -> bool:
     """True when two same-named fields are the two variants one flag bit selects between."""
     one, other = first.presence, second.presence

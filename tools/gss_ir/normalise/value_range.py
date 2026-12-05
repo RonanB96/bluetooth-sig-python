@@ -8,12 +8,18 @@ from fractions import Fraction
 from .result import Unsupported
 
 _RULE = "range"
+# A name gloss may follow either endpoint: "1 (January) to 12 (December)".
+# A gloss that itself contains "to" is a displayed restatement of a raw step count,
+# as in "0 to 253 (0s to 31.625s)", and is not part of the endpoint.
+_NAME_GLOSS = r"(?:\s*\((?![^)]*\bto\b)[^)]*\))?"
+_ENDPOINT = rf"[-+]?\d+(?:\.\d+)?{_NAME_GLOSS}"
 _RANGE = re.compile(
-    r"(?:Allowed\s+range\s+is|Range)\s*:?\s*"
-    r"(?P<lo>[-+]?\d+(?:\.\d+)?)\s+to\s+"
-    r"(?P<hi>[-+]?\d+(?:\.\d+)?)",
+    rf"(?:Allowed\s+range\s+is|Range)\s*:?\s*(?:from\s+)?"
+    rf"(?P<lo>{_ENDPOINT})\s+to\s+"
+    rf"(?P<hi>{_ENDPOINT})",
     re.IGNORECASE,
 )
+_RAW_STEP_GLOSS = re.compile(r"\s*\([^)]*\bto\b", re.IGNORECASE)
 _MINIMUM = re.compile(r"(?m)^\s*Minimum(?:\s+value)?\s*:\s*(?P<value>[-+]?\d+(?:\.\d+)?)")
 _MAXIMUM = re.compile(r"(?m)^\s*Maximum(?:\s+value)?\s*:\s*(?P<value>[-+]?\d+(?:\.\d+)?)")
 
@@ -37,6 +43,11 @@ def round_ties_away_from_zero(value: Fraction) -> int:
     if negative:
         return -quotient
     return quotient
+
+
+def _endpoint_number(token: str) -> str:
+    number, _separator, _gloss = token.partition("(")
+    return number.strip()
 
 
 def displayed_to_raw(token: str, coefficient: int, decimal_exponent: int, binary_exponent: int) -> int:
@@ -77,9 +88,11 @@ def parse_range(
     if coefficient == 0:
         return Unsupported(rule="transform", detail="coefficient must not be zero")
     match = _RANGE.search(description)
+    if match is not None and _RAW_STEP_GLOSS.match(description[match.end() :]):
+        match = None
     if match is not None:
-        low = match.group("lo")
-        high = match.group("hi")
+        low = _endpoint_number(match.group("lo"))
+        high = _endpoint_number(match.group("hi"))
     else:
         minimum = _MINIMUM.search(description)
         maximum = _MAXIMUM.search(description)

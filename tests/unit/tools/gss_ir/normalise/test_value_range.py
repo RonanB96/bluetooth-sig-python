@@ -32,10 +32,37 @@ def test_range_sentences_convert_with_integer_arithmetic() -> None:
         binary_exponent=0,
     )
 
+    month = parse_range(
+        "Valid range 1 (January) to 12 (December).",
+        coefficient=1,
+        decimal_exponent=0,
+        binary_exponent=0,
+    )
+    zone = parse_range(
+        "Valid range from -48 to +56.",
+        coefficient=1,
+        decimal_exponent=0,
+        binary_exponent=0,
+    )
+
     assert temperature == (-27315, 32767)
     assert battery == (0, 100)
     assert labelled == (1, 2)
     assert lines == (0, 65534)
+    assert month == (1, 12)
+    assert zone == (-48, 56)
+
+
+def test_raw_step_count_with_a_displayed_gloss_is_not_scaled() -> None:
+    result = parse_range(
+        "Valid range from 0 to 253 (0s to 31.625s).",
+        coefficient=1,
+        decimal_exponent=0,
+        binary_exponent=-3,
+    )
+
+    assert isinstance(result, Unsupported)
+    assert result.detail == "range is absent"
 
 
 def test_range_rounds_ties_away_from_zero() -> None:
