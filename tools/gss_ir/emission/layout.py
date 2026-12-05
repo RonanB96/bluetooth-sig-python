@@ -240,6 +240,8 @@ def _layout(
     total = _aligned_offset(offset, max_align)
     unit_ids = {member.unit.identifier if member.unit is not None else None for member in members}
     unit = unit_ids.pop() if len(unit_ids) == 1 else None
+    # Advertising-data documents are excluded before layout. A characteristic UUID is required.
+    assert document.uuid is not None
     return _Characteristic(
         name=short,
         pascal_name=pascal_name,
