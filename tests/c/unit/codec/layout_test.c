@@ -31,6 +31,27 @@ static void test_measures_packed_layout(void** state) {
     assert_int_equal(measured.fixed_octets, 1);
 }
 
+static void test_fixed_array_precedes_another_field(void** state) {
+    btsig_field_row rows[] = {
+        {.member_kind = BTSIG_VALUE_UINT8, .wire_type = BTSIG_WIRE_UINT8, .concerns = BTSIG_CONCERN_ARRAY},
+        {.member_kind = BTSIG_VALUE_UINT8, .member_offset = 4, .wire_type = BTSIG_WIRE_UINT8},
+    };
+    static const uint8_t fixed[] = {BTSIG_CONCERN_DATA_ARRAY(2, 2, 0)};
+    static const uint8_t variable[] = {BTSIG_CONCERN_DATA_ARRAY(0, 4, 0)};
+    btsig_characteristic_descriptor descriptor = {0};
+    MeasuredWire measured;
+    (void)state;
+    btsig_test_init_descriptor(&descriptor, rows, 2, 5);
+    descriptor.tables.concern_data = fixed;
+    descriptor.layout.concern_data_size = sizeof fixed;
+    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_OK);
+    assert_int_equal(measured.fixed_octets, 3);
+    assert_false(measured.arrays);
+    descriptor.tables.concern_data = variable;
+    descriptor.layout.concern_data_size = sizeof variable;
+    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_INVALID_ARGUMENT);
+}
+
 static void test_rejects_malformed_tail_and_missing_tables(void** state) {
     btsig_field_row row = {.member_kind = BTSIG_VALUE_UINT8, .wire_type = BTSIG_WIRE_UINT8};
     btsig_characteristic_descriptor descriptor = {0};
@@ -53,6 +74,7 @@ int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_measures_fixed_layout),
         cmocka_unit_test(test_measures_packed_layout),
+        cmocka_unit_test(test_fixed_array_precedes_another_field),
         cmocka_unit_test(test_rejects_malformed_tail_and_missing_tables),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);

@@ -55,6 +55,27 @@ static void test_array_rejects_lengths_and_values(void** state) {
     assert_int_equal(length, 2);
 }
 
+static void test_fixed_count_leaves_the_following_octets(void** state) {
+    const uint8_t wire[] = {0x10, 0x20, 0x99};
+    const FieldRefs refs = {"samples", NULL, NULL};
+    btsig_field_descriptor field = {0};
+    uint8_t output[8] = {0};
+    uint16_t length = 0;
+    size_t octet = 0;
+    (void)state;
+    btsig_test_init_field(&field, BTSIG_VALUE_UINT8, BTSIG_WIRE_UINT8, 0);
+    field.limits.raw_minimum = 0;
+    field.limits.raw_maximum = UINT8_MAX;
+    field.wire.array_minimum = 2;
+    field.wire.array_capacity = 2;
+    btsig_test_assert_error(codec_decode_array((btsig_bytes){wire, sizeof wire}, output, &field, &refs, 0, &octet),
+                            BTSIG_OK);
+    assert_int_equal(octet, 2);
+    memcpy(&length, output, sizeof length);
+    assert_int_equal(length, 2);
+    assert_memory_equal(output + sizeof length, wire, 2);
+}
+
 static void test_array_encode_checks_prefix_and_capacity(void** state) {
     const uint8_t member[] = {2, 0, 0x01, 0x02};
     const FieldRefs refs = {"samples", NULL, NULL};
@@ -80,6 +101,7 @@ int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_unrestricted_octets_round_trip),
         cmocka_unit_test(test_array_rejects_lengths_and_values),
+        cmocka_unit_test(test_fixed_count_leaves_the_following_octets),
         cmocka_unit_test(test_array_encode_checks_prefix_and_capacity),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
