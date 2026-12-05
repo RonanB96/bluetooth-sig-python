@@ -1,0 +1,11 @@
+mainmenu "Bluetooth SIG characteristic codecs"
+
+menuconfig BTSIG
+	bool "Bluetooth SIG characteristic codecs"
+	default y
+	help
+	  Compile characteristic codecs selected below.
+
+if BTSIG
+source "btsig/generated/Kconfig"
+endif

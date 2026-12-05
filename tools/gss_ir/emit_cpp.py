@@ -1,6 +1,6 @@
-"""Read canonical IR, emit C characteristic files and format the written sources.
+"""Write each emission module's characteristic artefacts and format the C sources.
 
-Naming, member layout and C rendering are owned by the ``emission`` units.
+Naming, layout, C, Kconfig, and CMake text are owned by the ``emission`` units.
 The command entry point and ``emit_characteristics`` remain in this module.
 """
 
@@ -12,15 +12,19 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from tools.gss_ir.emission.cmake import _characteristic_cmake
 from tools.gss_ir.emission.descriptor import _translation_unit, concern_data_octets, wire_domain
 from tools.gss_ir.emission.enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
 from tools.gss_ir.emission.header import _c_header
+from tools.gss_ir.emission.kconfig import _characteristic_kconfig, _kconfig_index
 from tools.gss_ir.emission.layout import _layout
 from tools.gss_ir.emission.model import EmitError
 from tools.gss_ir.emission.names import _enum_names
 from tools.gss_ir.v1 import IR_VERSION, IrContractError, IrDocument, decode_ir
 
 __all__ = ["EmitError", "concern_data_octets", "emit_characteristics", "main", "repository_root", "wire_domain"]
+
+_FORMATTED_SUFFIXES = {".c", ".h"}
 
 
 def _format_sources(paths: list[Path], style_file: Path) -> None:
@@ -107,10 +111,12 @@ def emit_characteristics(
 
     Returns:
         Output path relative to ``output_root`` mapped to file bytes.
-        Each source is formatted with ``clang-format-18`` and ``btsig/.clang-format``.
+        ``.c`` and ``.h`` sources are formatted with ``clang-format-18`` and
+        ``btsig/.clang-format``.
 
     Raises:
-        EmitError: If IR is missing, two characteristics share a UUID, or formatting fails.
+        EmitError: If IR is missing, two characteristics share a UUID, a name is
+            not a Kconfig symbol suffix, or formatting fails.
     """
     repo = repository_root() if root is None else root
     destination = repo if output_root is None else output_root
@@ -125,10 +131,15 @@ def emit_characteristics(
     relative_list = characteristics_path.resolve().relative_to(repo.resolve()).as_posix()
     command = f"python -m tools.gss_ir.emit_cpp {relative_list}"
     files: dict[str, str] = {}
+    names: list[str] = []
     for item in layouts:
         root_dir = f"btsig/generated/{item.name}"
         files[f"{root_dir}/include/btsig/{item.name}.h"] = _c_header(item, command)
         files[f"{root_dir}/src/{item.name}.c"] = _translation_unit(item, command)
+        files[f"{root_dir}/Kconfig"] = _characteristic_kconfig(item)
+        files[f"{root_dir}/CMakeLists.txt"] = _characteristic_cmake(item.name)
+        names.append(item.name)
+    files["btsig/generated/Kconfig"] = _kconfig_index(names)
     shared_members = _shared_enum_members(layouts)
     if shared_members:
         header = "btsig/generated/enumerations/include/btsig/enumerations.h"
@@ -147,7 +158,9 @@ def emit_characteristics(
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(payload)
         written.append(output)
-    _format_sources(written, repo / "btsig" / ".clang-format")
+    sources = [path for path in written if path.suffix in _FORMATTED_SUFFIXES]
+    if sources:
+        _format_sources(sources, repo / "btsig" / ".clang-format")
     return {relative: path.read_bytes() for relative, path in zip(encoded, written, strict=True)}
 
 
