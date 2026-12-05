@@ -11,6 +11,43 @@ from .result import Unsupported
 
 _RULE = "unit"
 _UNIT = re.compile(r"org\.bluetooth\.unit\.([A-Za-z0-9_.]+)")
+# Whole tokens only. ``kilometer`` and ``milliliter`` are different assigned ids.
+_ORTHOGRAPHY = {
+    "meter": "metre",
+    "metre": "meter",
+    "liter": "litre",
+    "litre": "liter",
+    "second": "seconds",
+    "seconds": "second",
+}
+
+
+def _orthographic_candidates(identifier: str) -> list[str]:
+    parts = re.split(r"([._])", identifier)
+    variant_tokens = [index for index, part in enumerate(parts) if part in _ORTHOGRAPHY]
+    candidates: list[str] = []
+    for mask in range(1, 1 << len(variant_tokens)):
+        rewritten = list(parts)
+        for bit, index in enumerate(variant_tokens):
+            if mask & (1 << bit):
+                rewritten[index] = _ORTHOGRAPHY[rewritten[index]]
+        candidates.append("".join(rewritten))
+    return candidates
+
+
+def _lookup_unit(identifier: str, units: Mapping[str, int]) -> UnitRef | Unsupported:
+    uuid = units.get(identifier)
+    if uuid is not None:
+        return UnitRef(identifier=identifier, uuid=uuid)
+    matches = [
+        (candidate, units[candidate]) for candidate in _orthographic_candidates(identifier) if candidate in units
+    ]
+    if len(matches) == 1:
+        assigned, assigned_uuid = matches[0]
+        return UnitRef(identifier=assigned, uuid=assigned_uuid)
+    if len(matches) > 1:
+        return Unsupported(rule=_RULE, detail=f"ambiguous unit spelling {identifier}")
+    return Unsupported(rule=_RULE, detail=f"unknown unit {identifier}")
 
 
 def parse_unit(description: str, units: Mapping[str, int]) -> UnitRef | Unsupported | None:
@@ -29,7 +66,4 @@ def parse_unit(description: str, units: Mapping[str, int]) -> UnitRef | Unsuppor
     if match is None:
         return None
     identifier = f"{UNIT_PREFIX}{match.group(1).rstrip('.')}"
-    uuid = units.get(identifier)
-    if uuid is None:
-        return Unsupported(rule=_RULE, detail=f"unknown unit {identifier}")
-    return UnitRef(identifier=identifier, uuid=uuid)
+    return _lookup_unit(identifier, units)
