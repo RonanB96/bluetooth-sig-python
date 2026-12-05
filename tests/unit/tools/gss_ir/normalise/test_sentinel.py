@@ -59,6 +59,24 @@ def test_value_of_means_not_known() -> None:
     assert zone[0].meaning is SentinelMeaning.NOT_KNOWN
 
 
+def test_not_configured_keeps_the_wire_pattern() -> None:
+    latitude = parse_sentinels(
+        'A value of 0x80000000 represents "Latitude characteristic is not configured".',
+        WireType.SIGNED_MAGNITUDE32,
+    )
+    east = parse_sentinels(
+        'A value of 0x8000 represents "Local East Coordinate information is not configured".',
+        WireType.SINT16,
+    )
+
+    assert not isinstance(latitude, Unsupported)
+    assert latitude[0].raw_value == 0x80000000
+    assert latitude[0].meaning is SentinelMeaning.NOT_CONFIGURED
+    assert not isinstance(east, Unsupported)
+    assert east[0].raw_value == -32768
+    assert east[0].meaning is SentinelMeaning.NOT_CONFIGURED
+
+
 @pytest.mark.parametrize(
     "sentence",
     [

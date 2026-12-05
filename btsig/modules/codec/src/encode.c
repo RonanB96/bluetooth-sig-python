@@ -125,7 +125,11 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
     if (bits == 0 && (cursor->octet > in->sink->size || width > in->sink->size - cursor->octet)) {
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, buffer);
     }
-    const btsig_error written = write_raw(in, cursor, bits, width, raw);
+    const btsig_error written =
+        field->wire.type == BTSIG_WIRE_SIGNED_MAGNITUDE32 && in->sink->write
+            ? btsig_wire_write_signed_magnitude32(in->sink->out == NULL ? NULL : in->sink->out + cursor->octet,
+                                                  in->sink->size - cursor->octet, raw)
+            : write_raw(in, cursor, bits, width, raw);
     if (written.status != BTSIG_OK) {
         return codec_annotate(written, refs->name, buffer);
     }

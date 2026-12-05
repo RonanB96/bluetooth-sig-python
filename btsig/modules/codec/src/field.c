@@ -1,6 +1,8 @@
 #include "btsig/wire/subbyte.h"
 #include "btsig/wire/word.h"
 
+#include <stdint.h>
+
 #include "internal.h"
 
 // Octets of concern data per concern, indexed by bit position in btsig_concern.
@@ -33,6 +35,12 @@ bool codec_wire_domain(uint8_t type, uint8_t slice_width, int64_t* minimum, int6
     *minimum = 0;
     *maximum = 0;
     if (type == BTSIG_WIRE_UTF8 || type == BTSIG_WIRE_GATT_UUID || type == BTSIG_WIRE_UINT128) {
+        return true;
+    }
+    // Indoor Positioning Service 1.0, Sections 3.2 and 3.3. The sign bit is not a numeric -2^31.
+    if (type == BTSIG_WIRE_SIGNED_MAGNITUDE32 && slice_width == 0) {
+        *minimum = -INT32_MAX;
+        *maximum = INT32_MAX;
         return true;
     }
     size_t bits = slice_width;

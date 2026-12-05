@@ -22,6 +22,7 @@ _INTEGER_LAYOUT: dict[WireType, tuple[str, int, int, str]] = {
     WireType.SINT16: ("int16_t", 2, 2, "BTSIG_VALUE_SINT16"),
     WireType.SINT24: ("int32_t", 4, 4, "BTSIG_VALUE_SINT32"),
     WireType.SINT32: ("int32_t", 4, 4, "BTSIG_VALUE_SINT32"),
+    WireType.SIGNED_MAGNITUDE32: ("int32_t", 4, 4, "BTSIG_VALUE_SINT32"),
     WireType.BOOLEAN8: ("uint8_t", 1, 1, "BTSIG_VALUE_UINT8"),
     WireType.BOOLEAN16: ("uint16_t", 2, 2, "BTSIG_VALUE_UINT16"),
     WireType.BOOLEAN24: ("uint32_t", 4, 4, "BTSIG_VALUE_UINT32"),

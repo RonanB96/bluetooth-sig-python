@@ -29,6 +29,9 @@ btsig_error btsig_wire_read(const uint8_t* data, size_t size, uint8_t wire, int6
 // BTSIG_INVALID_ARGUMENT when the pointer is null, the size is zero, or the size is wider than 8 octets.
 btsig_error btsig_wire_write(uint8_t* out, size_t out_size, int64_t raw);
 
+// Sign-magnitude int32. The pattern 0x80000000 is not a numeric value and is rejected here.
+btsig_error btsig_wire_write_signed_magnitude32(uint8_t* out, size_t out_size, int64_t raw);
+
 // True for medfloat16, medfloat32, and IEEE-754 binary32.
 bool btsig_wire_is_real(uint8_t wire);
 

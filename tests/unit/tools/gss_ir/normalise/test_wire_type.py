@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tools.gss_ir.normalise.result import Unsupported
-from tools.gss_ir.normalise.wire_type import parse_wire_type
+from tools.gss_ir.normalise.wire_type import integer_domain, parse_wire_type
 from tools.gss_ir.v1 import WireType
 
 
@@ -31,6 +31,11 @@ def test_wire_type_stores_gss_names_as_enumerators(type_text: str, expected: Wir
 
 def test_wire_type_accepts_uint128() -> None:
     assert parse_wire_type("uint128") == WireType.UINT128
+
+
+def test_wire_type_accepts_signed_magnitude32() -> None:
+    assert parse_wire_type("signed_magnitude32") == WireType.SIGNED_MAGNITUDE32
+    assert integer_domain(WireType.SIGNED_MAGNITUDE32) == (-(2**31 - 1), 2**31 - 1)
 
 
 @pytest.mark.parametrize(

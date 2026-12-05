@@ -55,12 +55,30 @@ static void test_uint128_round_trip(void** state) {
     btsig_test_assert_error(btsig_wire_write_uint128(NULL, sizeof out, stored), BTSIG_INVALID_ARGUMENT);
 }
 
+static void test_signed_magnitude32_round_trip(void** state) {
+    const uint8_t negative_one[] = {0x01, 0x00, 0x00, 0x80};
+    const uint8_t unconfigured[] = {0x00, 0x00, 0x00, 0x80};
+    uint8_t out[4];
+    int64_t raw = 0;
+    (void)state;
+    btsig_test_assert_error(btsig_wire_read(negative_one, sizeof negative_one, BTSIG_WIRE_SIGNED_MAGNITUDE32, &raw),
+                            BTSIG_OK);
+    assert_int_equal(raw, -1);
+    btsig_test_assert_error(btsig_wire_write_signed_magnitude32(out, sizeof out, raw), BTSIG_OK);
+    assert_memory_equal(out, negative_one, sizeof negative_one);
+    btsig_test_assert_error(btsig_wire_read(unconfigured, sizeof unconfigured, BTSIG_WIRE_SIGNED_MAGNITUDE32, &raw),
+                            BTSIG_OK);
+    assert_true(raw == (int64_t)0x80000000LL);
+    btsig_test_assert_error(btsig_wire_write_signed_magnitude32(out, sizeof out, raw), BTSIG_OUT_OF_RANGE);
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_type_properties),
         cmocka_unit_test(test_read_little_endian_and_sign),
         cmocka_unit_test(test_read_failures_and_write),
         cmocka_unit_test(test_uint128_round_trip),
+        cmocka_unit_test(test_signed_magnitude32_round_trip),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }
