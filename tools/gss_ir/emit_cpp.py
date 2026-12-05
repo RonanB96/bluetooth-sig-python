@@ -20,7 +20,7 @@ from tools.gss_ir.emission.kconfig import _characteristic_kconfig, _kconfig_inde
 from tools.gss_ir.emission.layout import _layout
 from tools.gss_ir.emission.model import EmitError
 from tools.gss_ir.emission.names import _enum_names
-from tools.gss_ir.v1 import IR_VERSION, IrContractError, IrDocument, decode_ir
+from tools.gss_ir.v1 import IR_VERSION, DocumentKind, IrContractError, IrDocument, decode_ir
 
 __all__ = ["EmitError", "concern_data_octets", "emit_characteristics", "main", "repository_root", "wire_domain"]
 
@@ -85,6 +85,8 @@ def _read_documents(destination: Path, blocked: frozenset[str]) -> tuple[IrDocum
             document = decode_ir(data, require_canonical=True)
         except IrContractError as error:
             raise EmitError(f"IR for {path.stem} is not canonical schema version {IR_VERSION}: {error}") from error
+        if document.kind is not DocumentKind.CHARACTERISTIC:
+            continue
         if document.identifier in blocked:
             continue
         documents.append(document)

@@ -8,6 +8,7 @@ from pytest import MonkeyPatch
 
 from tests.unit.support.test_fakes import FakeFileTree, make_characteristic
 from tools.gss_ir.normalise import source_paths
+from tools.gss_ir.normalise.ad import iter_ad_type_paths
 from tools.gss_ir.normalise.assemble import iter_characteristic_paths
 from tools.gss_ir.sources.errors import GssSourceError
 from tools.gss_ir.sources.gss import GssCharacteristic
@@ -53,3 +54,25 @@ def test_identifier_index_uses_first_valid_document(
     source_paths._paths_by_identifier.cache_clear()
 
     assert source_paths._paths_by_identifier(str(unit_files.root)) == {identifier: str(first)}
+
+
+def test_ad_type_paths_return_only_advertising_documents(unit_files: FakeFileTree) -> None:
+    first = unit_files.write("tools/gss_ir/ad_supplement/org.bluetooth.ad_type.sample_signal.yaml", "ad_type: {}\n")
+    second = unit_files.write("tools/gss_ir/ad_supplement/org.bluetooth.ad_type.other_signal.yaml", "ad_type: {}\n")
+    unit_files.write(
+        "tools/gss_ir/ad_supplement/org.bluetooth.characteristic.battery_level.yaml",
+        "characteristic: {}\n",
+    )
+    unit_files.write("tools/gss_ir/ad_supplement/org.bluetooth.ad_type.notes.txt", "notes\n")
+
+    assert iter_ad_type_paths(unit_files.root) == (second, first)
+
+
+def test_ad_type_paths_are_empty_when_the_directory_is_absent(unit_files: FakeFileTree) -> None:
+    assert iter_ad_type_paths(unit_files.root) == ()
+
+
+def test_ad_type_paths_ignore_a_directory_of_other_names(unit_files: FakeFileTree) -> None:
+    unit_files.write("tools/gss_ir/ad_supplement/readme.yaml", "ad_type: {}\n")
+
+    assert iter_ad_type_paths(unit_files.root) == ()
