@@ -3,6 +3,7 @@
 
 #include "btsig/schema/descriptor.h"
 #include "btsig/types/status.h"
+#include "btsig/types/uint128.h"
 
 #include <stdbool.h>
 
@@ -30,6 +31,10 @@ btsig_error btsig_wire_write(uint8_t* out, size_t out_size, int64_t raw);
 
 // True for medfloat16, medfloat32, and IEEE-754 binary32.
 bool btsig_wire_is_real(uint8_t wire);
+
+// Copy 16 octets. The first octet is the least significant (Core Specification 6.3, Volume 1, Part E, Section 2.9).
+btsig_error btsig_wire_read_uint128(const uint8_t* data, size_t size, btsig_uint128 out);
+btsig_error btsig_wire_write_uint128(uint8_t* out, size_t out_size, const btsig_uint128 value);
 
 #ifdef __cplusplus
 }

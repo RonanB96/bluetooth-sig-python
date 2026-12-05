@@ -1,3 +1,4 @@
+#include "btsig/types/uint128.h"
 #include "btsig/types/utf8_text.h"
 #include "btsig/types/uuid.h"
 #include "btsig/wire/word.h"
@@ -28,6 +29,8 @@ static size_t member_size(btsig_value_kind kind) {
         return 0;
     case BTSIG_VALUE_UUID:
         return sizeof(btsig_uuid);
+    case BTSIG_VALUE_UINT128:
+        return BTSIG_UINT128_OCTETS;
     }
     return 0;
 }
@@ -69,6 +72,8 @@ bool codec_member_storable(const btsig_field_descriptor* field) {
     case BTSIG_VALUE_UTF8:
     case BTSIG_VALUE_UUID:
         return false;
+    case BTSIG_VALUE_UINT128:
+        return true;
     }
     return false;
 }
@@ -118,9 +123,26 @@ bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int6
     }
     case BTSIG_VALUE_UTF8:
     case BTSIG_VALUE_UUID:
+    case BTSIG_VALUE_UINT128:
         return false;
     }
     return false;
+}
+
+btsig_error codec_store_uint128(uint8_t* base, const btsig_field_descriptor* field, const btsig_uint128 value) {
+    if (base == NULL || value == NULL || field->member.kind != BTSIG_VALUE_UINT128) {
+        return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
+    }
+    memcpy(base + field->member.offset, value, BTSIG_UINT128_OCTETS);
+    return codec_make_error(BTSIG_OK, NULL, (btsig_bytes){0});
+}
+
+btsig_error codec_load_uint128(const uint8_t* base, const btsig_field_descriptor* field, btsig_uint128 value) {
+    if (base == NULL || value == NULL || field->member.kind != BTSIG_VALUE_UINT128) {
+        return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
+    }
+    memcpy(value, base + field->member.offset, BTSIG_UINT128_OCTETS);
+    return codec_make_error(BTSIG_OK, NULL, (btsig_bytes){0});
 }
 
 btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, int64_t* raw) {
@@ -174,6 +196,7 @@ btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, in
     case BTSIG_VALUE_DOUBLE:
     case BTSIG_VALUE_UTF8:
     case BTSIG_VALUE_UUID:
+    case BTSIG_VALUE_UINT128:
         break;
     }
     return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});

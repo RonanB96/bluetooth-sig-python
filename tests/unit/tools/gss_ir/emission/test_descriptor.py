@@ -13,6 +13,10 @@ def test_wire_domain_clamps_uint64_to_the_codec_integer_domain() -> None:
     assert wire_domain(WireType.UINT8, bit_width=3) == (0, 7)
 
 
+def test_wire_domain_uint128_has_no_int64_range_row() -> None:
+    assert wire_domain(WireType.UINT128) == (0, 0)
+
+
 def test_descriptor_omits_full_range_but_keeps_semantic_concerns() -> None:
     field = ScalarField(
         name="flags",

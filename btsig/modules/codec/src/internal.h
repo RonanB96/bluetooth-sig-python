@@ -4,6 +4,7 @@
 // Private to the codec units. Each unit owns one concern; see the file named beside each group.
 
 #include "btsig/codec/codec.h"
+#include "btsig/types/uint128.h"
 #include "btsig/wire/bitfield.h"
 
 #include <stdbool.h>
@@ -86,6 +87,8 @@ bool codec_member_fits(const btsig_field_descriptor* field, size_t struct_size);
 bool codec_member_storable(const btsig_field_descriptor* field);
 size_t codec_array_data_offset(const btsig_field_descriptor* field);
 bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int64_t raw);
+btsig_error codec_store_uint128(uint8_t* base, const btsig_field_descriptor* field, const btsig_uint128 value);
+btsig_error codec_load_uint128(const uint8_t* base, const btsig_field_descriptor* field, btsig_uint128 value);
 btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, int64_t* raw);
 
 // Counted byte members store a uint16_t length immediately before their octets.

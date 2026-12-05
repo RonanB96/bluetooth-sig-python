@@ -46,7 +46,8 @@ typedef enum btsig_value_kind {
     BTSIG_VALUE_SINT32 = 6,
     BTSIG_VALUE_DOUBLE = 7,
     BTSIG_VALUE_UTF8 = 8,
-    BTSIG_VALUE_UUID = 9
+    BTSIG_VALUE_UUID = 9,
+    BTSIG_VALUE_UINT128 = 10
 } btsig_value_kind;
 
 /** @brief Characteristic data and its length. */

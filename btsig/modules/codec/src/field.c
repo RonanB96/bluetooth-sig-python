@@ -32,7 +32,7 @@ static btsig_table_ref read_table_ref(const uint8_t* octets) {
 bool codec_wire_domain(uint8_t type, uint8_t slice_width, int64_t* minimum, int64_t* maximum) {
     *minimum = 0;
     *maximum = 0;
-    if (type == BTSIG_WIRE_UTF8 || type == BTSIG_WIRE_GATT_UUID) {
+    if (type == BTSIG_WIRE_UTF8 || type == BTSIG_WIRE_GATT_UUID || type == BTSIG_WIRE_UINT128) {
         return true;
     }
     size_t bits = slice_width;

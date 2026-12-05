@@ -201,6 +201,7 @@
         "uint5",
         "uint6",
         "uint64",
+        "uint128",
         "uint7",
         "uint8",
         "utf8"

@@ -59,6 +59,7 @@ class WireType(str, Enum):
     UINT32 = "uint32"
     UINT48 = "uint48"
     UINT64 = "uint64"
+    UINT128 = "uint128"
     SINT8 = "sint8"
     SINT16 = "sint16"
     SINT24 = "sint24"
@@ -91,6 +92,7 @@ WIRE_SIZE_BYTES: dict[WireType, int] = {
     WireType.UINT32: 4,
     WireType.UINT48: 6,
     WireType.UINT64: 8,
+    WireType.UINT128: 16,
     WireType.SINT8: 1,
     WireType.SINT16: 2,
     WireType.SINT24: 3,

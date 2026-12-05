@@ -151,7 +151,10 @@ def wire_domain(wire: WireType, bit_width: int = 0) -> tuple[int, int]:
 
     Returns:
         Inclusive raw minimum and maximum, with a uint64 maximum clamped to ``INT64_MAX``.
+        ``uint128`` has no int64 domain; the codec copies its 16 octets.
     """
+    if wire is WireType.UINT128:
+        return (0, 0)
     domain = (0, (1 << bit_width) - 1) if bit_width else integer_domain(wire) or implicit_raw_domain(wire) or (0, 0)
     return (domain[0], min(domain[1], INT64_MAX))
 
@@ -165,9 +168,10 @@ def _flag_mask(member: _Member) -> int:
 def _field_concerns(member: _Member, layout: _TableLayout, index: int) -> list[tuple[str, str]]:
     """Each concern a row stores as ``(name, macro arguments)``, in the order of ``btsig_concern`` in descriptor.h."""
     concerns: list[tuple[str, str]] = []
-    limits = (member.minimum, min(member.maximum, INT64_MAX))
-    if limits != wire_domain(member.wire, member.bit_width):
-        concerns.append(("RANGE", f"{limits[0]}, {limits[1]}"))
+    if member.wire is not WireType.UINT128:
+        limits = (member.minimum, min(member.maximum, INT64_MAX))
+        if limits != wire_domain(member.wire, member.bit_width):
+            concerns.append(("RANGE", f"{limits[0]}, {limits[1]}"))
     if mask := _flag_mask(member):
         concerns.append(("FLAGS_MASK", f"0x{mask:X}"))
     scale = (member.coefficient, member.decimal_exponent, member.binary_exponent)

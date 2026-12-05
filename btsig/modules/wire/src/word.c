@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 enum {
     uint48_octets = 6,
@@ -48,6 +49,8 @@ size_t btsig_wire_width(uint8_t wire) {
         return uint48_octets;
     case BTSIG_WIRE_UINT64:
         return uint64_octets;
+    case BTSIG_WIRE_UINT128:
+        return BTSIG_UINT128_OCTETS;
     default:
         return 0;
     }
@@ -90,5 +93,21 @@ btsig_error btsig_wire_write(uint8_t* out, size_t out_size, int64_t raw) {
         const uint32_t shift = (uint32_t)index * BTSIG_WIRE_BITS_PER_OCTET;
         out[index] = (uint8_t)(bits >> shift);
     }
+    return btsig_error_from_status(BTSIG_OK);
+}
+
+btsig_error btsig_wire_read_uint128(const uint8_t* data, size_t size, btsig_uint128 out) {
+    if (data == NULL || out == NULL || size < BTSIG_UINT128_OCTETS) {
+        return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
+    }
+    memcpy(out, data, BTSIG_UINT128_OCTETS);
+    return btsig_error_from_status(BTSIG_OK);
+}
+
+btsig_error btsig_wire_write_uint128(uint8_t* out, size_t out_size, const btsig_uint128 value) {
+    if (out == NULL || value == NULL || out_size < BTSIG_UINT128_OCTETS) {
+        return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
+    }
+    memcpy(out, value, BTSIG_UINT128_OCTETS);
     return btsig_error_from_status(BTSIG_OK);
 }
