@@ -14,6 +14,11 @@ from .source_paths import _GSS_DIRECTORY, _relative
 _TABLE_REFERENCE = re.compile(
     r"\\autoref\{sec:(org\.bluetooth\.characteristic\.[A-Za-z0-9_.-]+)/field/([A-Za-z0-9_-]+)\}"
 )
+_PRESENCE_SENTENCE = re.compile(
+    r"Present if bit \d+ of (?:the )?.+? field is set to [01]\.?",
+    re.IGNORECASE,
+)
+_SEE_WORD = re.compile(r"\bSee\b", re.IGNORECASE)
 
 
 def _value_tables(tables: tuple[GssValueTable, ...]) -> dict[str, GssValueTable] | Unsupported:
@@ -75,3 +80,38 @@ def _resolve_value_table(
     if name in defined:
         return None
     return Unsupported(rule="named_values", detail=f"missing value table {target}/field/{slug}")
+
+
+def unapplied_prose_table(
+    raw: GssField,
+    tables: dict[str, GssValueTable],
+    defined: frozenset[str],
+) -> Unsupported | None:
+    """Reject a scalar whose only specification is a field table with no values.
+
+    An array bound or a unit, range, or other sentence on the structure entry is
+    a specification this parser can apply. A bare ``See`` link is not.
+
+    Args:
+        raw: Structure entry.
+        tables: Value tables indexed by field name.
+        defined: Every field-definition name, including prose-only definitions.
+
+    Returns:
+        An unsupported result when the entry points at prose and nothing else.
+        ``None`` when the entry does not.
+    """
+    if "[" in raw.type_text or raw.type_text.startswith("boolean"):
+        return None
+    targets = _TABLE_REFERENCE.findall(raw.description)
+    if len(targets) != 1:
+        return None
+    _target, slug = targets[0]
+    name = parse_field_name(slug)
+    if isinstance(name, Unsupported) or name in tables or name not in defined:
+        return None
+    leftover = _SEE_WORD.sub("", _PRESENCE_SENTENCE.sub("", _TABLE_REFERENCE.sub("", raw.description)))
+    if "".join(leftover.split()).strip("."):
+        return None
+    target, _slug = targets[0]
+    return Unsupported(rule="named_values", detail=f"field table {target}/field/{slug} has no values")

@@ -47,6 +47,18 @@ def test_sentinel_punctuation_variants() -> None:
     assert year[0].meaning is SentinelMeaning.NOT_KNOWN
 
 
+def test_value_of_means_not_known() -> None:
+    year = parse_sentinels("A value of 0 means that the year is not known.", WireType.UINT16)
+    zone = parse_sentinels("A value of -128 means that the time zone offset is not known.", WireType.SINT8)
+
+    assert not isinstance(year, Unsupported)
+    assert year[0].raw_value == 0
+    assert year[0].meaning is SentinelMeaning.NOT_KNOWN
+    assert not isinstance(zone, Unsupported)
+    assert zone[0].raw_value == -128
+    assert zone[0].meaning is SentinelMeaning.NOT_KNOWN
+
+
 @pytest.mark.parametrize(
     "sentence",
     [

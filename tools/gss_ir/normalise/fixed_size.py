@@ -12,6 +12,24 @@ _RULE = "fixed_size"
 _INTEGER = re.compile(r"\d+\Z")
 
 
+def parse_total_size(size: str, octets: int) -> int | Unsupported:
+    """Accept a single integer size that matches a copied layout width.
+
+    Args:
+        size: Raw ``size`` string.
+        octets: Sum of the copied fields' wire widths.
+
+    Returns:
+        The size in bytes, or an unsupported result.
+    """
+    if _INTEGER.fullmatch(size) is None:
+        return Unsupported(rule=_RULE, detail=f"size {size!r} is not a single integer")
+    width = int(size)
+    if width != octets:
+        return Unsupported(rule=_RULE, detail=f"size {width} disagrees with width {octets}")
+    return width
+
+
 def parse_fixed_size(size: str, wire: WireType, *, size_in_bits: bool = False) -> int | Unsupported:
     """Accept a single integer size that matches the wire width.
 

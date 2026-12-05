@@ -20,6 +20,10 @@ _EQUALS = re.compile(
     r"(?:^|[\s:])(?P<raw>\d+)\s*=\s*(?P<meaning>[A-Za-z][^.\n]*)",
     re.MULTILINE,
 )
+_MEANS = re.compile(
+    r"A value of (?P<raw>-?(?:0x[0-9A-Fa-f]+|\d+)) means that (?P<meaning>[^.]+)",
+    re.IGNORECASE,
+)
 _BLOCKED = ("nan", "nres", "overflow", "underflow", "greater", "unknown user")
 
 
@@ -77,6 +81,8 @@ def parse_sentinels(description: str, wire: WireType) -> tuple[Sentinel, ...] | 
         text = match.group("quoted") if match.group("quoted") is not None else match.group("bare")
         found.append((_parsed_raw(match.group("raw")), text))
     for match in _EQUALS.finditer(description):
+        found.append((_parsed_raw(match.group("raw")), match.group("meaning")))
+    for match in _MEANS.finditer(description):
         found.append((_parsed_raw(match.group("raw")), match.group("meaning")))
     sentinels: list[Sentinel] = []
     seen: set[int] = set()

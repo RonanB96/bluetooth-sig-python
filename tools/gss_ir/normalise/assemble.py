@@ -8,6 +8,7 @@ from pathlib import Path
 from tools.gss_ir.sources import STRUCT_TYPE, GssField, GssSourceError, GssValueTable, read_characteristic
 from tools.gss_ir.v1 import (
     IR_VERSION,
+    WIRE_SIZE_BYTES,
     IrContractError,
     IrDocument,
     Presence,
@@ -17,13 +18,15 @@ from tools.gss_ir.v1 import (
     WireType,
     are_variants,
     validate_ir,
+    with_name,
     with_presence,
 )
 
 from .arrays import array_field
+from .autoref import AutorefKind, autoref_targets
 from .field_builders import _scalar, _subbyte_field, _utf8_field, _uuid_field
 from .field_name import parse_field_name
-from .fixed_size import parse_fixed_size
+from .fixed_size import parse_fixed_size, parse_total_size
 from .gatt_uuid import is_gatt_uuid_type
 from .named_values import apply_named_values, closed_value_table
 from .presence import optional_size, parse_presence
@@ -36,10 +39,10 @@ from .source_paths import (
     iter_characteristic_paths,
     repository_root,
 )
-from .struct_ref import copied_field_name, parse_struct_reference
+from .struct_ref import copied_field_name, copied_member_name, parse_struct_reference
 from .subbyte import parse_subbyte_type
 from .utf8 import parse_utf8_type
-from .value_tables import _defined, _resolve_value_table, _value_tables
+from .value_tables import _defined, _resolve_value_table, _value_tables, unapplied_prose_table
 from .wire_type import integer_domain, outside_wire_detail, parse_wire_type
 
 __all__ = ["iter_characteristic_paths", "normalise_identifier", "normalise_path", "repository_root"]
@@ -47,43 +50,98 @@ __all__ = ["iter_characteristic_paths", "normalise_identifier", "normalise_path"
 CHARACTERISTIC_UUID_RULE = "characteristic_uuid"
 
 
-def _struct_field(
-    raw: GssField,
-    *,
-    root: Path,
-    stack: frozenset[str],
-) -> ScalarField | Unsupported:
-    referenced = parse_struct_reference(raw.description)
-    if isinstance(referenced, Unsupported):
-        return referenced
-    if referenced in stack:
-        return Unsupported(rule="struct_ref", detail=f"cycle at {referenced}")
+def _layout_octets(fields: tuple[ScalarField, ...]) -> int | None:
+    """Sum the wire width of whole-word scalars, or ``None`` when the layout is not fixed."""
+    total = 0
+    for field in fields:
+        if field.bit_width != 0 or field.presence is not None or field.array is not None:
+            return None
+        width = WIRE_SIZE_BYTES.get(field.wire_type)
+        if width is None:
+            return None
+        total += width
+    return total or None
+
+
+def _unresolved_reference(referenced: str) -> Unsupported:
+    return Unsupported(rule="struct_ref", detail=f"{referenced} does not resolve to one integer scalar")
+
+
+def _characteristic_yaml(root: Path, referenced: str) -> Path | None:
     path = root / _GSS_DIRECTORY / f"{referenced}.yaml"
-    if not path.is_file():
-        return Unsupported(rule="struct_ref", detail=f"{referenced} does not resolve to one integer scalar")
-    resolved = normalise_path(path, root=root, stack=stack)
-    if isinstance(resolved, Unsupported) or len(resolved.fields) != 1:
-        return Unsupported(rule="struct_ref", detail=f"{referenced} does not resolve to one integer scalar")
-    copied = resolved.fields[0]
+    if path.is_file():
+        return path
+    indexed = _paths_by_identifier(str(root.resolve())).get(referenced)
+    if indexed is None:
+        return None
+    path = Path(indexed)
+    return path if path.is_file() else None
+
+
+def _copy_scalar(raw: GssField, referenced: str, copied: ScalarField) -> tuple[ScalarField, ...] | Unsupported:
     sized = parse_fixed_size(raw.size, copied.wire_type)
     if isinstance(sized, Unsupported):
         return sized
     name = copied_field_name(raw.field, referenced)
     if isinstance(name, Unsupported):
         return name
-    return ScalarField(
-        name=name,
-        wire_type=copied.wire_type,
-        minimum=copied.minimum,
-        maximum=copied.maximum,
-        description=raw.description,
-        transform=copied.transform,
-        unit=copied.unit,
-        sentinels=copied.sentinels,
-        utf8_capacity=copied.utf8_capacity,
-        enumerators=copied.enumerators,
-        value_set=copied.value_set,
+    return (
+        ScalarField(
+            name=name,
+            wire_type=copied.wire_type,
+            minimum=copied.minimum,
+            maximum=copied.maximum,
+            description=raw.description,
+            transform=copied.transform,
+            unit=copied.unit,
+            sentinels=copied.sentinels,
+            utf8_capacity=copied.utf8_capacity,
+            enumerators=copied.enumerators,
+            value_set=copied.value_set,
+        ),
     )
+
+
+def _copy_layout(
+    raw: GssField,
+    referenced: str,
+    fields: tuple[ScalarField, ...],
+) -> tuple[ScalarField, ...] | Unsupported:
+    octets = _layout_octets(fields)
+    if octets is None:
+        return _unresolved_reference(referenced)
+    agreed = parse_total_size(raw.size, octets)
+    if isinstance(agreed, Unsupported):
+        return agreed
+    copied_fields: list[ScalarField] = []
+    for copied in fields:
+        name = copied_member_name(raw.field, copied.name)
+        if isinstance(name, Unsupported):
+            return name
+        copied_fields.append(with_name(copied, name))
+    return tuple(copied_fields)
+
+
+def _struct_field(
+    raw: GssField,
+    *,
+    root: Path,
+    stack: frozenset[str],
+) -> tuple[ScalarField, ...] | Unsupported:
+    referenced = parse_struct_reference(raw.description)
+    if isinstance(referenced, Unsupported):
+        return referenced
+    if referenced in stack:
+        return Unsupported(rule="struct_ref", detail=f"cycle at {referenced}")
+    path = _characteristic_yaml(root, referenced)
+    if path is None:
+        return _unresolved_reference(referenced)
+    resolved = normalise_path(path, root=root, stack=stack)
+    if isinstance(resolved, Unsupported) or not resolved.fields:
+        return _unresolved_reference(referenced)
+    if len(resolved.fields) == 1:
+        return _copy_scalar(raw, referenced, resolved.fields[0])
+    return _copy_layout(raw, referenced, resolved.fields)
 
 
 def _require_wire_fit(field: ScalarField) -> ScalarField | Unsupported:
@@ -103,7 +161,7 @@ def _one_field(
     units: dict[str, int],
     stack: frozenset[str],
     absent_domain: tuple[int, int] | None = None,
-) -> ScalarField | Unsupported:
+) -> ScalarField | tuple[ScalarField, ...] | Unsupported:
     if raw.type_text == STRUCT_TYPE:
         return _struct_field(raw, root=root, stack=stack)
     array = array_field(raw, units)
@@ -118,6 +176,60 @@ def _one_field(
     if subbyte is not None:
         return _subbyte_field(raw, subbyte, units)
     return _scalar(raw, units, absent_domain=absent_domain)
+
+
+def _format_constraints(field: ScalarField) -> tuple[object, ...]:
+    """Value constraints a cited characteristic must contribute. Name and presence stay local."""
+    return (
+        field.wire_type,
+        field.minimum,
+        field.maximum,
+        field.transform,
+        field.unit,
+        field.sentinels,
+        field.enumerators,
+        field.value_set,
+        field.bit_offset,
+        field.bit_width,
+        field.array,
+        field.utf8_capacity,
+    )
+
+
+def _require_cited_format(
+    raw: GssField,
+    built: ScalarField,
+    *,
+    root: Path,
+    stack: frozenset[str],
+    identifier: str,
+) -> ScalarField | Unsupported:
+    """Reject a scalar that names a characteristic but does not use its format."""
+    cited = list(
+        dict.fromkeys(
+            target.identifier
+            for target in autoref_targets(raw.description)
+            if target.kind is AutorefKind.CHARACTERISTIC and target.identifier is not None
+        )
+    )
+    if not cited:
+        return built
+    if len(cited) != 1:
+        return Unsupported(rule="format_ref", detail="format reference names more than one characteristic")
+    referenced = cited[0]
+    if referenced in stack:
+        return Unsupported(rule="format_ref", detail=f"cycle at {referenced}")
+    path = _characteristic_yaml(root, referenced)
+    if path is None:
+        return Unsupported(rule="format_ref", detail=f"{referenced} does not resolve to one scalar")
+    resolved = normalise_path(path, root=root, stack=stack | {identifier})
+    if isinstance(resolved, Unsupported):
+        return Unsupported(rule="format_ref", detail=f"{referenced} {resolved.rule}: {resolved.detail}")
+    if len(resolved.fields) != 1:
+        return Unsupported(rule="format_ref", detail=f"{referenced} does not resolve to one scalar")
+    if _format_constraints(built) != _format_constraints(resolved.fields[0]):
+        return Unsupported(rule="format_ref", detail=f"{referenced} format was not applied")
+    return built
 
 
 def _field_variants(
@@ -140,8 +252,12 @@ def _field_variants(
         if not isinstance(wire, Unsupported):
             absent_domain = integer_domain(wire)
     built = _one_field(raw, root=root, units=units, stack=stack, absent_domain=absent_domain)
-    if isinstance(built, Unsupported) or table is None:
-        return built if isinstance(built, Unsupported) else (built,)
+    if isinstance(built, Unsupported):
+        return built
+    if isinstance(built, tuple):
+        return built
+    if table is None:
+        return (built,)
     named = apply_named_values(built, table)
     if isinstance(named, Unsupported):
         return named
@@ -184,6 +300,7 @@ def _build_fields(
     defined: frozenset[str],
 ) -> tuple[ScalarField, ...] | Unsupported:
     fields: list[ScalarField] = []
+    gaps: list[Unsupported] = []
     leader = parse_field_name(raw_fields[0].field)
     leader_name = "" if isinstance(leader, Unsupported) else leader
     for position, entry in enumerate(raw_fields):
@@ -196,10 +313,17 @@ def _build_fields(
         )
         if isinstance(expanded, Unsupported):
             return expanded
+        if len(expanded) == 1 and raw.type_text != STRUCT_TYPE:
+            prose = unapplied_prose_table(entry, tables, defined)
+            if prose is not None:
+                gaps.append(prose)
+            cited = _require_cited_format(entry, expanded[0], root=root, stack=stack, identifier=identifier)
+            if isinstance(cited, Unsupported):
+                gaps.append(cited)
         if gate is not None:
-            if len(expanded) != 1:
+            if len(expanded) != 1 and any(item.bit_width != 0 or item.array is not None for item in expanded):
                 return Unsupported(rule="presence", detail=f"{raw.field} expands to more than one member")
-            expanded = (with_presence(expanded[0], gate),)
+            expanded = tuple(with_presence(item, gate) for item in expanded)
         for item in expanded:
             if item.array and item.array.count_prefixed:
                 prefix = raw_fields[position - 1].field if position else ""
@@ -221,7 +345,7 @@ def _build_fields(
         return Unsupported(rule="utf8", detail="utf8 length is the whole value")
     if any(field.wire_type is WireType.GATT_UUID for field in fields) and len(fields) != 1:
         return Unsupported(rule="gatt_uuid", detail="gatt_uuid length is the whole value")
-    return tuple(fields)
+    return gaps[0] if gaps else tuple(fields)
 
 
 def normalise_path(
