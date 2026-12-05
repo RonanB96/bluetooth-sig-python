@@ -20,3 +20,18 @@ def test_kconfig_prompt_line_stays_within_eighty_columns() -> None:
 
     assert columns <= 80
     assert "(0x0001)" in bool_line
+
+
+def test_kconfig_prompt_renders_display_notation() -> None:
+    item = SimpleNamespace(
+        name="ozone",
+        description="Ozone (O\\textsubscript{3}) concentration.",
+        pascal_name="Ozone",
+        identifier="org.bluetooth.characteristic.ozone_concentration",
+        uuid=0x2BD4,
+    )
+
+    text = _characteristic_kconfig(item)
+
+    assert "Ozone (O₃) concentration." in text
+    assert "\\textsubscript" not in text

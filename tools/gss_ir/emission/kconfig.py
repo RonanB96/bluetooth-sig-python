@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from .model import EmitError, _Characteristic
+from .text import _translate_notation
 
 _KCONFIG_NAME = re.compile(r"^[a-z0-9_]+$")
 _SENTENCE_END = re.compile(r"[.!?]")
@@ -40,7 +41,7 @@ def _short_sentence(description: str, pascal_name: str) -> str:
     Returns:
         One line with whitespace collapsed and quotes removed.
     """
-    text = description.strip()
+    text = _translate_notation(description).strip()
     if not text:
         text = pascal_name.replace("_", " ")
     else:

@@ -2,6 +2,78 @@
 
 from __future__ import annotations
 
+# SIG description text uses a fixed set of TeX-style commands. These maps cover
+# every argument that appears in the YAML: digits, sign, n/N/x, and the dashes
+# used as a minus in exponents.
+_SUBSCRIPTS = str.maketrans("0123456789+-=()nx\u2013\u2014", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₙₓ₋₋")
+_SUPERSCRIPTS = str.maketrans("0123456789+-=()nN\u2013\u2014", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿᴺ⁻⁻")
+_BRACED = frozenset({"textsubscript", "textsuperscript", "textit", "url", "RefRef", "begin", "end", "vspace", "hspace"})
+_BARE = {"textellipsis": "\u2026", "item": "\n", "newpage": "\n"}
+
+
+def _render_command(name: str, argument: str | None) -> str | None:
+    """Return the plain-text form of one known command.
+
+    ``None`` leaves the original command in place. An autoref is not a display
+    command and is never passed here.
+    """
+    if name in _BARE and argument is None:
+        return _BARE[name]
+    if argument is None:
+        return None
+    if name == "textsubscript":
+        return argument.translate(_SUBSCRIPTS)
+    if name == "textsuperscript":
+        return argument.translate(_SUPERSCRIPTS)
+    if name in {"textit", "url", "RefRef"}:
+        return argument
+    if name in {"begin", "end"} and argument == "itemize":
+        return ""
+    if name == "vspace":
+        return "\n"
+    if name == "hspace":
+        return " "
+    return None
+
+
+def _translate_notation(description: str) -> str:
+    """Rewrite SIG display commands in description text.
+
+    Args:
+        description: Raw description. Autoref targets are preserved.
+
+    Returns:
+        The same text with subscripts, superscripts, italics, links, list
+        markup and spacing commands rendered as plain text.
+    """
+    text = description.replace("{{:}}", ":")
+    parts: list[str] = []
+    index = 0
+    while index < len(text):
+        if text[index] != "\\":
+            parts.append(text[index])
+            index += 1
+            continue
+        end = index + 1
+        while end < len(text) and text[end].isalpha():
+            end += 1
+        name = text[index + 1 : end]
+        argument: str | None = None
+        command_end = end
+        if name in _BRACED and end < len(text) and text[end] == "{":
+            close = text.find("}", end + 1)
+            if close >= 0:
+                argument = text[end + 1 : close]
+                command_end = close + 1
+        rendered = _render_command(name, argument) if name in _BRACED or name in _BARE else None
+        if rendered is None:
+            parts.append(text[index])
+            index += 1
+            continue
+        parts.append(rendered)
+        index = command_end
+    return "".join(parts)
+
 
 def _c_string(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -18,7 +90,8 @@ def _doxygen_comment(description: str, *, indent: str = "", file_name: str | Non
     if file_name is not None:
         lines.append(f"{indent} * @file {file_name}")
     if description:
-        content = description.replace("\\", "\\\\").replace("@", r"\@").replace("*/", "*&#47;").splitlines()
+        translated = _translate_notation(description)
+        content = translated.replace("\\", "\\\\").replace("@", r"\@").replace("*/", "*&#47;").splitlines()
         lines.append(f"{indent} * @brief {content[0]}")
         if len(content) > 1:
             lines.append(f"{indent} *")

@@ -7,6 +7,32 @@ def test_c_string_quotes_backslashes_and_quotes() -> None:
     assert _c_string('path\\name "quoted"') == '"path\\\\name \\"quoted\\""'
 
 
+def test_doxygen_comment_renders_display_notation_and_keeps_autoref() -> None:
+    rendered = _doxygen_comment(
+        "Ozone (O\\textsubscript{3}) is 1.1\\textsuperscript{N\u201364} seconds.\n"
+        "See GS1 \\RefRef{gs1} and \\url{http://www.oid-info.com/}.\n"
+        "\\textit{Local time} = \\textit{UTC time}:\n"
+        "\\begin{itemize}\n"
+        "\\item A value of 1 represents one step.\n"
+        "\\end{itemize}\n"
+        "Gap\\vspace{1\\baselineskip}Otherwise \\hspace{1cm}next.\\newpage\n"
+        "Placeholder \\textellipsis and UTC time{{:}}\n"
+        "Refer to Temperature characteristic in \\autoref{sec:org.bluetooth.characteristic.temperature}."
+    )
+
+    assert "Ozone (O₃) is 1.1ᴺ⁻⁶⁴ seconds." in rendered
+    assert "See GS1 gs1 and http://www.oid-info.com/." in rendered
+    assert "Local time = UTC time:" in rendered
+    assert "\\begin" not in rendered
+    assert "\\item" not in rendered
+    assert "A value of 1 represents one step." in rendered
+    assert "\\vspace" not in rendered
+    assert "\\hspace" not in rendered
+    assert "\\newpage" not in rendered
+    assert "Placeholder … and UTC time:" in rendered
+    assert r"\\autoref{sec:org.bluetooth.characteristic.temperature}" in rendered
+
+
 def test_doxygen_comment_escapes_commands_and_comment_terminators() -> None:
     rendered = _doxygen_comment("Summary @note\nDetails */ and \\ref", indent="    ", file_name="value.h")
 
