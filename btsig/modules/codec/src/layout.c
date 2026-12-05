@@ -39,7 +39,8 @@ static bool array_valid(const btsig_characteristic_descriptor* descriptor, size_
         return false;
     }
     if (!wire->count_prefixed) {
-        return index + 1 == descriptor->layout.field_count;
+        // The element count is the remaining value only when the source did not state one count.
+        return wire->array_minimum == wire->array_capacity || index + 1 == descriptor->layout.field_count;
     }
     btsig_field_descriptor prefix;
     return index > 0 && codec_field_load(descriptor, index - 1, &prefix) && !prefix.wire.array_capacity &&
@@ -48,12 +49,37 @@ static bool array_valid(const btsig_characteristic_descriptor* descriptor, size_
             prefix.wire.type == BTSIG_WIRE_UINT32);
 }
 
+// A stated element count has one octet width. Any other array length comes from the value.
+static bool measure_array(const btsig_characteristic_descriptor* descriptor, size_t index,
+                          const btsig_field_descriptor* field, MeasuredWire* measured) {
+    if (!array_valid(descriptor, index, field)) {
+        return false;
+    }
+    if (field->wire.count_prefixed != 0 || field->wire.array_minimum != field->wire.array_capacity) {
+        measured->arrays = true;
+        return true;
+    }
+    const size_t width = btsig_wire_width(field->wire.type);
+    if (width == 0 || field->wire.array_capacity > SIZE_MAX / width) {
+        return false;
+    }
+    const size_t field_width = width * field->wire.array_capacity;
+    if (field->wire.presence != BTSIG_PRESENT_ALWAYS) {
+        measured->optional = true;
+        return true;
+    }
+    if (measured->fixed_octets > SIZE_MAX - field_width) {
+        return false;
+    }
+    measured->fixed_octets += field_width;
+    return true;
+}
+
 static bool measure_field(const btsig_characteristic_descriptor* descriptor, size_t index,
                           const btsig_field_descriptor* field, MeasuredWire* measured, size_t* packed_bits) {
     const size_t bits = btsig_wire_bit_width(field->wire.type);
     if (field->wire.array_capacity) {
-        measured->arrays = true;
-        return array_valid(descriptor, index, field);
+        return measure_array(descriptor, index, field, measured);
     }
     if (bits != 0) {
         if (measured->utf8_tail || measured->uuid_tail) {

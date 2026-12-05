@@ -16,6 +16,8 @@ typedef enum btsig_wire_type {
     BTSIG_WIRE_UINT32,
     BTSIG_WIRE_UINT48,
     BTSIG_WIRE_UINT64,
+    BTSIG_WIRE_UINT128,
+    BTSIG_WIRE_SIGNED_MAGNITUDE32,
     BTSIG_WIRE_SINT8,
     BTSIG_WIRE_SINT16,
     BTSIG_WIRE_SINT24,
@@ -52,6 +54,7 @@ typedef enum btsig_wire_type {
 typedef enum btsig_sentinel_meaning {
     BTSIG_SENTINEL_NOT_KNOWN = 0,
     BTSIG_SENTINEL_NOT_VALID = 1,
+    BTSIG_SENTINEL_NOT_CONFIGURED = 2,
 } btsig_sentinel_meaning;
 
 typedef struct btsig_sentinel {

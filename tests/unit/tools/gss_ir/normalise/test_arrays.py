@@ -16,6 +16,8 @@ from tools.gss_ir.sources.gss import GssField
         ("n", "variable", 0, 256, False),
         ("1-3", "2-6", 1, 3, False),
         ("0-9", "0-18", 0, 9, False),
+        ("2", "4", 2, 2, False),
+        ("2", "0 or 4", 2, 2, False),
     ],
 )
 def test_array_resolves_octet_bounds(

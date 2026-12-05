@@ -75,9 +75,35 @@ static btsig_error write_raw(const EncodeInput* in, const EncodeCursor* cursor, 
     return btsig_wire_write_bits(in->sink->out, in->measured->fixed_octets, cursor->bit, bits, raw);
 }
 
+static btsig_error encode_uint128(const EncodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
+                                  EncodeCursor* cursor) {
+    const btsig_bytes buffer = codec_sink_bytes(in->sink);
+    if (cursor->octet > in->sink->size || BTSIG_UINT128_OCTETS > in->sink->size - cursor->octet) {
+        return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, buffer);
+    }
+    btsig_uint128 stored;
+    const btsig_error loaded = codec_load_uint128(in->base, field, stored);
+    if (loaded.status != BTSIG_OK) {
+        return codec_annotate(loaded, refs->name, buffer);
+    }
+    if (in->sink->write) {
+        const btsig_error written =
+            btsig_wire_write_uint128(in->sink->out + cursor->octet, in->sink->size - cursor->octet, stored);
+        if (written.status != BTSIG_OK) {
+            return codec_annotate(written, refs->name, buffer);
+        }
+    }
+    cursor->octet += BTSIG_UINT128_OCTETS;
+    cursor->bit = cursor->octet * BTSIG_WIRE_BITS_PER_OCTET;
+    return codec_accept(buffer);
+}
+
 static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsig_field_descriptor* field,
                                  const FieldRefs* refs, EncodeCursor* cursor) {
     const btsig_bytes buffer = codec_sink_bytes(in->sink);
+    if (field->wire.type == BTSIG_WIRE_UINT128) {
+        return encode_uint128(in, field, refs, cursor);
+    }
     const size_t bits = btsig_wire_bit_width(field->wire.type);
     const size_t width = bits == 0 ? btsig_wire_width(field->wire.type) : 0;
     int64_t raw = 0;
@@ -99,7 +125,11 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
     if (bits == 0 && (cursor->octet > in->sink->size || width > in->sink->size - cursor->octet)) {
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, buffer);
     }
-    const btsig_error written = write_raw(in, cursor, bits, width, raw);
+    const btsig_error written =
+        field->wire.type == BTSIG_WIRE_SIGNED_MAGNITUDE32 && in->sink->write
+            ? btsig_wire_write_signed_magnitude32(in->sink->out == NULL ? NULL : in->sink->out + cursor->octet,
+                                                  in->sink->size - cursor->octet, raw)
+            : write_raw(in, cursor, bits, width, raw);
     if (written.status != BTSIG_OK) {
         return codec_annotate(written, refs->name, buffer);
     }

@@ -31,6 +31,9 @@ btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
     if (meaning == BTSIG_SENTINEL_NOT_KNOWN) {
         return BTSIG_NOT_KNOWN;
     }
+    if (meaning == BTSIG_SENTINEL_NOT_CONFIGURED) {
+        return BTSIG_NOT_CONFIGURED;
+    }
     return BTSIG_NOT_VALID;
 }
 

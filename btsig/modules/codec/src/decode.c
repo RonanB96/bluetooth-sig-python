@@ -77,8 +77,35 @@ static btsig_error store_raw(const DecodeInput* in, const btsig_field_descriptor
     return stored ? codec_accept(in->bytes) : codec_make_error(BTSIG_INVALID_ARGUMENT, refs->name, in->bytes);
 }
 
+static btsig_error decode_uint128(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
+                                  DecodeCursor* cursor) {
+    if (cursor->octet > in->bytes.size || BTSIG_UINT128_OCTETS > in->bytes.size - cursor->octet) {
+        return codec_make_error(BTSIG_INSUFFICIENT_DATA, refs->name, in->bytes);
+    }
+    btsig_uint128 stored;
+    const btsig_error read =
+        btsig_wire_read_uint128(in->bytes.data + cursor->octet, in->bytes.size - cursor->octet, stored);
+    if (read.status != BTSIG_OK) {
+        return codec_annotate(read, refs->name, in->bytes);
+    }
+    if (in->output != NULL) {
+        const btsig_error stored_error = codec_store_uint128(in->output, field, stored);
+        if (stored_error.status != BTSIG_OK) {
+            return codec_annotate(stored_error, refs->name, in->bytes);
+        }
+    } else if (!codec_member_storable(field)) {
+        return codec_make_error(BTSIG_INVALID_ARGUMENT, refs->name, in->bytes);
+    }
+    cursor->octet += BTSIG_UINT128_OCTETS;
+    cursor->bit = cursor->octet * BTSIG_WIRE_BITS_PER_OCTET;
+    return codec_accept(in->bytes);
+}
+
 static btsig_error decode_scalar(const DecodeInput* in, size_t index, const btsig_field_descriptor* field,
                                  const FieldRefs* refs, DecodeCursor* cursor) {
+    if (field->wire.type == BTSIG_WIRE_UINT128) {
+        return decode_uint128(in, field, refs, cursor);
+    }
     const size_t bits = btsig_wire_bit_width(field->wire.type);
     int64_t raw = 0;
     if (bits == 0) {

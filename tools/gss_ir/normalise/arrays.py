@@ -12,7 +12,7 @@ from .field_builders import _scalar
 from .result import Unsupported
 from .utf8 import ATT_MAX_VALUE_OCTETS
 
-_ARRAY = re.compile(r"([us]int\d+)\s*\[(n|Count|\d+\s*[-\u2013]\s*\d+)\]")
+_ARRAY = re.compile(r"([us]int\d+)\s*\[(n|Count|\d+\s*[-\u2013]\s*\d+|\d+)\]")
 _SPAN = re.compile(r"(\d+)\s*[-\u2013]\s*(\d+)")
 
 
@@ -27,10 +27,16 @@ def array_field(raw: GssField, units: dict[str, int]) -> ScalarField | Unsupport
     width = WIRE_SIZE_BYTES[WireType(element)]
     low, high = 0, ATT_MAX_VALUE_OCTETS // width
     counted = bound == "Count"
+    fixed = bound.isdigit()
     if span := _SPAN.fullmatch(bound):
         low, high = map(int, span.groups())
+    elif fixed:
+        low = high = int(bound)
     size = raw.size.removeprefix("0 or ")
-    if octets := _SPAN.fullmatch(size):
+    if fixed:
+        if size != str(high * width):
+            return Unsupported(rule="array", detail=f"bounds disagree: {raw.type_text}, {raw.size}")
+    elif octets := _SPAN.fullmatch(size):
         start, end = map(int, octets.groups())
         if start % width or end % width or (span and (low, high) != (start // width, end // width)):
             return Unsupported(rule="array", detail=f"bounds disagree: {raw.type_text}, {raw.size}")

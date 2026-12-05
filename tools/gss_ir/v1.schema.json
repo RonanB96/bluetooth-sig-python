@@ -186,6 +186,7 @@
         "gatt_uuid",
         "medfloat16",
         "medfloat32",
+        "signed_magnitude32",
         "sint16",
         "sint24",
         "sint32",
@@ -201,6 +202,7 @@
         "uint5",
         "uint6",
         "uint64",
+        "uint128",
         "uint7",
         "uint8",
         "utf8"
@@ -267,6 +269,7 @@
       "title": "SentinelMeaning",
       "description": "Sentinel meanings defined for this schema version.",
       "enum": [
+        "not_configured",
         "not_known",
         "not_valid"
       ]

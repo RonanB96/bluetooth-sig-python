@@ -51,6 +51,8 @@ def _meaning(text: str) -> SentinelMeaning | None:
     lowered = " ".join(text.strip().lower().split())
     if any(token in lowered for token in _BLOCKED):
         return None
+    if "not configured" in lowered:
+        return SentinelMeaning.NOT_CONFIGURED
     if "not known" in lowered or lowered == "unknown":
         return SentinelMeaning.NOT_KNOWN
     if "not valid" in lowered or lowered == "invalid":

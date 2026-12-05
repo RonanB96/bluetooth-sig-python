@@ -39,6 +39,12 @@ def _c_struct_member(member: _Member) -> str:
     return f"{comment}\n{declaration}" if comment else declaration
 
 
+def _uint128_include(item: _Characteristic) -> str:
+    if any(member.value_kind == "BTSIG_VALUE_UINT128" for member in item.members):
+        return '#include "btsig/types/uint128.h"\n'
+    return ""
+
+
 def _uuid_include(item: _Characteristic) -> str:
     if any(member.value_kind == "BTSIG_VALUE_UUID" for member in item.members):
         return '#include "btsig/types/uuid.h"\n'
@@ -92,7 +98,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"#ifndef {guard}\n"
         f"#define {guard}\n\n"
         '#include "btsig/types/status.h"\n'
-        f"{_uuid_include(item)}\n"
+        f"{_uuid_include(item)}{_uint128_include(item)}\n"
         "#include <stddef.h>\n"
         "#include <stdint.h>\n\n"
         f"{_shared_enum_include(item)}"

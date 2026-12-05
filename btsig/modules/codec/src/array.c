@@ -4,6 +4,11 @@
 
 #include "internal.h"
 
+// A stated element count has one width. A count taken from the remaining value does not.
+static bool fixed_count(const btsig_field_descriptor* field) {
+    return field->wire.count_prefixed == 0 && field->wire.array_minimum == field->wire.array_capacity;
+}
+
 static bool unrestricted_octets(const btsig_field_descriptor* field) {
     return field->wire.type == BTSIG_WIRE_UINT8 && field->limits.raw_minimum == 0 &&
            field->limits.raw_maximum == UINT8_MAX && field->limits.flag_mask == 0 && field->limits.allowed.count == 0 &&
@@ -14,8 +19,10 @@ btsig_error codec_decode_array(btsig_bytes input, uint8_t* output, const btsig_f
                                const FieldRefs* refs, int64_t prefix, size_t* octet) {
     const size_t width = btsig_wire_width(field->wire.type);
     const size_t remaining = input.size - *octet;
-    const uint64_t count = field->wire.count_prefixed ? (uint64_t)prefix : remaining / width;
-    if ((!field->wire.count_prefixed && remaining % width) || count < field->wire.array_minimum ||
+    const bool fixed = fixed_count(field);
+    const uint64_t count =
+        field->wire.count_prefixed != 0 ? (uint64_t)prefix : (fixed ? field->wire.array_capacity : remaining / width);
+    if ((!fixed && field->wire.count_prefixed == 0 && remaining % width != 0) || count < field->wire.array_minimum ||
         count > field->wire.array_capacity) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, refs->name, input);
     }

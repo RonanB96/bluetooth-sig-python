@@ -59,10 +59,12 @@ class WireType(str, Enum):
     UINT32 = "uint32"
     UINT48 = "uint48"
     UINT64 = "uint64"
+    UINT128 = "uint128"
     SINT8 = "sint8"
     SINT16 = "sint16"
     SINT24 = "sint24"
     SINT32 = "sint32"
+    SIGNED_MAGNITUDE32 = "signed_magnitude32"
     BOOLEAN8 = "boolean8"
     BOOLEAN16 = "boolean16"
     BOOLEAN24 = "boolean24"
@@ -91,10 +93,12 @@ WIRE_SIZE_BYTES: dict[WireType, int] = {
     WireType.UINT32: 4,
     WireType.UINT48: 6,
     WireType.UINT64: 8,
+    WireType.UINT128: 16,
     WireType.SINT8: 1,
     WireType.SINT16: 2,
     WireType.SINT24: 3,
     WireType.SINT32: 4,
+    WireType.SIGNED_MAGNITUDE32: 4,
     WireType.BOOLEAN8: 1,
     WireType.BOOLEAN16: 2,
     WireType.BOOLEAN24: 3,
@@ -110,6 +114,7 @@ class SentinelMeaning(str, Enum):
 
     NOT_KNOWN = "not_known"
     NOT_VALID = "not_valid"
+    NOT_CONFIGURED = "not_configured"
 
 
 class Transform(ContractStruct, frozen=True):

@@ -28,6 +28,7 @@ _UNSIGNED_WIRE = frozenset(
         WireType.UINT32,
         WireType.UINT48,
         WireType.UINT64,
+        WireType.UINT128,
     }
 )
 _SIGNED_WIRE = frozenset({WireType.SINT8, WireType.SINT16, WireType.SINT24, WireType.SINT32})
@@ -69,6 +70,9 @@ def integer_domain(wire: WireType) -> tuple[int, int] | None:
     """
     if wire in SUBBYTE_WIDTHS:
         return subbyte_domain(wire)
+    # Sign-magnitude uses the sign bit, so -2^31 is not a numeric value.
+    if wire is WireType.SIGNED_MAGNITUDE32:
+        return (-(2**31 - 1), 2**31 - 1)
     if wire not in _UNSIGNED_WIRE and wire not in _SIGNED_WIRE:
         return None
     bits = WIRE_SIZE_BYTES[wire] * BITS_PER_OCTET

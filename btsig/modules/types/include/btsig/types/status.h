@@ -33,7 +33,9 @@ typedef enum btsig_status {
     /** Characteristic data contains a not-known value. */
     BTSIG_NOT_KNOWN = 7,
     /** Characteristic data contains a not-valid value. */
-    BTSIG_NOT_VALID = 8
+    BTSIG_NOT_VALID = 8,
+    /** Characteristic data contains a not-configured value. */
+    BTSIG_NOT_CONFIGURED = 9
 } btsig_status;
 
 typedef enum btsig_value_kind {
@@ -46,7 +48,8 @@ typedef enum btsig_value_kind {
     BTSIG_VALUE_SINT32 = 6,
     BTSIG_VALUE_DOUBLE = 7,
     BTSIG_VALUE_UTF8 = 8,
-    BTSIG_VALUE_UUID = 9
+    BTSIG_VALUE_UUID = 9,
+    BTSIG_VALUE_UINT128 = 10
 } btsig_value_kind;
 
 /** @brief Characteristic data and its length. */
