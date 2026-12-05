@@ -9,8 +9,10 @@ import msgspec
 
 IR_VERSION = 1
 IDENTIFIER_PREFIX = "org.bluetooth.characteristic."
+AD_TYPE_PREFIX = "org.bluetooth.ad_type."
 UNIT_PREFIX = "org.bluetooth.unit."
 UUID16_MAX = 0xFFFF
+AD_TYPE_MAX = 0xFF
 BITS_PER_OCTET = 8
 
 _SNAKE_CASE = re.compile(r"[a-z][a-z0-9_]*\Z")
@@ -221,15 +223,28 @@ class Provenance(ContractStruct, frozen=True):
     source_identifier: str
 
 
-class IrDocument(ContractStruct, frozen=True):
-    """One self-contained characteristic document, including its source description."""
+class DocumentKind(str, Enum):
+    """Whether the document translates a characteristic or one advertising-data type."""
+
+    CHARACTERISTIC = "characteristic"
+    AD_TYPE = "ad_type"
+
+
+class IrDocument(ContractStruct, frozen=True, kw_only=True):
+    """One characteristic or advertising-data document, including its source description.
+
+    ``kind`` and ``ad_type`` default so a characteristic document encodes without them.
+    A characteristic identity is ``uuid``. An advertising-data identity is ``ad_type``.
+    """
 
     schema_version: int
     identifier: str
-    uuid: int
+    uuid: int | None = None
     provenance: Provenance
     fields: tuple[ScalarField, ...]
     description: str = ""
+    kind: DocumentKind = DocumentKind.CHARACTERISTIC
+    ad_type: int | None = None
 
 
 _DECODER = msgspec.json.Decoder(IrDocument, strict=True)
@@ -386,9 +401,23 @@ def validate_ir(document: IrDocument) -> None:
             IrErrorCode.UNSUPPORTED_VERSION,
             f"expected schema_version {IR_VERSION}, got {document.schema_version}",
         )
-    if not document.identifier.startswith(IDENTIFIER_PREFIX):
-        raise _semantic_error("identifier must use the Bluetooth SIG characteristic prefix")
-    _check_uuid16(document.uuid, "uuid")
+    if document.kind is DocumentKind.CHARACTERISTIC:
+        if document.ad_type is not None:
+            raise _semantic_error("characteristic document has an AD type")
+        if not document.identifier.startswith(IDENTIFIER_PREFIX):
+            raise _semantic_error("identifier must use the Bluetooth SIG characteristic prefix")
+        if document.uuid is None:
+            raise _semantic_error("uuid must be a 16-bit UUID")
+        _check_uuid16(document.uuid, "uuid")
+    elif document.kind is DocumentKind.AD_TYPE:
+        if document.uuid is not None:
+            raise _semantic_error("AD type document has a characteristic UUID")
+        if document.ad_type is None or document.ad_type < 0 or document.ad_type > AD_TYPE_MAX:
+            raise _semantic_error("ad_type must be an 8-bit value")
+        if not document.identifier.startswith(AD_TYPE_PREFIX):
+            raise _semantic_error("identifier must use the Bluetooth SIG AD type prefix")
+    else:
+        raise _semantic_error("document kind is not characteristic or ad_type")
     if not document.provenance.source_path:
         raise _semantic_error("provenance source_path must not be empty")
     if document.provenance.source_identifier != document.identifier:

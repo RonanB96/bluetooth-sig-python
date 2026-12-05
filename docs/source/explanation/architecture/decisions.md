@@ -215,7 +215,7 @@ The library does not open a connection.
 
 #### Negative
 
-- **NEG-008**: Advertising, profiles, and connection handling are outside this codec.
+- **NEG-008**: Profiles and connection handling are outside this codec. Advertising data translation is ADR-017.
 - **NEG-009**: Ten generated characteristic names are also listed in `generated/errors.json`.
 - **NEG-010**: Service YAML tables are not emitted yet. Characteristic coverage is unfinished while `generated/errors.json` has rows that are not approved overrides.
 
@@ -226,10 +226,10 @@ The library does not open a connection.
 - **ALT-013**: **Description**: Add mandatory or optional flags, or other membership rules, that the service YAML does not contain.
 - **ALT-014**: **Rejection Reason**: The codec emits the schema fields. It does not add fields the schema does not define.
 
-#### Grow the C core to advertising, profiles, and a Python API before coverage is complete
+#### Grow the C core to profiles and a Python API before coverage is complete
 
-- **ALT-015**: **Description**: Rebuild the former Python feature set beside the codec first.
-- **ALT-016**: **Rejection Reason**: Those features are deferred until the characteristic and service baseline is met.
+- **ALT-015**: **Description**: Rebuild the former Python feature set beside the codec first. Advertising data translation is ADR-017.
+- **ALT-016**: **Rejection Reason**: Profiles and a Python API are deferred until the characteristic and service baseline is met. Advertising data translation is ADR-017.
 
 #### Make the archived Python package the supported API
 
@@ -286,6 +286,75 @@ The public API must be type safe, while the generated field table stays small da
 ### References
 
 - **REF-010**: `.tmp/plan.md`, Story E.
+
+## ADR-017: Advertising data translation
+
+**Accepted** | Proposed | Rejected | Superseded | Deprecated
+
+**Date**: 2026-12-05
+
+### Context
+
+The advertising ticket text called this record ADR-016. That number is already ADR-016, "Typed public structs over a compact field table".
+
+Each of the 52 entries in `bluetooth_sig/assigned_numbers/core/ad_types.yaml` has the keys `value`, `name`, and `reference`.
+
+The public repository root lists `MSC_tool_styles`, `assigned_numbers`, `dp`, `gss`, and `.gitignore` ([bluetooth-SIG/public src/main](https://bitbucket.org/bluetooth-SIG/public/src/main/)). `assigned_numbers` lists `company_identifiers`, `core`, `mesh`, `profiles_and_services`, `service_discovery`, and `uuids` ([assigned_numbers](https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/)). `assigned_numbers/core` lists assigned-number YAML files, including `ad_types.yaml` ([assigned_numbers/core](https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/core/)). Those three listings contain no advertising payload layout directory.
+
+Part A of `.tmp/sig-specs/txt/core-specification-supplement-15_spec.txt` defines the data types for Extended Inquiry Response, Advertising Data, Scan Response Data, Additional Controller Advertising Data, and OOB data blocks (Part A, "1. Data Types definitions and formats"). Format text in Part A, 1.1 (Table 1.2), 1.11 (Table 1.12), 1.12 (Table 1.13), and 1.23 (Table 1.22) is prose. Table 1.1 is the permitted-usage table. Section 1.22 points the Broadcast_Code format at Core Vol 3, Part C, Section 3.2.6.
+
+The copies read under `.tmp/adv-research/` do not emit an advertising payload codec. `zephyr_data.c` (`bt_data_parse`, `bt_data_serialize`), `nimble_adv.c` (`ble_hs_adv_parse_fields`, `ble_hs_adv_set_fields`), `bluez_ad.c` (`bt_ad_add_data`, `type_reject_list`), `btstack_ad_parser.c` (`ad_iterator_init`, `ad_iterator_next`), and `wireshark_bthci_cmd.c` (`dissect_eir_ad_data`) are C functions in those files.
+
+`btstack_data_types.py` writes data-type constants scraped from a SIG page. `ws_gen_bt.py` writes UUID and company-identifier strings from assigned-number YAML.
+
+### Decision
+
+1. Translation covers the bytes of one AD structure, to a typed value and back, and splits a payload into length, type, and value structures. `bt_data_parse` (`.tmp/adv-research/zephyr_data.c`), `ad_iterator_next` (`.tmp/adv-research/btstack_ad_parser.c`), and `dissect_eir_ad_data` (`.tmp/adv-research/wireshark_bthci_cmd.c`) each read a length octet, a type octet, and the following value. Advertising state, scanning, and PDU headers are outside this translation. Placement in Table 1.1 (Part A, Table 1.1, "Permitted usages for data types") is outside. Decryption of Encrypted Data is outside; Part A, 1.23.3 defines CCM over the Payload and MIC.
+2. Layout YAML belongs in `tools/gss_ir/ad_supplement/`. The assigned value, name, and reference stay in `ad_types.yaml`.
+3. A layout reuses a characteristic codec where the specification states that the AD value is that characteristic value. Part A, 1.12 states: "This value shall be the same as the Appearance characteristic, as defined in [Vol 3] Part C, Section 12.2." Table 1.13 gives the format `«Appearance» uint16`.
+4. Service Data is the service UUID plus the remainder octets. Table 1.12 says the first value contains the service UUID and that any remainder contains additional service data (Part A, 1.11).
+5. Advertising-data documents stay on IR schema version 1. `kind` and `ad_type` are optional fields. Canonical encoding omits them for a characteristic, and `validate_ir` still requires that document to use the characteristic identifier prefix and a 16-bit `uuid`. An advertising-data document has no characteristic UUID. Its identity is the 8-bit `ad_type`. The result when an AD type is absent, and the flash size of assigned-number tables, stay undecided.
+
+### Consequences
+
+#### Positive
+
+- **POS-014**: An AD structure has a typed value. Assigned-number rows stay `value`, `name`, and `reference` (`bluetooth_sig/assigned_numbers/core/ad_types.yaml`).
+- **POS-015**: Appearance follows the characteristic value named in Part A, 1.12. Another AD type reuses a characteristic codec when its own text states that its value is that characteristic value.
+
+#### Negative
+
+- **NEG-016**: Table 1.1 placement is outside the translation. The Optional, once-only, and reserved-context marks in that table are not part of encode or decode.
+- **NEG-017**: The Service Data remainder stays octets (Table 1.12). The service UUID does not select a characteristic codec in this record.
+- **NEG-018**: Encrypted Data decryption is outside the translation. Part A, 1.23.3 still defines CCM for the Payload and MIC.
+
+### Alternatives Considered
+
+#### Read payload layouts from the public repository
+
+- **ALT-021**: **Description**: Take AD field layouts from [bluetooth-SIG/public](https://bitbucket.org/bluetooth-SIG/public/src/main/).
+- **ALT-022**: **Rejection Reason**: Those listings name `MSC_tool_styles`, `assigned_numbers`, `dp`, `gss`, and assigned-number YAML, including `ad_types.yaml`. The repository description names Assigned Numbers, the GATT Specification Supplement, and Device Properties. Local `ad_types.yaml` entries have the keys `value`, `name`, and `reference`.
+
+#### One hand-written parser per AD type
+
+- **ALT-023**: **Description**: Decode each AD type in its own function, as the copies under `.tmp/adv-research/` do.
+- **ALT-024**: **Rejection Reason**: Those copies do not emit a payload codec from a layout. This record places layouts in YAML under `tools/gss_ir/ad_supplement/`, beside the supplement YAML named in ADR-014.
+
+#### Reuse a characteristic codec whenever the names match
+
+- **ALT-025**: **Description**: Embed a characteristic codec for every AD type that shares a name with a characteristic.
+- **ALT-026**: **Rejection Reason**: Reuse follows a specification statement that the AD value is the characteristic value. Part A, 1.12 is that statement for Appearance.
+
+### Implementation Notes
+
+- **IMP-017**: The IR schema stays version 1. `tools/gss_ir/v1.py` `ContractStruct` sets `omit_defaults=True`, so a characteristic document does not gain `kind` or `ad_type` bytes. The result when an AD type is absent, and the flash size of assigned-number tables, stay undecided.
+- **IMP-018**: `bluetooth_sig/` stays the assigned-number source. AD field layouts belong in `tools/gss_ir/ad_supplement/`. That directory is absent.
+
+### References
+
+- **REF-011**: ADR-014 for SIG YAML, IR, then C. ADR-015 for the characteristic and service boundary.
+- **REF-012**: `.tmp/sig-specs/txt/core-specification-supplement-15_spec.txt`, Part A, sections 1 and 1.11 to 1.12 and 1.23.
+- **REF-013**: `.tmp/plan.md` for the advertising stories.
 
 ## Superseded records
 

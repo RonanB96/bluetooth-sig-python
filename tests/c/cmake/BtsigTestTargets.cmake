@@ -26,6 +26,13 @@ function(btsig_configure_test_target target label)
     set_tests_properties(${target} PROPERTIES LABELS "${label}")
 endfunction()
 
+# Header-only modules have no handwritten .c, so they are outside the source manifest.
+function(btsig_add_header_unit_test target test_source)
+    add_executable(${target} ${test_source})
+    target_include_directories(${target} PRIVATE "${BTSIG_SOURCE_ROOT}/types/include")
+    btsig_configure_test_target(${target} unit)
+endfunction()
+
 function(btsig_add_unit_test target production_source test_source)
     add_executable(${target} ${production_source} ${test_source} ${ARGN})
     target_include_directories(${target} PRIVATE

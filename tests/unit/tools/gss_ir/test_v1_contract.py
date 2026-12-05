@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import msgspec
 import pytest
 
 from tests.unit.support.test_fakes import make_ir_document
 from tools.gss_ir import IrContractError, IrErrorCode, decode_ir, encode_ir
 from tools.gss_ir.v1 import (
+    DocumentKind,
     Enumerator,
     IrDocument,
     Provenance,
@@ -29,8 +32,11 @@ def test_document_round_trip_is_canonical() -> None:
 
     assert encode_ir(document) == encoded
     assert document.provenance.source_identifier == document.identifier
+    assert document.kind is DocumentKind.CHARACTERISTIC
     assert b'"transform"' not in encoded
     assert b'"sentinels"' not in encoded
+    assert b'"kind"' not in encoded
+    assert b'"ad_type"' not in encoded
 
 
 def test_unknown_field_is_rejected() -> None:
@@ -173,3 +179,13 @@ def test_flag_that_is_not_one_bit_is_rejected() -> None:
         encode_ir(document)
 
     assert error.value.code is IrErrorCode.SEMANTIC_VIOLATION
+
+
+def test_checked_in_characteristic_ir_stays_canonical() -> None:
+    directory = Path(__file__).resolve().parents[4] / "generated/ir/1"
+    paths = sorted(directory.glob("org.bluetooth.characteristic.*.json"))
+
+    assert paths
+    for path in paths:
+        data = path.read_bytes()
+        assert encode_ir(decode_ir(data)) == data

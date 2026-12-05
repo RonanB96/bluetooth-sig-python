@@ -12,7 +12,7 @@ from pytest import MonkeyPatch
 from tests.unit.support.test_fakes import FakeFileTree, make_ir_document
 from tools.gss_ir import emit_cpp
 from tools.gss_ir.emission.model import EmitError
-from tools.gss_ir.v1 import encode_ir
+from tools.gss_ir.v1 import DocumentKind, IrDocument, Provenance, encode_ir
 
 
 @pytest.mark.parametrize(
@@ -37,6 +37,27 @@ def test_read_documents_filters_blacklisted_paths_and_rejects_noncanonical_ir(un
     valid = emit_cpp._read_documents(unit_files.root, frozenset({"org.bluetooth.characteristic.blocked"}))
 
     assert [item.identifier for item in valid] == ["org.bluetooth.characteristic.valid"]
+
+
+def test_characteristic_emitter_ignores_an_ad_type_document(unit_files: FakeFileTree) -> None:
+    characteristic = make_ir_document(identifier="org.bluetooth.characteristic.valid")
+    ad_type = IrDocument(
+        schema_version=1,
+        identifier="org.bluetooth.ad_type.sample_signal",
+        provenance=Provenance(
+            source_path="unit-test",
+            source_identifier="org.bluetooth.ad_type.sample_signal",
+        ),
+        fields=characteristic.fields,
+        kind=DocumentKind.AD_TYPE,
+        ad_type=0x7E,
+    )
+    unit_files.write("generated/ir/1/org.bluetooth.characteristic.valid.json", encode_ir(characteristic).decode())
+    unit_files.write("generated/ir/1/org.bluetooth.ad_type.sample_signal.json", encode_ir(ad_type).decode())
+
+    documents = emit_cpp._read_documents(unit_files.root, frozenset())
+
+    assert [item.identifier for item in documents] == ["org.bluetooth.characteristic.valid"]
 
     unit_files.write("generated/ir/1/org.bluetooth.characteristic.valid.json", '{\n  "schema_version": 1}')
     with pytest.raises(EmitError, match="not canonical"):

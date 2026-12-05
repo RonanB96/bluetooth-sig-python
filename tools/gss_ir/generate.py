@@ -12,7 +12,13 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tools.gss_ir.normalise import Unsupported, iter_characteristic_paths, normalise_path
+from tools.gss_ir.normalise import (
+    Unsupported,
+    iter_ad_type_paths,
+    iter_characteristic_paths,
+    normalise_ad_path,
+    normalise_path,
+)
 from tools.gss_ir.sources.overrides import warn_handwritten_gss_overlaps
 from tools.gss_ir.v1 import IR_VERSION, IrDocument, encode_ir
 
@@ -121,6 +127,7 @@ def generate_characteristics(
     errors: list[dict[str, str]] = []
     seen_identifiers: dict[str, str] = {}
     seen_uuids: dict[int, str] = {}
+    seen_ad_values: dict[int, str] = {}
     _write_errors(destination, errors)
     for path in paths:
         if path.stem in blocked_ids:
@@ -144,20 +151,77 @@ def generate_characteristics(
             )
             _write_errors(destination, errors)
             continue
-        previous_uuid = seen_uuids.get(result.uuid)
+        uuid = result.uuid
+        if uuid is None:
+            errors.append(
+                {
+                    "identifier": path.stem,
+                    "source_path": path.resolve().relative_to(repo.resolve()).as_posix(),
+                    "rule": "ir",
+                    "detail": f"{result.identifier} has no characteristic UUID",
+                }
+            )
+            _write_errors(destination, errors)
+            continue
+        previous_uuid = seen_uuids.get(uuid)
         if previous_uuid is not None:
             errors.append(
                 {
                     "identifier": path.stem,
                     "source_path": path.resolve().relative_to(repo.resolve()).as_posix(),
                     "rule": "characteristic_uuid",
-                    "detail": f"duplicate UUID 0x{result.uuid:04X} also used by {previous_uuid}",
+                    "detail": f"duplicate UUID 0x{uuid:04X} also used by {previous_uuid}",
                 }
             )
             _write_errors(destination, errors)
             continue
         seen_identifiers[result.identifier] = path.stem
-        seen_uuids[result.uuid] = result.identifier
+        seen_uuids[uuid] = result.identifier
+        documents.append(result)
+    for path in iter_ad_type_paths(repo):
+        result = normalise_ad_path(path, root=repo)
+        if isinstance(result, Unsupported):
+            errors.append(_error_record(path, repo, result))
+            _write_errors(destination, errors)
+            continue
+        previous = seen_identifiers.get(result.identifier)
+        if previous is not None:
+            errors.append(
+                {
+                    "identifier": path.stem,
+                    "source_path": path.resolve().relative_to(repo.resolve()).as_posix(),
+                    "rule": "identifier",
+                    "detail": f"duplicate identifier {result.identifier} also read from {previous}",
+                }
+            )
+            _write_errors(destination, errors)
+            continue
+        ad_value = result.ad_type
+        if ad_value is None:
+            errors.append(
+                {
+                    "identifier": path.stem,
+                    "source_path": path.resolve().relative_to(repo.resolve()).as_posix(),
+                    "rule": "ir",
+                    "detail": f"{result.identifier} has no AD type value",
+                }
+            )
+            _write_errors(destination, errors)
+            continue
+        previous_ad = seen_ad_values.get(ad_value)
+        if previous_ad is not None:
+            errors.append(
+                {
+                    "identifier": path.stem,
+                    "source_path": path.resolve().relative_to(repo.resolve()).as_posix(),
+                    "rule": "ad_type_assigned",
+                    "detail": f"duplicate AD type 0x{ad_value:02X} also used by {previous_ad}",
+                }
+            )
+            _write_errors(destination, errors)
+            continue
+        seen_identifiers[result.identifier] = path.stem
+        seen_ad_values[ad_value] = result.identifier
         documents.append(result)
     error_payload = _write_errors(destination, errors)
     files: dict[str, bytes] = {"generated/errors.json": error_payload}

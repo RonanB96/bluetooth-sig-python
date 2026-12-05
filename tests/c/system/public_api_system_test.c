@@ -5,6 +5,7 @@
 #include "btsig/power.h"
 #include "btsig/report_map.h"
 #include "btsig/rsc_measurement.h"
+#include "btsig/types/uuid.h"
 
 #include <string.h>
 
@@ -89,6 +90,31 @@ static void test_optional_scaled_variable_and_uuid_workflows(void** state) {
     assert_memory_equal(map.report_map.data, text_wire, sizeof text_wire);
 }
 
+static void test_public_uuid32_kind(void** state) {
+    // 12345678-0000-1000-8000-00805F9B34FB, least significant octet first.
+    const uint8_t expanded[BTSIG_UUID128_OCTETS] = {0xFB, 0x34, 0x9B, 0x5F, 0x80, 0x00, 0x00, 0x80,
+                                                    0x00, 0x10, 0x00, 0x00, 0x78, 0x56, 0x34, 0x12};
+    const uint8_t wire[BTSIG_UUID32_OCTETS] = {0x78, 0x56, 0x34, 0x12};
+    btsig_uuid uuid32 = {.kind = BTSIG_UUID_KIND_32};
+    const btsig_uuid low16 = {.kind = BTSIG_UUID_KIND_16, .as.u16 = 0x5678};
+    btsig_uuid alias128 = {.kind = BTSIG_UUID_KIND_128};
+    btsig_uuid128 out = {0};
+    uint8_t written[BTSIG_UUID32_OCTETS] = {0};
+    (void)state;
+
+    uuid32.as.u32 = btsig_uuid32_read(wire);
+    assert_int_equal(uuid32.kind, BTSIG_UUID_KIND_32);
+    assert_int_equal(uuid32.as.u32, 0x12345678);
+    btsig_uuid32_write(uuid32.as.u32, written);
+    assert_memory_equal(written, wire, sizeof wire);
+    btsig_uuid_expand(&uuid32, out);
+    assert_memory_equal(out, expanded, sizeof expanded);
+    memcpy(alias128.as.u128, expanded, sizeof expanded);
+    assert_true(btsig_uuid_equal(&uuid32, &alias128));
+    assert_false(btsig_uuid128_on_base(expanded));
+    assert_false(btsig_uuid_equal(&uuid32, &low16));
+}
+
 static void test_all_failure_categories_preserve_outputs(void** state) {
     const uint8_t two_bytes[] = {1, 2};
     const uint8_t unknown_power[] = {0xFF, 0xFF, 0xFF};
@@ -127,6 +153,7 @@ int main(void) {
         cmocka_unit_test(test_known_characteristic_round_trip),
         cmocka_unit_test(test_generated_enum_avoids_public_status_tag),
         cmocka_unit_test(test_optional_scaled_variable_and_uuid_workflows),
+        cmocka_unit_test(test_public_uuid32_kind),
         cmocka_unit_test(test_all_failure_categories_preserve_outputs),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
