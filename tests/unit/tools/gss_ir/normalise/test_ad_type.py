@@ -124,3 +124,61 @@ def test_generation_records_ad_type_failures_and_continues(
     assert listed["supported"] == ["org.bluetooth.ad_type.sample_signal"]
     manifest = json.loads(generated["generated/MANIFEST.json"])
     assert [item["path"] for item in manifest["files"]] == [relative]
+
+
+def test_generation_records_malformed_ad_documents_and_continues(
+    unit_files: FakeFileTree,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    _prepare(unit_files)
+    unit_files.write(
+        "tools/gss_ir/ad_supplement/org.bluetooth.ad_type.sample_signal.yaml",
+        _document("sample_signal"),
+    )
+    unit_files.write(
+        "tools/gss_ir/ad_supplement/org.bluetooth.ad_type.malformed_signal.yaml",
+        "ad_type:\n  identifier: org.bluetooth.ad_type.malformed_signal\n",
+    )
+    blacklist = unit_files.write("blacklist.json", "[]")
+    monkeypatch.setattr(generate, "_sig_commit", lambda _root: "test-commit")
+    monkeypatch.setattr(generate, "warn_handwritten_gss_overlaps", lambda _root: None)
+
+    generated = generate.generate_characteristics(blacklist, root=unit_files.root, output_root=unit_files.root / "out")
+
+    errors = json.loads(generated["generated/errors.json"])
+    assert errors == [
+        {
+            "identifier": "org.bluetooth.ad_type.malformed_signal",
+            "source_path": "tools/gss_ir/ad_supplement/org.bluetooth.ad_type.malformed_signal.yaml",
+            "rule": "gss_reader",
+            "detail": ("tools/gss_ir/ad_supplement/org.bluetooth.ad_type.malformed_signal.yaml has no structure"),
+        }
+    ]
+    listed = json.loads(generated["generated/classification.json"])
+    assert listed["supported"] == ["org.bluetooth.ad_type.sample_signal"]
+
+
+def test_generation_rejects_an_ambiguous_duplicate_ad_value(
+    unit_files: FakeFileTree,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    _prepare(unit_files)
+    unit_files.write(
+        "tools/gss_ir/ad_supplement/org.bluetooth.ad_type.sample_signal.yaml",
+        _document("sample_signal"),
+    )
+    unit_files.write(
+        "tools/gss_ir/ad_supplement/org.bluetooth.ad_type.other_signal.yaml",
+        _document("other_signal"),
+    )
+    blacklist = unit_files.write("blacklist.json", "[]")
+    monkeypatch.setattr(generate, "_sig_commit", lambda _root: "test-commit")
+    monkeypatch.setattr(generate, "warn_handwritten_gss_overlaps", lambda _root: None)
+
+    generated = generate.generate_characteristics(blacklist, root=unit_files.root, output_root=unit_files.root / "out")
+
+    errors = json.loads(generated["generated/errors.json"])
+    assert errors[0]["rule"] == AD_TYPE_ASSIGNED_RULE
+    assert errors[0]["detail"] == ("duplicate AD type 0x7E also used by org.bluetooth.ad_type.other_signal")
+    listed = json.loads(generated["generated/classification.json"])
+    assert listed["supported"] == ["org.bluetooth.ad_type.other_signal"]
