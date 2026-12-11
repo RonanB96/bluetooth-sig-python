@@ -1,0 +1,27 @@
+# Source: Core Specification Supplement 15, Part A, 1.3 Flags (Table 1.4).
+ad_type:
+  identifier: org.bluetooth.ad_type.flags
+  name: Flags
+  value: 0x01
+  description: Zero or more octets of Bluetooth LE and controller capability flags.
+  structure:
+    - field: Flags
+      type: boolean[]
+      size: variable
+      description: |-
+        Counted sequence of one-octet flag groups. Named bits 0 through 4
+        have Bluetooth meanings; extension bits remain available.
+  fields:
+    - name: Flags
+      description: Named Flags bits.
+      values:
+        - bit: "0"
+          description: LE Limited Discoverable Mode
+        - bit: "1"
+          description: LE General Discoverable Mode
+        - bit: "2"
+          description: BR/EDR Not Supported
+        - bit: "3"
+          description: Simultaneous LE and BR/EDR to Same Device Capable Controller
+        - bit: "4"
+          description: Previously Used

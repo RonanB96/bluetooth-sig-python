@@ -169,7 +169,7 @@ def _scalar_member(
     c_type, size, align, kind = storage
     cpp_type = c_type if field.value_set is None else _enum_type(field.name, pascal_name)
     c_enum_is_typedef = False
-    if field.value_set is not None:
+    if field.value_set is not None and field.array is None:
         size, align, kind = _enum_storage(field)
         # ISO C restricts enumerator values to int. A wider mask is a typedef.
         c_enum_is_typedef = any(item.value > _INT32_MAX for item in field.enumerators)

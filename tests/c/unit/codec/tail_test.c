@@ -64,9 +64,39 @@ static void test_octet_bounds_preserve_destination(void** state) {
     assert_int_equal(octet, 1);
 }
 
+static void test_utf8_rejects_malformed_sequences_without_mutation(void** state) {
+    static const uint8_t invalid[][4] = {
+        {0x80},
+        {0xC0, 0x80},
+        {0xE0, 0x9F, 0x80},
+        {0xED, 0xA0, 0x80},
+        {0xF4, 0x90, 0x80, 0x80},
+        {0xF0, 0x8F, 0x80, 0x80},
+        {0xE2, 0x82},
+    };
+    static const size_t sizes[] = {1, 2, 3, 3, 4, 4, 2};
+    uint8_t output[8] = {0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5};
+    const uint8_t before[sizeof output] = {0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5};
+    btsig_field_descriptor field = {0};
+    const FieldRefs refs = {"text", NULL, NULL};
+    (void)state;
+
+    btsig_test_init_field(&field, BTSIG_VALUE_UTF8, BTSIG_WIRE_UTF8, 0);
+    field.wire.utf8_capacity = 4;
+    for (size_t index = 0; index < sizeof sizes / sizeof sizes[0]; ++index) {
+        size_t octet = 0;
+        btsig_test_assert_error(
+            codec_decode_tail((btsig_bytes){invalid[index], sizes[index]}, output, &field, &refs, &octet),
+            BTSIG_OUT_OF_RANGE);
+        assert_int_equal(octet, 0);
+        assert_memory_equal(output, before, sizeof output);
+    }
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_utf8_decode_and_encode),
+        cmocka_unit_test(test_utf8_rejects_malformed_sequences_without_mutation),
         cmocka_unit_test(test_uuid_widths_and_failures),
         cmocka_unit_test(test_octet_bounds_preserve_destination),
     };

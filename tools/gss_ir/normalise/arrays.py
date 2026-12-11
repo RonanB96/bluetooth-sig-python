@@ -21,7 +21,7 @@ from .fixed_uuid import fixed_uuid
 from .result import Unsupported
 from .utf8 import ATT_MAX_VALUE_OCTETS
 
-_ARRAY = re.compile(r"([us]int\d+|uuid(?:16|32|128))\s*\[(n|Count|\d+\s*[-\u2013]\s*\d+|\d+)?\]")
+_ARRAY = re.compile(r"(boolean|[us]int\d+|uuid(?:16|32|128))\s*\[(n|Count|\d+\s*[-\u2013]\s*\d+|\d+)?\]")
 _SPAN = re.compile(r"(\d+)\s*[-\u2013]\s*(\d+)")
 
 
@@ -31,10 +31,12 @@ def array_field(raw: GssField, units: dict[str, int]) -> ScalarField | Unsupport
     if not match:
         return None
     element, bound = match.groups()
-    if bound is None and not element.startswith("uuid"):
+    if (element == "boolean" and bound is not None) or (
+        bound is None and element != "boolean" and not element.startswith("uuid")
+    ):
         return None
     uuid_spec = fixed_uuid(element)
-    wire = uuid_spec[0] if uuid_spec is not None else WireType(element)
+    wire = uuid_spec[0] if uuid_spec is not None else WireType.BOOLEAN8 if element == "boolean" else WireType(element)
     if wire not in ARRAY_ELEMENTS or raw.size_in_bits:
         return Unsupported(rule="array", detail=f"unsupported element type or bit size: {raw.type_text}")
     width = WIRE_SIZE_BYTES[wire]

@@ -82,6 +82,11 @@ btsig_error codec_encode_array(const uint8_t* base, const CodecSink* sink, const
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, bytes);
     }
     const uint8_t* data = member + codec_array_data_offset(field);
+    if (field->wire.type == BTSIG_WIRE_BOOLEAN8 && field->wire.count_prefixed == 0) {
+        while (count > field->wire.array_minimum && data[count - 1] == 0) {
+            --count;
+        }
+    }
     if (field->member.kind == BTSIG_VALUE_UINT128) {
         if (sink->write) {
             memcpy(sink->out + *octet, data, (size_t)count * width);

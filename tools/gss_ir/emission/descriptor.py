@@ -160,7 +160,7 @@ def wire_domain(wire: WireType, bit_width: int = 0) -> tuple[int, int]:
 
 
 def _flag_mask(member: _Member) -> int:
-    if member.value_set is not ValueSet.FLAGS:
+    if member.value_set is not ValueSet.FLAGS or member.array is not None:
         return 0
     return sum(enumerator.value for enumerator in member.enumerators)
 
@@ -261,8 +261,13 @@ def _descriptor_lines(item: _Characteristic, layout: _TableLayout, concern_data_
     sentinels = f"{item.name}_sentinels" if layout.has_sentinels else "NULL"
     allowed = f"{item.name}_allowed" if layout.has_allowed else "NULL"
     unit_offset = _offset_token(layout.unit_offset)
+    advertising = item.ad_type is not None
+    assigned = item.ad_type if advertising else item.uuid
+    assert assigned is not None
+    descriptor_type = "btsig_schema_descriptor" if advertising else "btsig_characteristic_descriptor"
+    linkage = "static "
     return [
-        f"static const btsig_characteristic_descriptor {item.name}_descriptor = {{",
+        f"{linkage}const {descriptor_type} {item.name}_descriptor = {{",
         "    .tables = {",
         f"        .text = {item.name}_text,",
         f"        .sentinels = {sentinels},",
@@ -271,7 +276,7 @@ def _descriptor_lines(item: _Characteristic, layout: _TableLayout, concern_data_
         f"        .concern_data = {item.name + '_concern_data' if concern_data_size else 'NULL'},",
         "    },",
         "    .identity = {",
-        f"        .uuid = 0x{item.uuid:04X},",
+        f"        .{'ad_type' if advertising else 'uuid'} = 0x{assigned:04X},",
         f"        .name_offset = {layout.name_offset},",
         f"        .id_offset = {layout.id_offset},",
         f"        .unit_offset = {unit_offset},",
@@ -295,7 +300,7 @@ def _assert_lines(item: _Characteristic) -> list[str]:
         if member.shares_member:
             continue
         lines.append(f'_Static_assert(offsetof({item.c_struct}, {member.name}) == {member.offset}, "member offset");')
-        if member.c_enum_type:
+        if member.c_enum_type and member.array is None:
             stored = member.c_enum_type if member.c_enum_is_typedef else f"enum {member.c_enum_type}"
             lines.append(f'_Static_assert(sizeof({stored}) == {member.size}, "enumeration width");')
     return lines
@@ -303,10 +308,12 @@ def _assert_lines(item: _Characteristic) -> list[str]:
 
 def _wrapper_lines(item: _Characteristic) -> list[str]:
     struct_name = item.c_struct
-    decode = f"btsig_decode_{item.name}"
-    encode = f"btsig_encode_{item.name}"
+    advertising = item.ad_type is not None
+    prefix = "btsig_ad_" if advertising else "btsig_"
+    decode = f"{prefix}decode_{item.name}"
+    encode = f"{prefix}encode_{item.name}"
     descriptor = f"&{item.name}_descriptor"
-    return [
+    lines = [
         f"btsig_error {decode}(",
         "    btsig_bytes input,",
         "    const btsig_context* context,",
@@ -323,13 +330,24 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
         "}",
         "",
     ]
+    if advertising:
+        lines.extend(
+            [
+                f"const btsig_schema_descriptor* btsig_ad_descriptor_{item.name}(void) {{",
+                f"    return &{item.name}_descriptor;",
+                "}",
+                "",
+            ]
+        )
+    return lines
 
 
 def _translation_unit(item: _Characteristic, command: str) -> str:
+    include_root = "btsig/ad/" if item.ad_type is not None else "btsig/"
     body = [
         _banner(command).rstrip("\n"),
         "",
-        f'#include "btsig/{item.name}.h"',
+        f'#include "{include_root}{item.name}.h"',
         "",
         '#include "btsig/codec/codec.h"',
         "",

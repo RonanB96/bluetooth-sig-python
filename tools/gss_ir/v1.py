@@ -190,6 +190,7 @@ class ArraySpec(ContractStruct, frozen=True):
 
 ARRAY_ELEMENTS = frozenset(
     {
+        WireType.BOOLEAN8,
         WireType.UINT8,
         WireType.SINT8,
         WireType.UINT16,
@@ -488,14 +489,12 @@ def _check_array(fields: tuple[ScalarField, ...], index: int) -> None:
     field = fields[index]
     array = field.array
     assert array is not None
-    if (
-        field.wire_type not in ARRAY_ELEMENTS
-        or field.bit_width
-        or field.value_set
-        or field.transform
-        or field.sentinels
-    ):
+    if field.wire_type not in ARRAY_ELEMENTS or field.bit_width or field.transform or field.sentinels:
         raise _semantic_error(f"{field.name}: unsupported array element")
+    if field.value_set is not None and (
+        field.wire_type is not WireType.BOOLEAN8 or field.value_set is not ValueSet.FLAGS
+    ):
+        raise _semantic_error(f"{field.name}: only Boolean-octet arrays may carry named bits")
     if not (0 <= array.minimum <= array.capacity and 0 < array.capacity <= 512 // WIRE_SIZE_BYTES[field.wire_type]):
         raise _semantic_error(f"{field.name}: invalid array bounds")
     if array.count_prefixed:

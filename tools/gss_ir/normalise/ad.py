@@ -15,6 +15,7 @@ from tools.gss_ir.v1 import (
     IrDocument,
     Provenance,
     ScalarField,
+    WireType,
     validate_ir,
     with_array,
 )
@@ -48,7 +49,7 @@ def iter_ad_type_paths(root: Path | None = None) -> tuple[Path, ...]:
 
 def _limit_ad_arrays(fields: tuple[ScalarField, ...]) -> tuple[ScalarField, ...] | Unsupported:
     fixed_octets = sum(
-        WIRE_SIZE_BYTES[field.wire_type] for field in fields if field.array is None and field.bit_width == 0
+        WIRE_SIZE_BYTES.get(field.wire_type, 0) for field in fields if field.array is None and field.bit_width == 0
     )
     limited: list[ScalarField] = []
     for field in fields:
@@ -71,6 +72,33 @@ def _limit_ad_arrays(fields: tuple[ScalarField, ...]) -> tuple[ScalarField, ...]
             )
         )
     return tuple(limited)
+
+
+def _limit_ad_utf8(fields: tuple[ScalarField, ...]) -> tuple[ScalarField, ...]:
+    return tuple(
+        ScalarField(
+            name=field.name,
+            wire_type=field.wire_type,
+            minimum=field.minimum,
+            maximum=field.maximum,
+            description=field.description,
+            transform=field.transform,
+            unit=field.unit,
+            sentinels=field.sentinels,
+            utf8_capacity=AD_VALUE_MAX_OCTETS,
+            enumerators=field.enumerators,
+            value_set=field.value_set,
+            uuid_kind=field.uuid_kind,
+            bit_offset=field.bit_offset,
+            bit_width=field.bit_width,
+            presence=field.presence,
+            array=field.array,
+        )
+        if field.wire_type is WireType.UTF8
+        and (field.utf8_capacity is None or field.utf8_capacity > AD_VALUE_MAX_OCTETS)
+        else field
+        for field in fields
+    )
 
 
 def normalise_ad_path(path: Path, *, root: Path | None = None) -> IrDocument | Unsupported:
@@ -124,6 +152,7 @@ def normalise_ad_path(path: Path, *, root: Path | None = None) -> IrDocument | U
     fields = _limit_ad_arrays(fields)
     if isinstance(fields, Unsupported):
         return fields
+    fields = _limit_ad_utf8(fields)
     document = IrDocument(
         schema_version=IR_VERSION,
         identifier=ad_type.identifier,

@@ -11,9 +11,23 @@ ROOT = Path(__file__).resolve().parents[4]
 _CONTRACT = ("tools.gss_ir", "tools.gss_ir.v1")
 _SOURCES = ("tools.gss_ir.sources",)
 _NORMALISER = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.normalise")
+_ASSIGNED_NUMBERS = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.assigned_numbers")
 _GENERATOR = ("tools.gss_ir", "tools.gss_ir.v1", "tools.gss_ir.normalise", "tools.gss_ir.sources")
-_EMITTER = ("tools.gss_ir", "tools.gss_ir.v1")
+_EMITTER = ("tools.gss_ir", "tools.gss_ir.v1", "tools.gss_ir.assigned_numbers")
 _KCONFIG = ("kconfiglib",)
+_ROLE_PREFIXES = {
+    "sources": _SOURCES,
+    "normaliser": _NORMALISER,
+    "assigned_numbers": _ASSIGNED_NUMBERS,
+    "generator": _GENERATOR,
+    "emitter": _EMITTER,
+    "kconfig": _KCONFIG,
+}
+_ROLE_EXTERNAL = {
+    "sources": ("yaml",),
+    "contract": ("msgspec",),
+    "assigned_numbers": ("msgspec",),
+}
 
 
 def _module_name(path: Path) -> tuple[str, bool]:
@@ -35,6 +49,8 @@ def _role(path: Path) -> str:
         return "sources"
     if "/normalise/" in relative:
         return "normaliser"
+    if relative.startswith("tools/gss_ir/assigned_numbers/"):
+        return "assigned_numbers"
     if relative.endswith("/generate.py") or relative.endswith("/enum_types.py"):
         return "generator"
     if relative.endswith("/emit_cpp.py") or relative.startswith("tools/gss_ir/emission/"):
@@ -69,19 +85,9 @@ def _allowed(role: str, imported: str) -> bool:
         return False
     if top in sys.stdlib_module_names:
         return True
-    if role == "contract":
-        return imported == "msgspec" or imported.startswith("msgspec.") or imported in _CONTRACT
-    if role == "sources":
-        return imported == "yaml" or imported.startswith("yaml.") or _under(imported, _SOURCES)
-    if role == "normaliser":
-        return _under(imported, _NORMALISER)
-    if role == "generator":
-        return _under(imported, _GENERATOR)
-    if role == "emitter":
-        return _under(imported, _EMITTER)
-    if role == "kconfig":
-        return _under(imported, _KCONFIG)
-    return False
+    if top in _ROLE_EXTERNAL.get(role, ()) or (imported in _CONTRACT and role == "contract"):
+        return True
+    return _under(imported, _ROLE_PREFIXES.get(role, ()))
 
 
 def _under(imported: str, prefixes: tuple[str, ...]) -> bool:

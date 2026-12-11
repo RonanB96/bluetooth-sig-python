@@ -11,6 +11,7 @@ from tools.gss_ir.normalise.ad import iter_ad_type_paths, normalise_ad_path
 from tools.gss_ir.normalise.result import Unsupported
 from tools.gss_ir.v1 import (
     WIRE_SIZE_BYTES,
+    ArraySpec,
     DocumentKind,
     IrDocument,
     SentinelMeaning,
@@ -381,3 +382,34 @@ def test_ad_documents_are_standalone_and_deferred_rules_are_visible() -> None:
         "org.bluetooth.ad_type.periodic_advertising_response_timing_information",
     }
     assert deferred.issubset(path.stem for path in paths)
+
+
+def test_flags_and_local_names_use_core_supplement_layouts() -> None:
+    results = _results()
+
+    flags = results["org.bluetooth.ad_type.flags"]
+    assert not isinstance(flags, Unsupported)
+    assert flags.ad_type == 0x01
+    assert len(flags.fields) == 1
+    assert flags.fields[0].wire_type is WireType.BOOLEAN8
+    assert flags.fields[0].array == ArraySpec(minimum=0, capacity=254)
+    assert flags.fields[0].value_set is ValueSet.FLAGS
+    assert [(item.name, item.value) for item in flags.fields[0].enumerators] == [
+        ("le_limited_discoverable_mode", 0x01),
+        ("le_general_discoverable_mode", 0x02),
+        ("bredr_not_supported", 0x04),
+        ("simultaneous_le_and_bredr_to_same_device_capable_controller", 0x08),
+        ("previously_used", 0x10),
+    ]
+
+    for identifier, value, field_name in (
+        ("org.bluetooth.ad_type.shortened_local_name", 0x08, "shortened_local_name"),
+        ("org.bluetooth.ad_type.complete_local_name", 0x09, "complete_local_name"),
+    ):
+        name = results[identifier]
+        assert not isinstance(name, Unsupported)
+        assert name.ad_type == value
+        assert len(name.fields) == 1
+        assert name.fields[0].name == field_name
+        assert name.fields[0].wire_type is WireType.UTF8
+        assert name.fields[0].utf8_capacity == 254

@@ -10,7 +10,12 @@ from .model import EmitError
 
 def _short_name(identifier: str) -> str:
     # A dotted SIG group such as ``gap.`` joins with ``_``, as enumeration type names already do.
-    return identifier.removeprefix("org.bluetooth.characteristic.").replace("-", "_").replace(".", "_")
+    return (
+        identifier.removeprefix("org.bluetooth.characteristic.")
+        .removeprefix("org.bluetooth.ad_type.")
+        .replace("-", "_")
+        .replace(".", "_")
+    )
 
 
 def _pascal(name: str) -> str:

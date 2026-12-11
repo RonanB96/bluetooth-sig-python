@@ -46,6 +46,7 @@ unsupported until the relevant normaliser or C-emitter stage lands:
 - fixed flag words: `boolean`, `boolean[8]`, `boolean[16]`, `boolean[24]`, or
   `boolean[32]`;
 - fixed homogeneous integer arrays when the element count is exact;
+- variable counted Boolean-octet arrays using `boolean[]`;
 - homogeneous UUID arrays using `uuid16[]`, `uuid32[]`, or `uuid128[]`;
 - `utf8s` only when the entire AD value is UTF-8 and its size rule is known;
 - a trailing `uint8[n]` remainder after a fixed-width prefix, with `size: variable`;
@@ -131,16 +132,20 @@ separate. UUID-list and UUID-prefix documents use the corresponding
 Do not add a document when its complete value is:
 
 - variable-length without a complete element or remainder rule, including
-  local names and feature lists;
+  feature lists;
 - selected from alternative widths by content or context;
 - profile-defined or defined only by another Part or service;
 - encrypted or otherwise requires a key, nonce, authentication, or decryption;
 - dependent on PDU extended headers, controller state, scanning, or placement;
 
-For Core Specification Supplement 15 Part A, `Flags` (1.3), local names
-(1.2), URI (1.18), and LE Supported Features (1.19) are variable-length
-without one of the ADV-05 layout forms. Target addresses (1.13 and 1.14)
-repeat an address rather than defining one fixed value.
+Core Specification Supplement 15 Part A Flags (1.3) uses `boolean[]`; named
+bits are public constants while present extension bits remain raw. Local Names
+(1.2) use `utf8s` and are capped by the one-structure AD value bound. Generated
+Local Name codecs reject malformed UTF-8.
+
+URI (1.18) and LE Supported Features (1.19) remain excluded until a complete
+bounded source form is defined. Target addresses (1.13 and 1.14) repeat an
+address rather than defining one fixed value.
 
 `Advertising Interval - long` (1.15) selects `uint24` or `uint32`, while
 Channel Map Update Indication (1.20) uses `boolean[37]`; schema version 1 has no
