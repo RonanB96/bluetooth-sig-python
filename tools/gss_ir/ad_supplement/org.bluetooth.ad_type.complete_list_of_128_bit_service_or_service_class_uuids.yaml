@@ -1,0 +1,13 @@
+# Source: Core Specification Supplement 15, Part A, 1.1 Service or Service Class UUID (Table 1.2).
+ad_type:
+  identifier: org.bluetooth.ad_type.complete_list_of_128_bit_service_or_service_class_uuids
+  name: Complete List of 128-bit Service or Service Class UUIDs
+  value: 0x07
+  description: |-
+    The complete list of 128-bit Service or Service Class UUIDs.
+  structure:
+    - field: Service or Service Class UUIDs
+      type: uuid128[]
+      size: variable
+      description: |-
+        Zero or more complete 128-bit UUID values, in transmission order.

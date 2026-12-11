@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from tools.gss_ir.sources import GssField
-from tools.gss_ir.v1 import ScalarField, Transform, WireType
+from tools.gss_ir.v1 import ScalarField, Transform, WireType, with_uuid_kind
 
 from .field_name import parse_field_name
 from .fixed_size import parse_fixed_size
+from .fixed_uuid import fixed_uuid
 from .gatt_uuid import parse_gatt_uuid_size
 from .prohibited import parse_prohibited
 from .result import Unsupported
@@ -39,6 +42,17 @@ def _uuid_field(raw: GssField) -> ScalarField | Unsupported:
         maximum=0,
         description=raw.description,
     )
+
+
+def _fixed_uuid_field(raw: GssField, units: dict[str, int]) -> ScalarField | Unsupported | None:
+    fixed = fixed_uuid(raw.type_text)
+    if fixed is None:
+        return None
+    wire, kind = fixed
+    field = _scalar(replace(raw, type_text=wire.value), units)
+    if isinstance(field, Unsupported):
+        return field
+    return with_uuid_kind(field, kind)
 
 
 def _utf8_field(raw: GssField, utf8: Utf8Type, units: dict[str, int]) -> ScalarField | Unsupported:

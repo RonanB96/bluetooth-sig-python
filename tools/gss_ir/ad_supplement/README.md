@@ -37,20 +37,29 @@ closed enumeration; do not describe it as an opaque valid value.
 
 ## Wire layout
 
-Each `structure` entry has `field`, `type`, `size`, and `description`. Use only
-constructs already accepted by the IR grammar:
+Each `structure` entry has `field`, `type`, `size`, and `description`. Write
+source layouts with these forms; a source form can intentionally remain
+unsupported until the relevant normaliser or C-emitter stage lands:
 
 - fixed integers: `uint8` through `uint128`, `sint8` through `sint32`, and
   supported sub-byte unsigned types;
 - fixed flag words: `boolean`, `boolean[8]`, `boolean[16]`, `boolean[24]`, or
   `boolean[32]`;
 - fixed homogeneous integer arrays when the element count is exact;
+- homogeneous UUID arrays using `uuid16[]`, `uuid32[]`, or `uuid128[]`;
 - `utf8s` only when the entire AD value is UTF-8 and its size rule is known;
+- a trailing `uint8[n]` remainder after a fixed-width prefix, with `size: variable`;
 - ordered scalar fields for a composite fixed-length value.
 
 Write `size` in octets, except for a sub-byte integer where it is the bit
 width. Keep fields in transmission order. Keep little-endian integer ordering
 implicit in the IR wire type. Do not invent PDU length and AD type octets.
+
+Use `uuid16`, `uuid32`, and `uuid128` for one UUID of the corresponding fixed
+width. A UUID list uses the matching `[]` spelling and consumes the remaining
+AD value as whole UUID elements. A value with a fixed prefix followed by opaque
+octets keeps the prefix and the remainder as separate fields; the remainder is
+the final field, has type `uint8[n]`, and has `size: variable`.
 
 Put supported semantics in the field description in the normaliser's GSS
 forms: `Allowed range is ...`, `Represented values: M = ..., d = ..., b = ...`,
@@ -101,22 +110,37 @@ the strict fields, packed slices, named codes and flags, transforms, sentinels,
 and complete assigned-value enumeration. Conditional behaviour that needs more
 than one field is also stated explicitly in the document description.
 
+## ADV-05 inventory
+
+The 13 UUID-bearing and payload-carrying documents are:
+
+- `0x02` and `0x03` incomplete and complete 16-bit Service UUID lists
+- `0x04` and `0x05` incomplete and complete 32-bit Service UUID lists
+- `0x06` and `0x07` incomplete and complete 128-bit Service UUID lists
+- `0x14`, `0x1F`, and `0x15` Service Solicitation UUID lists
+- `0x16`, `0x20`, and `0x21` Service Data
+- `0xFF` Manufacturer Specific Data
+
+The Service Data documents keep the UUID and remainder as separate fields.
+Manufacturer Specific Data keeps the Company Identifier Code and remainder
+separate. UUID-list and UUID-prefix documents use the corresponding
+`uuid16`, `uuid32`, or `uuid128` source type; opaque remainders use `uint8[n]`.
+
 ## Other exclusions
 
 Do not add a document when its complete value is:
 
-- variable-length, including UUID lists and local names;
-- a UUID plus an opaque remainder, including Service Data;
+- variable-length without a complete element or remainder rule, including
+  local names and feature lists;
 - selected from alternative widths by content or context;
 - profile-defined or defined only by another Part or service;
 - encrypted or otherwise requires a key, nonce, authentication, or decryption;
 - dependent on PDU extended headers, controller state, scanning, or placement;
 
-For Core Specification Supplement 15 Part A, `Flags` (1.3), UUID lists and
-service-solicitation lists (1.1 and 1.10), local names (1.2), URI (1.18), and
-LE Supported Features (1.19) are variable-length. Manufacturer Specific Data
-(1.4) and Service Data (1.11) have opaque trailing octets. Target addresses
-(1.13 and 1.14) repeat an address rather than defining one fixed value.
+For Core Specification Supplement 15 Part A, `Flags` (1.3), local names
+(1.2), URI (1.18), and LE Supported Features (1.19) are variable-length
+without one of the ADV-05 layout forms. Target addresses (1.13 and 1.14)
+repeat an address rather than defining one fixed value.
 
 `Advertising Interval - long` (1.15) selects `uint24` or `uint32`, while
 Channel Map Update Indication (1.20) uses `boolean[37]`; schema version 1 has no
@@ -129,6 +153,11 @@ are profile-defined; value `0x10` in this directory is specifically the Core
 Supplement `Security Manager TK Value`.
 
 ## Validation and generation
+
+ADV-05 UUID lists and fixed UUID fields normalise through ordinary integer wire
+types plus a separate UUID semantic annotation. Manufacturer Specific Data and
+Service Data use the existing remainder-octet array pattern. This directory
+remains the only owner of AD payload layouts.
 
 Run the focused AD source and normalisation tests:
 

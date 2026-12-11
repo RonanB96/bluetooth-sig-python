@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from tools.gss_ir.v1 import ArraySpec, Enumerator, Presence, Sentinel, UnitRef, ValueSet, WireType
+from tools.gss_ir.v1 import ArraySpec, Enumerator, Presence, Sentinel, UnitRef, UuidKind, ValueSet, WireType
 
 
 class EmitError(RuntimeError):
@@ -35,6 +35,7 @@ class _Member:
     sentinels: tuple[Sentinel, ...]
     utf8_capacity: int = 0
     array: ArraySpec | None = None
+    uuid_kind: UuidKind | None = None
     cpp_type: str = ""
     c_enum_type: str = ""
     c_enum_is_typedef: bool = False
@@ -54,7 +55,8 @@ class _Characteristic:
     pascal_name: str
     identifier: str
     description: str
-    uuid: int
+    uuid: int | None
+    ad_type: int | None = None
     c_struct: str
     size: int
     unit: str | None

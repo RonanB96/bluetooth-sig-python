@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from tools.gss_ir.normalise.utf8 import ATT_MAX_VALUE_OCTETS
-from tools.gss_ir.v1 import SUBBYTE_WIDTHS, IrDocument, ScalarField, ValueSet, WireType
+from tools.gss_ir.v1 import SUBBYTE_WIDTHS, IrDocument, ScalarField, UuidKind, ValueSet, WireType
 
 from .model import EmitError, _Characteristic, _Member
 from .names import _enum_type, _pascal, _short_name
@@ -80,6 +80,12 @@ def _enum_storage(field: ScalarField) -> tuple[int, int, str]:
 
 
 def _scalar_storage(field: ScalarField) -> tuple[str, int, int, str]:
+    if field.uuid_kind is UuidKind.UUID16:
+        return ("btsig_uuid16", 2, 2, "BTSIG_VALUE_UINT16")
+    if field.uuid_kind is UuidKind.UUID32:
+        return ("btsig_uuid32", 4, 4, "BTSIG_VALUE_UINT32")
+    if field.uuid_kind is UuidKind.UUID128:
+        return ("btsig_uuid128", 16, 1, "BTSIG_VALUE_UINT128")
     transform = field.transform
     scaled = field.wire_type in _REAL_WIRE or (
         transform is not None
@@ -195,6 +201,7 @@ def _scalar_member(
         presence=field.presence,
         shares_member=first is not None,
         array=field.array,
+        uuid_kind=field.uuid_kind,
     )
 
 
@@ -240,14 +247,14 @@ def _layout(
     total = _aligned_offset(offset, max_align)
     unit_ids = {member.unit.identifier if member.unit is not None else None for member in members}
     unit = unit_ids.pop() if len(unit_ids) == 1 else None
-    # Advertising-data documents are excluded before layout. A characteristic UUID is required.
-    assert document.uuid is not None
+    assert (document.uuid is None) != (document.ad_type is None)
     return _Characteristic(
         name=short,
         pascal_name=pascal_name,
         identifier=document.identifier,
         description=document.description,
         uuid=document.uuid,
+        ad_type=document.ad_type,
         c_struct=f"btsig_{short}",
         size=total,
         unit=unit,

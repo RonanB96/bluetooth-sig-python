@@ -157,6 +157,17 @@
           ],
           "default": null
         },
+        "uuid_kind": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/UuidKind"
+            }
+          ],
+          "default": null
+        },
         "bit_offset": {
           "type": "integer",
           "default": 0
@@ -320,6 +331,15 @@
       "enum": [
         "enumeration",
         "flags"
+      ]
+    },
+    "UuidKind": {
+      "title": "UuidKind",
+      "description": "Fixed UUID aliases represented by otherwise ordinary integer wire types.",
+      "enum": [
+        "uuid128",
+        "uuid16",
+        "uuid32"
       ]
     },
     "Presence": {

@@ -151,6 +151,14 @@ class ValueSet(str, Enum):
     FLAGS = "flags"
 
 
+class UuidKind(str, Enum):
+    """Fixed UUID aliases represented by otherwise ordinary integer wire types."""
+
+    UUID16 = "uuid16"
+    UUID32 = "uuid32"
+    UUID128 = "uuid128"
+
+
 class Enumerator(ContractStruct, frozen=True):
     """One named constant stored in a field.
 
@@ -181,7 +189,15 @@ class ArraySpec(ContractStruct, frozen=True):
 
 
 ARRAY_ELEMENTS = frozenset(
-    {WireType.UINT8, WireType.SINT8, WireType.UINT16, WireType.SINT16, WireType.UINT32, WireType.SINT32}
+    {
+        WireType.UINT8,
+        WireType.SINT8,
+        WireType.UINT16,
+        WireType.SINT16,
+        WireType.UINT32,
+        WireType.SINT32,
+        WireType.UINT128,
+    }
 )
 
 
@@ -207,6 +223,7 @@ class ScalarField(ContractStruct, frozen=True):
     utf8_capacity: int | None = None
     enumerators: tuple[Enumerator, ...] = ()
     value_set: ValueSet | None = None
+    uuid_kind: UuidKind | None = None
     # A named or reserved slice extracted from the preceding wire word. Both stay 0 when
     # this field is its own wire value.
     bit_offset: int = 0
@@ -273,6 +290,16 @@ def _validate_field(field: ScalarField) -> None:
         raise _semantic_error(f"{field.name}: utf8 capacity is only valid for utf8")
     if field.wire_type is WireType.GATT_UUID and (field.minimum != 0 or field.maximum != 0):
         raise _semantic_error(f"{field.name}: gatt_uuid has no integer range")
+    uuid_wire_types = {
+        UuidKind.UUID16: WireType.UINT16,
+        UuidKind.UUID32: WireType.UINT32,
+        UuidKind.UUID128: WireType.UINT128,
+    }
+    if field.uuid_kind is not None:
+        if field.wire_type is not uuid_wire_types[field.uuid_kind]:
+            raise _semantic_error(f"{field.name}: {field.uuid_kind.value} has the wrong wire type")
+        if field.transform or field.unit or field.sentinels or field.value_set or field.bit_width:
+            raise _semantic_error(f"{field.name}: fixed UUID cannot carry scalar concerns")
     if field.transform is not None and field.transform.coefficient == 0:
         raise _semantic_error(f"{field.name}: transform coefficient must not be zero")
     if field.unit is not None:
@@ -305,7 +332,7 @@ def _validate_enumerators(field: ScalarField) -> None:
         if field.enumerators:
             raise _semantic_error(f"{field.name}: enumerators require a value set")
         return
-    if field.wire_type is WireType.UTF8 or field.wire_type is WireType.GATT_UUID:
+    if field.wire_type in (WireType.UTF8, WireType.GATT_UUID) or field.uuid_kind is not None:
         raise _semantic_error(f"{field.name}: {field.wire_type.value} has no enumerators")
     if not field.enumerators:
         raise _semantic_error(f"{field.name}: value set has no enumerators")
@@ -334,6 +361,11 @@ def with_presence(field: ScalarField, presence: Presence) -> ScalarField:
 def with_array(field: ScalarField, array: ArraySpec) -> ScalarField:
     """Use the scalar as the element of the specified array."""
     return msgspec.structs.replace(field, array=array)
+
+
+def with_uuid_kind(field: ScalarField, uuid_kind: UuidKind) -> ScalarField:
+    """Attach a fixed UUID semantic kind without changing the ordinary wire type."""
+    return msgspec.structs.replace(field, uuid_kind=uuid_kind)
 
 
 def with_range(field: ScalarField, minimum: int, maximum: int) -> ScalarField:

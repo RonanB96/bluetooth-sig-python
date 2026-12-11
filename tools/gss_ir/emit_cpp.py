@@ -127,6 +127,7 @@ def emit_characteristics(
     layouts = tuple(_layout(document, enum_names, shared_enums) for document in documents)
     seen: set[int] = set()
     for item in layouts:
+        assert item.uuid is not None
         if item.uuid in seen:
             raise EmitError(f"duplicate UUID 0x{item.uuid:04X}")
         seen.add(item.uuid)

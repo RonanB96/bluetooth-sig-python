@@ -1,0 +1,20 @@
+# Source: Core Specification Supplement 15, Part A, 1.4 Manufacturer Specific Data (Table 1.5).
+ad_type:
+  identifier: org.bluetooth.ad_type.manufacturer_specific_data
+  name: Manufacturer Specific Data
+  value: 0xFF
+  description: |-
+    A Company Identifier Code followed by manufacturer-defined data. The
+    manufacturer identified by the Company Identifier Code defines the meaning
+    of the remaining octets.
+  structure:
+    - field: Company Identifier Code
+      type: uint16
+      size: "2"
+      description: The Bluetooth SIG Company Identifier Code.
+    - field: Manufacturer Specific Data
+      type: uint8[n]
+      size: variable
+      description: |-
+        Zero or more manufacturer-defined octets following the Company
+        Identifier Code.

@@ -24,7 +24,7 @@ from tools.gss_ir.v1 import (
 
 from .arrays import array_field
 from .autoref import AutorefKind, autoref_targets
-from .field_builders import _scalar, _subbyte_field, _utf8_field, _uuid_field
+from .field_builders import _fixed_uuid_field, _scalar, _subbyte_field, _utf8_field, _uuid_field
 from .field_name import parse_field_name
 from .fixed_size import parse_fixed_size, parse_total_size
 from .gatt_uuid import is_gatt_uuid_type
@@ -98,6 +98,7 @@ def _copy_scalar(raw: GssField, referenced: str, copied: ScalarField) -> tuple[S
             utf8_capacity=copied.utf8_capacity,
             enumerators=copied.enumerators,
             value_set=copied.value_set,
+            uuid_kind=copied.uuid_kind,
         ),
     )
 
@@ -167,6 +168,9 @@ def _one_field(
     array = array_field(raw, units)
     if array is not None:
         return array
+    fixed_uuid = _fixed_uuid_field(raw, units)
+    if fixed_uuid is not None:
+        return fixed_uuid
     if is_gatt_uuid_type(raw.type_text):
         return _uuid_field(raw)
     utf8 = parse_utf8_type(raw.type_text)
@@ -193,6 +197,7 @@ def _format_constraints(field: ScalarField) -> tuple[object, ...]:
         field.bit_width,
         field.array,
         field.utf8_capacity,
+        field.uuid_kind,
     )
 
 

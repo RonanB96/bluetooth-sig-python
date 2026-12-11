@@ -15,6 +15,7 @@ from tools.gss_ir.v1 import (
     IrDocument,
     SentinelMeaning,
     Transform,
+    UuidKind,
     ValueSet,
     WireType,
 )
@@ -116,13 +117,42 @@ _OPAQUE_16_OCTET_VALUES = (
     "org.bluetooth.ad_type.le_secure_connections_random_value",
 )
 
+_UUID_PAYLOAD_LAYOUTS = {
+    "org.bluetooth.ad_type.incomplete_list_of_16_bit_service_or_service_class_uuids": 0x02,
+    "org.bluetooth.ad_type.complete_list_of_16_bit_service_or_service_class_uuids": 0x03,
+    "org.bluetooth.ad_type.incomplete_list_of_32_bit_service_or_service_class_uuids": 0x04,
+    "org.bluetooth.ad_type.complete_list_of_32_bit_service_or_service_class_uuids": 0x05,
+    "org.bluetooth.ad_type.incomplete_list_of_128_bit_service_or_service_class_uuids": 0x06,
+    "org.bluetooth.ad_type.complete_list_of_128_bit_service_or_service_class_uuids": 0x07,
+    "org.bluetooth.ad_type.list_of_16_bit_service_solicitation_uuids": 0x14,
+    "org.bluetooth.ad_type.list_of_128_bit_service_solicitation_uuids": 0x15,
+    "org.bluetooth.ad_type.service_data_16_bit_uuid": 0x16,
+    "org.bluetooth.ad_type.list_of_32_bit_service_solicitation_uuids": 0x1F,
+    "org.bluetooth.ad_type.service_data_32_bit_uuid": 0x20,
+    "org.bluetooth.ad_type.service_data_128_bit_uuid": 0x21,
+    "org.bluetooth.ad_type.manufacturer_specific_data": 0xFF,
+}
+
+
+def _results() -> dict[str, IrDocument | Unsupported]:
+    return {path.stem: normalise_ad_path(path, root=ROOT) for path in iter_ad_type_paths(ROOT)}
+
 
 def _documents() -> dict[str, IrDocument]:
     documents: dict[str, IrDocument] = {}
-    for path in iter_ad_type_paths(ROOT):
-        result = normalise_ad_path(path, root=ROOT)
-        assert not isinstance(result, Unsupported), (path, result)
+    for identifier, result in _results().items():
+        if identifier not in _FIXED_LAYOUTS:
+            continue
+        assert not isinstance(result, Unsupported), (identifier, result)
         documents[result.identifier] = result
+    return documents
+
+
+def _yaml_documents() -> dict[str, dict[str, object]]:
+    documents: dict[str, dict[str, object]] = {}
+    for path in iter_ad_type_paths(ROOT):
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+        documents[path.stem] = loaded["ad_type"]
     return documents
 
 
@@ -176,6 +206,104 @@ def test_common_ad_wire_semantics() -> None:
         assert field.transform is None
         assert not field.enumerators
         assert not field.sentinels
+
+
+def test_uuid_and_payload_documents_preserve_adv_05_source_shapes() -> None:
+    documents = _yaml_documents()
+
+    for identifier, value in _UUID_PAYLOAD_LAYOUTS.items():
+        body = documents[identifier]
+        assert body["value"] == value
+        assert len(body["structure"]) >= 1
+
+    service_data = {
+        "org.bluetooth.ad_type.service_data_16_bit_uuid": ("uuid16", "2"),
+        "org.bluetooth.ad_type.service_data_32_bit_uuid": ("uuid32", "4"),
+        "org.bluetooth.ad_type.service_data_128_bit_uuid": ("uuid128", "16"),
+    }
+    for identifier, (uuid_type, uuid_size) in service_data.items():
+        fields = documents[identifier]["structure"]
+        assert fields[0]["field"] == "Service UUID"
+        assert (fields[0]["type"], fields[0]["size"]) == (uuid_type, uuid_size)
+        assert fields[1] == {
+            "field": "Additional Service Data",
+            "type": "uint8[n]",
+            "size": "variable",
+            "description": "Zero or more octets containing data associated with the service.",
+        }
+
+    manufacturer = documents["org.bluetooth.ad_type.manufacturer_specific_data"]["structure"]
+    assert manufacturer[0]["field"] == "Company Identifier Code"
+    assert manufacturer[1]["type"] == "uint8[n]"
+    assert manufacturer[1]["size"] == "variable"
+
+
+def test_adv_05_uuid_wire_layouts_are_normalised() -> None:
+    results = _results()
+    list_layouts = {
+        "org.bluetooth.ad_type.incomplete_list_of_16_bit_service_or_service_class_uuids": (
+            WireType.UINT16,
+            UuidKind.UUID16,
+        ),
+        "org.bluetooth.ad_type.complete_list_of_16_bit_service_or_service_class_uuids": (
+            WireType.UINT16,
+            UuidKind.UUID16,
+        ),
+        "org.bluetooth.ad_type.incomplete_list_of_32_bit_service_or_service_class_uuids": (
+            WireType.UINT32,
+            UuidKind.UUID32,
+        ),
+        "org.bluetooth.ad_type.complete_list_of_32_bit_service_or_service_class_uuids": (
+            WireType.UINT32,
+            UuidKind.UUID32,
+        ),
+        "org.bluetooth.ad_type.incomplete_list_of_128_bit_service_or_service_class_uuids": (
+            WireType.UINT128,
+            UuidKind.UUID128,
+        ),
+        "org.bluetooth.ad_type.complete_list_of_128_bit_service_or_service_class_uuids": (
+            WireType.UINT128,
+            UuidKind.UUID128,
+        ),
+        "org.bluetooth.ad_type.list_of_16_bit_service_solicitation_uuids": (WireType.UINT16, UuidKind.UUID16),
+        "org.bluetooth.ad_type.list_of_128_bit_service_solicitation_uuids": (WireType.UINT128, UuidKind.UUID128),
+        "org.bluetooth.ad_type.list_of_32_bit_service_solicitation_uuids": (WireType.UINT32, UuidKind.UUID32),
+    }
+    for identifier, (wire_type, uuid_kind) in list_layouts.items():
+        result = results[identifier]
+        assert not isinstance(result, Unsupported)
+        assert len(result.fields) == 1
+        field = result.fields[0]
+        assert field.wire_type is wire_type
+        assert field.uuid_kind is uuid_kind
+        assert field.array is not None
+        assert field.array.minimum == 0
+        assert field.array.capacity == 254 // WIRE_SIZE_BYTES[wire_type]
+
+    service_data = {
+        "org.bluetooth.ad_type.service_data_16_bit_uuid": (WireType.UINT16, UuidKind.UUID16),
+        "org.bluetooth.ad_type.service_data_32_bit_uuid": (WireType.UINT32, UuidKind.UUID32),
+        "org.bluetooth.ad_type.service_data_128_bit_uuid": (WireType.UINT128, UuidKind.UUID128),
+    }
+    for identifier, (wire_type, uuid_kind) in service_data.items():
+        result = results[identifier]
+        assert not isinstance(result, Unsupported)
+        assert [(field.name, field.wire_type) for field in result.fields] == [
+            ("service_uuid", wire_type),
+            ("additional_service_data", WireType.UINT8),
+        ]
+        assert result.fields[0].uuid_kind is uuid_kind
+        assert result.fields[1].array is not None
+        assert result.fields[1].array.capacity == 254 - WIRE_SIZE_BYTES[wire_type]
+
+    manufacturer = results["org.bluetooth.ad_type.manufacturer_specific_data"]
+    assert not isinstance(manufacturer, Unsupported)
+    assert [field.name for field in manufacturer.fields] == [
+        "company_identifier_code",
+        "manufacturer_specific_data",
+    ]
+    assert manufacturer.fields[1].array is not None
+    assert manufacturer.fields[1].array.capacity == 252
 
 
 def test_connection_interval_and_timing_semantics() -> None:

@@ -27,7 +27,8 @@ static bool array_member_valid(btsig_wire_type wire, btsig_value_kind member) {
            (wire == BTSIG_WIRE_UINT32 && member == BTSIG_VALUE_UINT32) ||
            (wire == BTSIG_WIRE_SINT8 && member == BTSIG_VALUE_SINT8) ||
            (wire == BTSIG_WIRE_SINT16 && member == BTSIG_VALUE_SINT16) ||
-           (wire == BTSIG_WIRE_SINT32 && member == BTSIG_VALUE_SINT32);
+           (wire == BTSIG_WIRE_SINT32 && member == BTSIG_VALUE_SINT32) ||
+           (wire == BTSIG_WIRE_UINT128 && member == BTSIG_VALUE_UINT128);
 }
 
 static bool array_valid(const btsig_characteristic_descriptor* descriptor, size_t index,

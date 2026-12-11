@@ -37,6 +37,16 @@ btsig_error codec_decode_array(btsig_bytes input, uint8_t* output, const btsig_f
         memcpy(output + field->member.offset, &length, sizeof length);
     }
     const size_t data_offset = codec_array_data_offset(field);
+    if (field->member.kind == BTSIG_VALUE_UINT128) {
+        if (count > remaining / width) {
+            return codec_make_error(BTSIG_INSUFFICIENT_DATA, refs->name, input);
+        }
+        if (output) {
+            memcpy(output + field->member.offset + data_offset, input.data + *octet, (size_t)count * width);
+        }
+        *octet += (size_t)count * width;
+        return codec_accept(input);
+    }
     for (size_t i = 0; i < length; ++i) {
         int64_t raw;
         btsig_error status = btsig_wire_read(input.data + *octet, width, field->wire.type, &raw);
@@ -72,6 +82,13 @@ btsig_error codec_encode_array(const uint8_t* base, const CodecSink* sink, const
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, bytes);
     }
     const uint8_t* data = member + codec_array_data_offset(field);
+    if (field->member.kind == BTSIG_VALUE_UINT128) {
+        if (sink->write) {
+            memcpy(sink->out + *octet, data, (size_t)count * width);
+        }
+        *octet += (size_t)count * width;
+        return codec_accept(bytes);
+    }
     for (size_t i = 0; i < count; ++i) {
         int64_t raw;
         btsig_error status = codec_load_integer(data + i * width, field->member.kind, &raw);

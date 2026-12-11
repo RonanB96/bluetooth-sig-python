@@ -8,11 +8,15 @@ from tools.gss_ir.sources import GssSourceError, read_ad_type, read_ad_types
 from tools.gss_ir.v1 import (
     AD_TYPE_PREFIX,
     IR_VERSION,
+    WIRE_SIZE_BYTES,
+    ArraySpec,
     DocumentKind,
     IrContractError,
     IrDocument,
     Provenance,
+    ScalarField,
     validate_ir,
+    with_array,
 )
 
 from .assemble import _build_fields
@@ -21,6 +25,7 @@ from .source_paths import _assigned_numbers, _relative, repository_root
 from .value_tables import _defined, _value_tables
 
 AD_TYPE_ASSIGNED_RULE = "ad_type_assigned"
+AD_VALUE_MAX_OCTETS = 254
 
 _AD_DIRECTORY = Path("tools/gss_ir/ad_supplement")
 
@@ -39,6 +44,33 @@ def iter_ad_type_paths(root: Path | None = None) -> tuple[Path, ...]:
     """
     repo = repository_root() if root is None else root
     return tuple(sorted((repo / _AD_DIRECTORY).glob("org.bluetooth.ad_type.*.yaml")))
+
+
+def _limit_ad_arrays(fields: tuple[ScalarField, ...]) -> tuple[ScalarField, ...] | Unsupported:
+    fixed_octets = sum(
+        WIRE_SIZE_BYTES[field.wire_type] for field in fields if field.array is None and field.bit_width == 0
+    )
+    limited: list[ScalarField] = []
+    for field in fields:
+        array = field.array
+        if array is None:
+            limited.append(field)
+            continue
+        remaining = AD_VALUE_MAX_OCTETS - fixed_octets
+        capacity = remaining // WIRE_SIZE_BYTES[field.wire_type]
+        if capacity < array.minimum:
+            return Unsupported(rule="array", detail=f"{field.name}: AD value leaves no valid array capacity")
+        limited.append(
+            with_array(
+                field,
+                ArraySpec(
+                    minimum=array.minimum,
+                    capacity=min(array.capacity, capacity),
+                    count_prefixed=array.count_prefixed,
+                ),
+            )
+        )
+    return tuple(limited)
 
 
 def normalise_ad_path(path: Path, *, root: Path | None = None) -> IrDocument | Unsupported:
@@ -87,6 +119,9 @@ def normalise_ad_path(path: Path, *, root: Path | None = None) -> IrDocument | U
         identifier=ad_type.identifier,
         defined=_defined(ad_type.defined_names),
     )
+    if isinstance(fields, Unsupported):
+        return fields
+    fields = _limit_ad_arrays(fields)
     if isinstance(fields, Unsupported):
         return fields
     document = IrDocument(
