@@ -348,7 +348,9 @@ The copies read under `.tmp/adv-research/` do not emit an advertising payload co
 ### Implementation Notes
 
 - **IMP-017**: The IR schema stays version 1. `tools/gss_ir/v1.py` `ContractStruct` sets `omit_defaults=True`, so a characteristic document does not gain `kind` or `ad_type` bytes. The result when an AD type is absent, and the flash size of assigned-number tables, stay undecided.
-- **IMP-018**: `bluetooth_sig/` stays the assigned-number source. AD field layouts belong in `tools/gss_ir/ad_supplement/`. That directory is absent.
+- **IMP-018**: `bluetooth_sig/` stays the assigned-number source. AD field layouts belong in `tools/gss_ir/ad_supplement/`; emitted sources belong in `btsig/generated/ad/`, separate from characteristic output. Reusable normalisation, descriptor, layout, wire and codec helpers stay shared.
+- **IMP-019**: The MVP advertising API exposes an LTV iterator, descriptor-based payload decode, aggregate parsing and caller-owned building. A generated AD registry selects supported AD documents. Unsupported assigned AD values return `BTSIG_UNKNOWN_AD_TYPE`; assigned names are emitted as a separate generated API that shares only common UUID primitives.
+- **IMP-020**: Fixed advertising UUID fields are distinct from the whole-value `gatt_uuid` characteristic field. Their IR retains the ordinary `uint16`, `uint32`, or `uint128` wire type and adds a separate `uuid_kind` semantic annotation. The emitter uses that annotation only for the public `btsig_uuid16`, `btsig_uuid32`, or `btsig_uuid128` member type; the runtime descriptor and wire layer remain generic. Service Data uses a fixed UUID prefix followed by an unbounded octet array limited by the 254-octet AD value bound.
 
 ### References
 
