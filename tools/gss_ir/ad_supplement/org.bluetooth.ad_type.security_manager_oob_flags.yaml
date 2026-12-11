@@ -1,0 +1,25 @@
+# Source: Core Specification Supplement 15, Part A, 1.7 Security Manager Out of Band (Table 1.8).
+ad_type:
+  identifier: org.bluetooth.ad_type.security_manager_oob_flags
+  name: Security Manager Out of Band Flags
+  value: 0x11
+  description: One-octet Security Manager out-of-band discovery and pairing flags.
+  structure:
+    - field: Security Manager Out of Band Flags
+      type: boolean[8]
+      size: "1"
+      description: |-
+        Out-of-band flag octet with named bits 0 through 3.
+        Allowed range is 0 to 255.
+  fields:
+    - name: Security Manager Out of Band Flags
+      description: Named Security Manager out-of-band flag bits.
+      values:
+        - bit: "0"
+          description: OOB data present when set and OOB data absent when clear
+        - bit: "1"
+          description: LE supported by Host
+        - bit: "2"
+          description: Previously Used
+        - bit: "3"
+          description: Public address when clear and Random address when set

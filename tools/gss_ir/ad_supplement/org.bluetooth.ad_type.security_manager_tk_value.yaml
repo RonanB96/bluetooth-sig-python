@@ -1,0 +1,13 @@
+# Source: Core Specification Supplement 15, Part A, 1.8 Security Manager TK Value (Table 1.9).
+ad_type:
+  identifier: org.bluetooth.ad_type.security_manager_tk_value
+  name: Security Manager TK Value
+  value: 0x10
+  description: The 16-octet Temporary Key used for Security Manager pairing over the LE physical channel.
+  structure:
+    - field: Security Manager TK Value
+      type: uint128
+      size: "16"
+      description: |-
+        The 16-octet Temporary Key used for Security Manager pairing; every 128-bit pattern is carried unchanged.
+        Allowed range is 0 to 340282366920938463463374607431768211455.

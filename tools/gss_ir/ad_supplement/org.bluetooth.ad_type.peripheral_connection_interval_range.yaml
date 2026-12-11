@@ -1,0 +1,30 @@
+# Source: Core Specification Supplement 15, Part A, 1.9 Peripheral Connection Interval Range (Table 1.10).
+ad_type:
+  identifier: org.bluetooth.ad_type.peripheral_connection_interval_range
+  name: Peripheral Connection Interval Range
+  value: 0x12
+  description: |-
+    The preferred connection-interval bounds, transmitted as minimum followed
+    by maximum. When both bounds are configured, the maximum is greater than or
+    equal to the minimum.
+  structure:
+    - field: Connection Interval Minimum
+      type: uint16
+      size: "2"
+      description: |-
+        Preferred minimum connection interval in milliseconds.
+        Represented values: M = 5, d = 0, b = -2
+        Allowed range is 7.5 to 4000.
+        A value of 0xFFFF represents "not configured".
+        All other values are reserved for future use.
+    - field: Connection Interval Maximum
+      type: uint16
+      size: "2"
+      description: |-
+        Preferred maximum connection interval in milliseconds.
+        Represented values: M = 5, d = 0, b = -2
+        Allowed range is 7.5 to 4000.
+        A value of 0xFFFF represents "not configured".
+        All other values are reserved for future use.
+        When both fields are configured, this value is greater than or equal
+        to Connection Interval Minimum.

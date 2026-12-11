@@ -1,0 +1,706 @@
+# Source: Core Specification Supplement 15, Part A, 1.12 Appearance (Table 1.13).
+# Source values: Bluetooth SIG Assigned Numbers, core/appearance_values.yaml.
+ad_type:
+  identifier: org.bluetooth.ad_type.appearance
+  name: Appearance
+  value: 0x19
+  description: |-
+    One 16-bit Bluetooth Appearance Assigned Number. The upper 10 bits are the
+    category and the lower 6 bits are the subcategory.
+  structure:
+    - field: Appearance
+      type: uint16
+      size: "2"
+      description: |-
+        Appearance code calculated as (category << 6) OR subcategory.
+        The following value table contains every assigned category and subcategory.
+        Category-only values use subcategory 0. Values absent from this table are
+        not assigned Appearance codes.
+  fields:
+    - name: Appearance
+      description: Complete Bluetooth Appearance Assigned Number enumeration.
+      values:
+        - value: 0x0000
+          description: 'Unknown category'
+        - value: 0x0040
+          description: 'Phone category'
+        - value: 0x0080
+          description: 'Computer category'
+        - value: 0x0081
+          description: 'Computer - Desktop Workstation'
+        - value: 0x0082
+          description: 'Computer - Server-class Computer'
+        - value: 0x0083
+          description: 'Computer - Laptop'
+        - value: 0x0084
+          description: 'Computer - Handheld PC/PDA (clamshell)'
+        - value: 0x0085
+          description: 'Computer - Palm-size PC/PDA'
+        - value: 0x0086
+          description: 'Computer - Wearable computer (watch size)'
+        - value: 0x0087
+          description: 'Computer - Tablet'
+        - value: 0x0088
+          description: 'Computer - Docking Station'
+        - value: 0x0089
+          description: 'Computer - All in One'
+        - value: 0x008A
+          description: 'Computer - Blade Server'
+        - value: 0x008B
+          description: 'Computer - Convertible'
+        - value: 0x008C
+          description: 'Computer - Detachable'
+        - value: 0x008D
+          description: 'Computer - IoT Gateway'
+        - value: 0x008E
+          description: 'Computer - Mini PC'
+        - value: 0x008F
+          description: 'Computer - Stick PC'
+        - value: 0x00C0
+          description: 'Watch category'
+        - value: 0x00C1
+          description: 'Watch - Sports Watch'
+        - value: 0x00C2
+          description: 'Watch - Smartwatch'
+        - value: 0x0100
+          description: 'Clock category'
+        - value: 0x0140
+          description: 'Display category'
+        - value: 0x0180
+          description: 'Remote Control category'
+        - value: 0x01C0
+          description: 'Eye-glasses category'
+        - value: 0x0200
+          description: 'Tag category'
+        - value: 0x0240
+          description: 'Keyring category'
+        - value: 0x0280
+          description: 'Media Player category'
+        - value: 0x02C0
+          description: 'Barcode Scanner category'
+        - value: 0x0300
+          description: 'Thermometer category'
+        - value: 0x0301
+          description: 'Thermometer - Ear Thermometer'
+        - value: 0x0340
+          description: 'Heart Rate Sensor category'
+        - value: 0x0341
+          description: 'Heart Rate Sensor - Heart Rate Belt'
+        - value: 0x0380
+          description: 'Blood Pressure category'
+        - value: 0x0381
+          description: 'Blood Pressure - Arm Blood Pressure'
+        - value: 0x0382
+          description: 'Blood Pressure - Wrist Blood Pressure'
+        - value: 0x03C0
+          description: 'Human Interface Device category'
+        - value: 0x03C1
+          description: 'Human Interface Device - Keyboard'
+        - value: 0x03C2
+          description: 'Human Interface Device - Mouse'
+        - value: 0x03C3
+          description: 'Human Interface Device - Joystick'
+        - value: 0x03C4
+          description: 'Human Interface Device - Gamepad'
+        - value: 0x03C5
+          description: 'Human Interface Device - Digitizer Tablet'
+        - value: 0x03C6
+          description: 'Human Interface Device - Card Reader'
+        - value: 0x03C7
+          description: 'Human Interface Device - Digital Pen'
+        - value: 0x03C8
+          description: 'Human Interface Device - Barcode Scanner'
+        - value: 0x03C9
+          description: 'Human Interface Device - Touchpad'
+        - value: 0x03CA
+          description: 'Human Interface Device - Presentation Remote'
+        - value: 0x0400
+          description: 'Glucose Meter category'
+        - value: 0x0440
+          description: 'Running Walking Sensor category'
+        - value: 0x0441
+          description: 'Running Walking Sensor - In-Shoe Running Walking Sensor'
+        - value: 0x0442
+          description: 'Running Walking Sensor - On-Shoe Running Walking Sensor'
+        - value: 0x0443
+          description: 'Running Walking Sensor - On-Hip Running Walking Sensor'
+        - value: 0x0480
+          description: 'Cycling category'
+        - value: 0x0481
+          description: 'Cycling - Cycling Computer'
+        - value: 0x0482
+          description: 'Cycling - Speed Sensor'
+        - value: 0x0483
+          description: 'Cycling - Cadence Sensor'
+        - value: 0x0484
+          description: 'Cycling - Power Sensor'
+        - value: 0x0485
+          description: 'Cycling - Speed and Cadence Sensor'
+        - value: 0x04C0
+          description: 'Control Device category'
+        - value: 0x04C1
+          description: 'Control Device - Switch'
+        - value: 0x04C2
+          description: 'Control Device - Multi-switch'
+        - value: 0x04C3
+          description: 'Control Device - Button'
+        - value: 0x04C4
+          description: 'Control Device - Slider'
+        - value: 0x04C5
+          description: 'Control Device - Rotary Switch'
+        - value: 0x04C6
+          description: 'Control Device - Touch Panel'
+        - value: 0x04C7
+          description: 'Control Device - Single Switch'
+        - value: 0x04C8
+          description: 'Control Device - Double Switch'
+        - value: 0x04C9
+          description: 'Control Device - Triple Switch'
+        - value: 0x04CA
+          description: 'Control Device - Battery Switch'
+        - value: 0x04CB
+          description: 'Control Device - Energy Harvesting Switch'
+        - value: 0x04CC
+          description: 'Control Device - Push Button'
+        - value: 0x04CD
+          description: 'Control Device - Dial'
+        - value: 0x0500
+          description: 'Network Device category'
+        - value: 0x0501
+          description: 'Network Device - Access Point'
+        - value: 0x0502
+          description: 'Network Device - Mesh Device'
+        - value: 0x0503
+          description: 'Network Device - Mesh Network Proxy'
+        - value: 0x0540
+          description: 'Sensor category'
+        - value: 0x0541
+          description: 'Sensor - Motion Sensor'
+        - value: 0x0542
+          description: 'Sensor - Air quality Sensor'
+        - value: 0x0543
+          description: 'Sensor - Temperature Sensor'
+        - value: 0x0544
+          description: 'Sensor - Humidity Sensor'
+        - value: 0x0545
+          description: 'Sensor - Leak Sensor'
+        - value: 0x0546
+          description: 'Sensor - Smoke Sensor'
+        - value: 0x0547
+          description: 'Sensor - Occupancy Sensor'
+        - value: 0x0548
+          description: 'Sensor - Contact Sensor'
+        - value: 0x0549
+          description: 'Sensor - Carbon Monoxide Sensor'
+        - value: 0x054A
+          description: 'Sensor - Carbon Dioxide Sensor'
+        - value: 0x054B
+          description: 'Sensor - Ambient Light Sensor'
+        - value: 0x054C
+          description: 'Sensor - Energy Sensor'
+        - value: 0x054D
+          description: 'Sensor - Color Light Sensor'
+        - value: 0x054E
+          description: 'Sensor - Rain Sensor'
+        - value: 0x054F
+          description: 'Sensor - Fire Sensor'
+        - value: 0x0550
+          description: 'Sensor - Wind Sensor'
+        - value: 0x0551
+          description: 'Sensor - Proximity Sensor'
+        - value: 0x0552
+          description: 'Sensor - Multi-Sensor'
+        - value: 0x0553
+          description: 'Sensor - Flush Mounted Sensor'
+        - value: 0x0554
+          description: 'Sensor - Ceiling Mounted Sensor'
+        - value: 0x0555
+          description: 'Sensor - Wall Mounted Sensor'
+        - value: 0x0556
+          description: 'Sensor - Multisensor'
+        - value: 0x0557
+          description: 'Sensor - Energy Meter'
+        - value: 0x0558
+          description: 'Sensor - Flame Detector'
+        - value: 0x0559
+          description: 'Sensor - Vehicle Tire Pressure Sensor'
+        - value: 0x0580
+          description: 'Light Fixtures category'
+        - value: 0x0581
+          description: 'Light Fixtures - Wall Light'
+        - value: 0x0582
+          description: 'Light Fixtures - Ceiling Light'
+        - value: 0x0583
+          description: 'Light Fixtures - Floor Light'
+        - value: 0x0584
+          description: 'Light Fixtures - Cabinet Light'
+        - value: 0x0585
+          description: 'Light Fixtures - Desk Light'
+        - value: 0x0586
+          description: 'Light Fixtures - Troffer Light'
+        - value: 0x0587
+          description: 'Light Fixtures - Pendant Light'
+        - value: 0x0588
+          description: 'Light Fixtures - In-ground Light'
+        - value: 0x0589
+          description: 'Light Fixtures - Flood Light'
+        - value: 0x058A
+          description: 'Light Fixtures - Underwater Light'
+        - value: 0x058B
+          description: 'Light Fixtures - Bollard with Light'
+        - value: 0x058C
+          description: 'Light Fixtures - Pathway Light'
+        - value: 0x058D
+          description: 'Light Fixtures - Garden Light'
+        - value: 0x058E
+          description: 'Light Fixtures - Pole-top Light'
+        - value: 0x058F
+          description: 'Light Fixtures - Spotlight'
+        - value: 0x0590
+          description: 'Light Fixtures - Linear Light'
+        - value: 0x0591
+          description: 'Light Fixtures - Street Light'
+        - value: 0x0592
+          description: 'Light Fixtures - Shelves Light'
+        - value: 0x0593
+          description: 'Light Fixtures - Bay Light'
+        - value: 0x0594
+          description: 'Light Fixtures - Emergency Exit Light'
+        - value: 0x0595
+          description: 'Light Fixtures - Light Controller'
+        - value: 0x0596
+          description: 'Light Fixtures - Light Driver'
+        - value: 0x0597
+          description: 'Light Fixtures - Bulb'
+        - value: 0x0598
+          description: 'Light Fixtures - Low-bay Light'
+        - value: 0x0599
+          description: 'Light Fixtures - High-bay Light'
+        - value: 0x05C0
+          description: 'Fan category'
+        - value: 0x05C1
+          description: 'Fan - Ceiling Fan'
+        - value: 0x05C2
+          description: 'Fan - Axial Fan'
+        - value: 0x05C3
+          description: 'Fan - Exhaust Fan'
+        - value: 0x05C4
+          description: 'Fan - Pedestal Fan'
+        - value: 0x05C5
+          description: 'Fan - Desk Fan'
+        - value: 0x05C6
+          description: 'Fan - Wall Fan'
+        - value: 0x0600
+          description: 'HVAC category'
+        - value: 0x0601
+          description: 'HVAC - Thermostat'
+        - value: 0x0602
+          description: 'HVAC - Humidifier'
+        - value: 0x0603
+          description: 'HVAC - De-humidifier'
+        - value: 0x0604
+          description: 'HVAC - Heater'
+        - value: 0x0605
+          description: 'HVAC - Radiator'
+        - value: 0x0606
+          description: 'HVAC - Boiler'
+        - value: 0x0607
+          description: 'HVAC - Heat Pump'
+        - value: 0x0608
+          description: 'HVAC - Infrared Heater'
+        - value: 0x0609
+          description: 'HVAC - Radiant Panel Heater'
+        - value: 0x060A
+          description: 'HVAC - Fan Heater'
+        - value: 0x060B
+          description: 'HVAC - Air Curtain'
+        - value: 0x0640
+          description: 'Air Conditioning category'
+        - value: 0x0680
+          description: 'Humidifier category'
+        - value: 0x06C0
+          description: 'Heating category'
+        - value: 0x06C1
+          description: 'Heating - Radiator'
+        - value: 0x06C2
+          description: 'Heating - Boiler'
+        - value: 0x06C3
+          description: 'Heating - Heat Pump'
+        - value: 0x06C4
+          description: 'Heating - Infrared Heater'
+        - value: 0x06C5
+          description: 'Heating - Radiant Panel Heater'
+        - value: 0x06C6
+          description: 'Heating - Fan Heater'
+        - value: 0x06C7
+          description: 'Heating - Air Curtain'
+        - value: 0x0700
+          description: 'Access Control category'
+        - value: 0x0701
+          description: 'Access Control - Access Door'
+        - value: 0x0702
+          description: 'Access Control - Garage Door'
+        - value: 0x0703
+          description: 'Access Control - Emergency Exit Door'
+        - value: 0x0704
+          description: 'Access Control - Access Lock'
+        - value: 0x0705
+          description: 'Access Control - Elevator'
+        - value: 0x0706
+          description: 'Access Control - Window'
+        - value: 0x0707
+          description: 'Access Control - Entrance Gate'
+        - value: 0x0708
+          description: 'Access Control - Door Lock'
+        - value: 0x0709
+          description: 'Access Control - Locker'
+        - value: 0x0740
+          description: 'Motorized Device category'
+        - value: 0x0741
+          description: 'Motorized Device - Motorized Gate'
+        - value: 0x0742
+          description: 'Motorized Device - Awning'
+        - value: 0x0743
+          description: 'Motorized Device - Blinds or Shades'
+        - value: 0x0744
+          description: 'Motorized Device - Curtains'
+        - value: 0x0745
+          description: 'Motorized Device - Screen'
+        - value: 0x0780
+          description: 'Power Device category'
+        - value: 0x0781
+          description: 'Power Device - Power Outlet'
+        - value: 0x0782
+          description: 'Power Device - Power Strip'
+        - value: 0x0783
+          description: 'Power Device - Plug'
+        - value: 0x0784
+          description: 'Power Device - Power Supply'
+        - value: 0x0785
+          description: 'Power Device - LED Driver'
+        - value: 0x0786
+          description: 'Power Device - Fluorescent Lamp Gear'
+        - value: 0x0787
+          description: 'Power Device - HID Lamp Gear'
+        - value: 0x0788
+          description: 'Power Device - Charge Case'
+        - value: 0x0789
+          description: 'Power Device - Power Bank'
+        - value: 0x07C0
+          description: 'Light Source category'
+        - value: 0x07C1
+          description: 'Light Source - Incandescent Light Bulb'
+        - value: 0x07C2
+          description: 'Light Source - LED Lamp'
+        - value: 0x07C3
+          description: 'Light Source - HID Lamp'
+        - value: 0x07C4
+          description: 'Light Source - Fluorescent Lamp'
+        - value: 0x07C5
+          description: 'Light Source - LED Array'
+        - value: 0x07C6
+          description: 'Light Source - Multi-Color LED Array'
+        - value: 0x07C7
+          description: 'Light Source - Low voltage halogen'
+        - value: 0x07C8
+          description: 'Light Source - Organic light emitting diode (OLED)'
+        - value: 0x0800
+          description: 'Window Covering category'
+        - value: 0x0801
+          description: 'Window Covering - Window Shades'
+        - value: 0x0802
+          description: 'Window Covering - Window Blinds'
+        - value: 0x0803
+          description: 'Window Covering - Window Awning'
+        - value: 0x0804
+          description: 'Window Covering - Window Curtain'
+        - value: 0x0805
+          description: 'Window Covering - Exterior Shutter'
+        - value: 0x0806
+          description: 'Window Covering - Exterior Screen'
+        - value: 0x0840
+          description: 'Audio Sink category'
+        - value: 0x0841
+          description: 'Audio Sink - Standalone Speaker'
+        - value: 0x0842
+          description: 'Audio Sink - Soundbar'
+        - value: 0x0843
+          description: 'Audio Sink - Bookshelf Speaker'
+        - value: 0x0844
+          description: 'Audio Sink - Standmounted Speaker'
+        - value: 0x0845
+          description: 'Audio Sink - Speakerphone'
+        - value: 0x0880
+          description: 'Audio Source category'
+        - value: 0x0881
+          description: 'Audio Source - Microphone'
+        - value: 0x0882
+          description: 'Audio Source - Alarm'
+        - value: 0x0883
+          description: 'Audio Source - Bell'
+        - value: 0x0884
+          description: 'Audio Source - Horn'
+        - value: 0x0885
+          description: 'Audio Source - Broadcasting Device'
+        - value: 0x0886
+          description: 'Audio Source - Service Desk'
+        - value: 0x0887
+          description: 'Audio Source - Kiosk'
+        - value: 0x0888
+          description: 'Audio Source - Broadcasting Room'
+        - value: 0x0889
+          description: 'Audio Source - Auditorium'
+        - value: 0x08C0
+          description: 'Motorized Vehicle category'
+        - value: 0x08C1
+          description: 'Motorized Vehicle - Car'
+        - value: 0x08C2
+          description: 'Motorized Vehicle - Large Goods Vehicle'
+        - value: 0x08C3
+          description: 'Motorized Vehicle - 2-Wheeled Vehicle'
+        - value: 0x08C4
+          description: 'Motorized Vehicle - Motorbike'
+        - value: 0x08C5
+          description: 'Motorized Vehicle - Scooter'
+        - value: 0x08C6
+          description: 'Motorized Vehicle - Moped'
+        - value: 0x08C7
+          description: 'Motorized Vehicle - 3-Wheeled Vehicle'
+        - value: 0x08C8
+          description: 'Motorized Vehicle - Light Vehicle'
+        - value: 0x08C9
+          description: 'Motorized Vehicle - Quad Bike'
+        - value: 0x08CA
+          description: 'Motorized Vehicle - Minibus'
+        - value: 0x08CB
+          description: 'Motorized Vehicle - Bus'
+        - value: 0x08CC
+          description: 'Motorized Vehicle - Trolley'
+        - value: 0x08CD
+          description: 'Motorized Vehicle - Agricultural Vehicle'
+        - value: 0x08CE
+          description: 'Motorized Vehicle - Camper / Caravan'
+        - value: 0x08CF
+          description: 'Motorized Vehicle - Recreational Vehicle / Motor Home'
+        - value: 0x0900
+          description: 'Domestic Appliance category'
+        - value: 0x0901
+          description: 'Domestic Appliance - Refrigerator'
+        - value: 0x0902
+          description: 'Domestic Appliance - Freezer'
+        - value: 0x0903
+          description: 'Domestic Appliance - Oven'
+        - value: 0x0904
+          description: 'Domestic Appliance - Microwave'
+        - value: 0x0905
+          description: 'Domestic Appliance - Toaster'
+        - value: 0x0906
+          description: 'Domestic Appliance - Washing Machine'
+        - value: 0x0907
+          description: 'Domestic Appliance - Dryer'
+        - value: 0x0908
+          description: 'Domestic Appliance - Coffee maker'
+        - value: 0x0909
+          description: 'Domestic Appliance - Clothes iron'
+        - value: 0x090A
+          description: 'Domestic Appliance - Curling iron'
+        - value: 0x090B
+          description: 'Domestic Appliance - Hair dryer'
+        - value: 0x090C
+          description: 'Domestic Appliance - Vacuum cleaner'
+        - value: 0x090D
+          description: 'Domestic Appliance - Robotic vacuum cleaner'
+        - value: 0x090E
+          description: 'Domestic Appliance - Rice cooker'
+        - value: 0x090F
+          description: 'Domestic Appliance - Clothes steamer'
+        - value: 0x0940
+          description: 'Wearable Audio Device category'
+        - value: 0x0941
+          description: 'Wearable Audio Device - Earbud'
+        - value: 0x0942
+          description: 'Wearable Audio Device - Headset'
+        - value: 0x0943
+          description: 'Wearable Audio Device - Headphones'
+        - value: 0x0944
+          description: 'Wearable Audio Device - Neck Band'
+        - value: 0x0945
+          description: 'Wearable Audio Device - Left Earbud'
+        - value: 0x0946
+          description: 'Wearable Audio Device - Right Earbud'
+        - value: 0x0980
+          description: 'Aircraft category'
+        - value: 0x0981
+          description: 'Aircraft - Light Aircraft'
+        - value: 0x0982
+          description: 'Aircraft - Microlight'
+        - value: 0x0983
+          description: 'Aircraft - Paraglider'
+        - value: 0x0984
+          description: 'Aircraft - Large Passenger Aircraft'
+        - value: 0x09C0
+          description: 'AV Equipment category'
+        - value: 0x09C1
+          description: 'AV Equipment - Amplifier'
+        - value: 0x09C2
+          description: 'AV Equipment - Receiver'
+        - value: 0x09C3
+          description: 'AV Equipment - Radio'
+        - value: 0x09C4
+          description: 'AV Equipment - Tuner'
+        - value: 0x09C5
+          description: 'AV Equipment - Turntable'
+        - value: 0x09C6
+          description: 'AV Equipment - CD Player'
+        - value: 0x09C7
+          description: 'AV Equipment - DVD Player'
+        - value: 0x09C8
+          description: 'AV Equipment - Bluray Player'
+        - value: 0x09C9
+          description: 'AV Equipment - Optical Disc Player'
+        - value: 0x09CA
+          description: 'AV Equipment - Set-Top Box'
+        - value: 0x0A00
+          description: 'Display Equipment category'
+        - value: 0x0A01
+          description: 'Display Equipment - Television'
+        - value: 0x0A02
+          description: 'Display Equipment - Monitor'
+        - value: 0x0A03
+          description: 'Display Equipment - Projector'
+        - value: 0x0A40
+          description: 'Hearing aid category'
+        - value: 0x0A41
+          description: 'Hearing aid - In-ear hearing aid'
+        - value: 0x0A42
+          description: 'Hearing aid - Behind-ear hearing aid'
+        - value: 0x0A43
+          description: 'Hearing aid - Cochlear Implant'
+        - value: 0x0A80
+          description: 'Gaming category'
+        - value: 0x0A81
+          description: 'Gaming - Home Video Game Console'
+        - value: 0x0A82
+          description: 'Gaming - Portable handheld console'
+        - value: 0x0AC0
+          description: 'Signage category'
+        - value: 0x0AC1
+          description: 'Signage - Digital Signage'
+        - value: 0x0AC2
+          description: 'Signage - Electronic Label'
+        - value: 0x0C40
+          description: 'Pulse Oximeter category'
+        - value: 0x0C41
+          description: 'Pulse Oximeter - Fingertip Pulse Oximeter'
+        - value: 0x0C42
+          description: 'Pulse Oximeter - Wrist Worn Pulse Oximeter'
+        - value: 0x0C80
+          description: 'Weight Scale category'
+        - value: 0x0CC0
+          description: 'Personal Mobility Device category'
+        - value: 0x0CC1
+          description: 'Personal Mobility Device - Powered Wheelchair'
+        - value: 0x0CC2
+          description: 'Personal Mobility Device - Mobility Scooter'
+        - value: 0x0D00
+          description: 'Continuous Glucose Monitor category'
+        - value: 0x0D40
+          description: 'Insulin Pump category'
+        - value: 0x0D41
+          description: 'Insulin Pump - Insulin Pump, durable pump'
+        - value: 0x0D44
+          description: 'Insulin Pump - Insulin Pump, patch pump'
+        - value: 0x0D48
+          description: 'Insulin Pump - Insulin Pen'
+        - value: 0x0D80
+          description: 'Medication Delivery category'
+        - value: 0x0DC0
+          description: 'Spirometer category'
+        - value: 0x0DC1
+          description: 'Spirometer - Handheld Spirometer'
+        - value: 0x1440
+          description: 'Outdoor Sports Activity category'
+        - value: 0x1441
+          description: 'Outdoor Sports Activity - Location Display'
+        - value: 0x1442
+          description: 'Outdoor Sports Activity - Location and Navigation Display'
+        - value: 0x1443
+          description: 'Outdoor Sports Activity - Location Pod'
+        - value: 0x1444
+          description: 'Outdoor Sports Activity - Location and Navigation Pod'
+        - value: 0x1480
+          description: 'Industrial Measurement Device category'
+        - value: 0x1481
+          description: 'Industrial Measurement Device - Torque Testing Device'
+        - value: 0x1482
+          description: 'Industrial Measurement Device - Caliper'
+        - value: 0x1483
+          description: 'Industrial Measurement Device - Dial Indicator'
+        - value: 0x1484
+          description: 'Industrial Measurement Device - Micrometer'
+        - value: 0x1485
+          description: 'Industrial Measurement Device - Height Gauge'
+        - value: 0x1486
+          description: 'Industrial Measurement Device - Force Gauge'
+        - value: 0x14C0
+          description: 'Industrial Tools category'
+        - value: 0x14C1
+          description: 'Industrial Tools - Machine Tool Holder'
+        - value: 0x14C2
+          description: 'Industrial Tools - Generic Clamping Device'
+        - value: 0x14C3
+          description: 'Industrial Tools - Clamping Jaws/Jaw Chuck'
+        - value: 0x14C4
+          description: 'Industrial Tools - Clamping (Collet) Chuck'
+        - value: 0x14C5
+          description: 'Industrial Tools - Clamping Mandrel'
+        - value: 0x14C6
+          description: 'Industrial Tools - Vise'
+        - value: 0x14C7
+          description: 'Industrial Tools - Zero-Point Clamping System'
+        - value: 0x14C8
+          description: 'Industrial Tools - Torque Wrench'
+        - value: 0x14C9
+          description: 'Industrial Tools - Torque Screwdriver'
+        - value: 0x1500
+          description: 'Cookware Device category'
+        - value: 0x1501
+          description: 'Cookware Device - Pot and Jugs'
+        - value: 0x1502
+          description: 'Cookware Device - Pressure Cooker'
+        - value: 0x1503
+          description: 'Cookware Device - Slow Cooker'
+        - value: 0x1504
+          description: 'Cookware Device - Steam Cooker'
+        - value: 0x1505
+          description: 'Cookware Device - Saucepan'
+        - value: 0x1506
+          description: 'Cookware Device - Frying Pan'
+        - value: 0x1507
+          description: 'Cookware Device - Casserole'
+        - value: 0x1508
+          description: 'Cookware Device - Dutch Oven'
+        - value: 0x1509
+          description: 'Cookware Device - Grill Pan/Raclette Grill/Griddle Pan'
+        - value: 0x150A
+          description: 'Cookware Device - Braising Pan'
+        - value: 0x150B
+          description: 'Cookware Device - Wok Pan'
+        - value: 0x150C
+          description: 'Cookware Device - Paella Pan'
+        - value: 0x150D
+          description: 'Cookware Device - Crepe Pan'
+        - value: 0x150E
+          description: 'Cookware Device - Tagine'
+        - value: 0x150F
+          description: 'Cookware Device - Fondue'
+        - value: 0x1510
+          description: 'Cookware Device - Lid'
+        - value: 0x1511
+          description: 'Cookware Device - Wired Probe'
+        - value: 0x1512
+          description: 'Cookware Device - Wireless Probe'
+        - value: 0x1513
+          description: 'Cookware Device - Baking Molds'
+        - value: 0x1514
+          description: 'Cookware Device - Baking Tray'

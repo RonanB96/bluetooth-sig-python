@@ -1,0 +1,27 @@
+# Source: Core Specification Supplement 15, Part A, 1.16 LE Bluetooth Device Address (Table 1.17).
+ad_type:
+  identifier: org.bluetooth.ad_type.le_bluetooth_device_address
+  name: LE Bluetooth Device Address
+  value: 0x1B
+  description: The local LE device address followed by its Public or Random address code.
+  structure:
+    - field: Device Address
+      type: uint48
+      size: "6"
+      description: |-
+        The 6-octet LE device address; every 48-bit pattern is carried unchanged.
+        Allowed range is 0 to 281474976710655.
+    - field: Address Type
+      type: boolean
+      size: "1"
+      description: |-
+        LE device address type code.
+        Allowed range is 0 to 1.
+  fields:
+    - name: Address Type
+      description: The complete LE device address type code set.
+      values:
+        - value: 0x00
+          description: Public Device Address
+        - value: 0x01
+          description: Random Device Address

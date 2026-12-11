@@ -1,0 +1,13 @@
+# Source: Core Specification Supplement 15, Part A, 1.6 Secure Simple Pairing Out of Band (Table 1.7).
+ad_type:
+  identifier: org.bluetooth.ad_type.simple_pairing_randomizer_r_192
+  name: Simple Pairing Randomizer R-192
+  value: 0x0F
+  description: The 16-octet Secure Simple Pairing random value R for the 192-bit mode.
+  structure:
+    - field: Simple Pairing Randomizer R-192
+      type: uint128
+      size: "16"
+      description: |-
+        The 16-octet Secure Simple Pairing random value R for the 192-bit mode; every 128-bit pattern is carried unchanged.
+        Allowed range is 0 to 340282366920938463463374607431768211455.

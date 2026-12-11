@@ -1,0 +1,13 @@
+# Source: Core Specification Supplement 15, Part A, 1.5 TX Power Level (Table 1.6).
+ad_type:
+  identifier: org.bluetooth.ad_type.tx_power_level
+  name: Tx Power Level
+  value: 0x0A
+  description: The radiated transmit power level of the packet in dBm.
+  structure:
+    - field: TX Power Level
+      type: sint8
+      size: "1"
+      description: |-
+        Transmitted power level in dBm.
+        Allowed range is -127 to 127.
