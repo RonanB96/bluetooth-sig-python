@@ -1,7 +1,7 @@
 # Advertising data supplement authoring
 
-This directory contains the standalone ADV-04 payload layouts for fixed
-Core Specification Supplement 15 advertising data (AD) types. Assigned
+This directory contains the standalone payload layouts currently supported for
+Core Specification Supplement 15 Advertising Data (AD) types. Assigned
 `value` and `name` identity comes from
 `bluetooth_sig/assigned_numbers/core/ad_types.yaml`. Do not put assigned
 numbers, packet headers, scanning state, or characteristic sources here.
@@ -126,6 +126,17 @@ The Service Data documents keep the UUID and remainder as separate fields.
 Manufacturer Specific Data keeps the Company Identifier Code and remainder
 separate. UUID-list and UUID-prefix documents use the corresponding
 `uuid16`, `uuid32`, or `uuid128` source type; opaque remainders use `uint8[n]`.
+
+## Tail and flag inventory
+
+The remaining three generated source documents are:
+
+- `0x01` Flags
+- `0x08` Shortened Local Name
+- `0x09` Complete Local Name
+
+Flags use a bounded Boolean-octet array with named public bits. Local Names use
+the remaining AD value as UTF-8 and validate encoded text.
 
 ## Other exclusions
 

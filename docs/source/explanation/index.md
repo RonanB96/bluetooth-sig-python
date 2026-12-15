@@ -1,19 +1,28 @@
-# Understanding the Library
+# Understanding the library
 
-Contract: [ADR-012 to ADR-015](architecture/decisions.md). A known characteristic or an assigned UUID plus bytes returns the schema value. Encode is the reverse.
+These pages explain the supported C11 product and its design boundaries.
+
+- [What it solves](what-it-solves.md) describes the schema-to-value contract.
+- [API overview](api-overview.md) describes the callable C surfaces.
+- [Limitations](limitations.md) names deliberately excluded and incomplete behaviour.
+- [Architecture overview](architecture/overview.md) shows the source-to-C pipeline.
+- [Architecture decisions](architecture/decisions.md) records accepted and proposed design decisions.
+- [Codec conflicts](architecture/codec-conflicts.md) records source and API decisions that remain
+  unresolved.
+
+An assigned characteristic UUID is available to the generator and descriptors. Public
+characteristic lookup by UUID is not implemented.
 
 ```{toctree}
 :maxdepth: 1
 :hidden:
 
-why-use
-api-overview
 what-it-solves
+api-overview
 limitations
 architecture/overview
 architecture/decisions
 architecture/codec-conflicts
-architecture/c4-model
 architecture/internals
 architecture/registry-system
 ```

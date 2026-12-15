@@ -1,14 +1,50 @@
-# Architecture Overview
+# Architecture overview
 
-C11 characteristic codec in `btsig/`. A known characteristic or an assigned UUID plus bytes returns the schema value. Encode is the reverse. Decisions: [decisions.md](decisions.md).
+## Product boundary
+
+The runtime is a C11 static library. It receives already-framed characteristic or Advertising Data
+payloads and returns typed schema values. BLE stack behaviour stays in the consuming application.
 
 ```text
-bluetooth_sig YAML → tools/gss_ir → btsig/generated
-btsig/override/<name> replaces btsig/generated/<name>
-btsig_decode_* / btsig_encode_* → btsig_codec_* → btsig_wire
+bluetooth_sig/ read-only YAML
+          |
+          v
+tools/gss_ir/sources -> normalisation -> canonical IR
+          |
+          v
+tools/gss_ir/emission -> btsig/generated
+          |
+          v
+btsig::btsig (types + schema + wire + codec + advertising + generated APIs)
 ```
 
-Targets: `btsig::btsig` (library) and `btsig::warnings`.
-`btsig_wire` and `btsig_codec` link libm. Callers own the value buffer. The library does not open a connection.
+## Runtime call path
 
-Coverage and service YAML scope: ADR-015 and `.tmp/plan.md`.
+```text
+btsig_decode_<name>
+    -> btsig_codec_decode
+        -> row/layout traversal
+        -> wire conversion
+        -> range/sentinel/allowed checks
+
+btsig_ad_parse_payload
+    -> LTV iterator
+    -> AD descriptor lookup
+    -> btsig_codec_decode
+```
+
+Generated functions retain the typed public API. The descriptor remains internal flash data that
+describes member offsets, wire representation, concerns, presence and repeat rules.
+
+## Build targets
+
+`btsig/CMakeLists.txt` defines:
+
+- `btsig::btsig`, the link target;
+- `btsig::warnings`, the shared compiler-warning interface.
+
+The internal modules are source groups below one static library rather than separately published
+targets.
+
+For exact source ownership and failure classification, see
+[Build-time source registries](registry-system.md).

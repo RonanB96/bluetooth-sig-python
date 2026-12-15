@@ -1,41 +1,34 @@
-# Internal Architecture
+# Internal architecture
 
-## Layout
+## Codec
 
-```text
-btsig/modules/{types,schema,wire,codec}
-btsig/generated/<name>     emitted codec
-tools/gss_ir               YAML → IR → C
-generated/errors.json      normaliser failures
-```
+The codec loads compact concern data into a working field view for each descriptor row. Runtime
+checks include:
 
-`btsig/CMakeLists.txt` defines `btsig::btsig`. Each subdirectory adds its sources.
+- argument and destination/source size validation;
+- expected wire length and dynamic optional-field offsets;
+- integer, scaled and real conversion;
+- range, sentinel and allowed-value checks;
+- UTF-8 or array capacity;
+- UUID, UTF-8 and byte-tail copying.
 
-The codec's `decode.c` and `encode.c` own scalar conversion and field traversal; `tail.c` owns UTF-8 and UUID tail copying. The wire module's `bitfield.h` provides the shared mask, extract, sign-extend and two's complement helpers that the codec, `word.c` and the medical-float units use. `medfloat.c` owns the medical-float formats and decimal arithmetic, with conversion in `medfloat_decode.c` and `medfloat_encode.c`.
+Generated wrappers call the descriptor codec with the exact generated value size. Generated C
+contains static assertions for descriptor version, value layout and member offsets.
 
-Schema `field.h` defines resolved field types, `concern.h` defines stored rows and concern-data encoding, and `descriptor.h` defines characteristic tables, identity and layout. Including `descriptor.h` provides all three.
+## Descriptor concerns
 
-Build-time `emit_cpp.py` owns file I/O and the command entry point. Units under `tools/gss_ir/emission/` own naming, member layout, enumeration rendering, public headers and descriptor translation units.
+Each field row stores only the concerns needed by that field in a compact byte payload. Concern
+types include:
 
-Normalisation `assemble.py` owns document assembly and recursive structure resolution. `field_builders.py` constructs scalar fields, `value_tables.py` resolves table references, and `source_paths.py` locates inputs. `named_values.py` dispatches ordinary tables to `code_values.py` and packed groups to `packed_values.py`; both reuse `value_names.py`, while `packed_lines.py` recognises group lines.
+- range and flag mask;
+- scale and unit;
+- sentinels and allowed values;
+- UTF-8 capacity and bit slice;
+- array bounds and count-prefix mode.
 
-## Call
+Presence is stored in the row and gates a field on a leading flags word. The codec walks the wire
+cursor dynamically.
 
-`btsig_decode_<name>` / `btsig_encode_<name>` call `btsig_codec_decode` / `btsig_codec_encode` with the descriptor and `sizeof` the struct. Failure returns `btsig_error`.
-
-Member types: ADR-013. `tail.c` copies UTF-8 octets and does not reject an invalid sequence (`.tmp/plan.md` story B).
-
-Generated units `_Static_assert` schema version, struct size, member offsets, and enum width.
-
-Supplement documents in `tools/gss_ir/gss_supplement/` (`gap.device_name`, `protocol_mode`, `gatt.service_changed`, `volume_state`) cover characteristics the SIG GSS repository lacks; each cites its specification section.
-
-## Regenerate
-
-```bash
-python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
-python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
-```
-
-`tools/gss_ir/characteristics.json` is the blacklist. Empty means attempt every characteristic. Only `tools/gss_ir/sources/` reads YAML.
-
-Sample: `examples/characteristic_api/` links `btsig::btsig`.
+The build-time source and emission stages are documented in
+[Build-time source registries](registry-system.md). The generation commands belong to the
+[installation tutorial](../../tutorials/installation.md), not to the runtime internals contract.

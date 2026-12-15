@@ -1,10 +1,33 @@
-# Limitations
+# Current limitations
 
-- No Classic Bluetooth transport, SDP, ATT, L2CAP, HCI, or adapter control.
+## Runtime boundary
+
+- No BLE transport, controller, adapter, HCI, ATT, L2CAP, connection or discovery API.
 - No GATT server role.
-- No runtime YAML load. Change SIG data by regenerating and rebuilding.
-- `btsig_wire` and `btsig_codec` link libm.
-- Characteristic gaps are the rows in `generated/errors.json`.
-- GATT service tables are not generated yet.
+- No runtime YAML parsing.
+- On non-Windows builds, the wire and codec libraries link libm.
+- Generated values do not retain a parallel raw member.
 
-Not in this library: advertising PDU codec, profiles, or a connection API.
+## Coverage
+
+- Characteristic coverage is partial. Supported documents and blocked identifiers are derived from
+  `generated/classification.json` and `generated/errors.json`.
+- Advertising Data payload coverage is partial. The coverage reference lists generated assigned
+  types.
+- Service UUID name lookup exists, but GATT service membership and
+  `permitted_characteristics` tables are not generated.
+- There is no public characteristic codec lookup by UUID.
+
+Run the generator before relying on numeric totals in a branch that may have changed the corpus.
+The generated [coverage reference](../reference/characteristics.md) is the current derived view.
+
+## Validation policy
+
+RFU bit transmission rules and UTF-8 content validation remain deferred. See the
+[codec conflict register](architecture/codec-conflicts.md) for the exact current behaviour and
+resolution evidence required.
+
+## API maturity
+
+The current source exposes C headers and a static CMake target. The repository has not yet
+established an installed release package or a cross-release ABI promise.
