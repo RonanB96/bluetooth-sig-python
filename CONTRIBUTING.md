@@ -1,67 +1,37 @@
 # Contributing
 
-Contributions are welcome. Credit is given for every accepted change.
-
-The supported library is the C11 schema codec under `btsig/`. Build-time tooling is Python under
-`tools/gss_ir/`. The former Python runtime is under `archived/python-lib/` and is reference only.
-Open migration pull requests against `v2_dev`, not `main`.
+The supported library is the C11 schema codec under `btsig/`. Python is build-time tooling under
+`tools/gss_ir/`. The former Python runtime is retained under `archived/python-lib/` for reference.
 
 ## Ways to contribute
 
-- Report bugs with OS, toolchain versions, and reproduction steps
-- Extend the normaliser or emitter so more characteristics generate cleanly
-- Add an approved override under `btsig/override/` only after the architecture stop gate in
-  `.tmp/plan.md`
-- Improve documentation that describes the C library (Explanation pages and `btsig/README.md`)
-- File focused issues for coverage gaps listed in `generated/errors.json`
+- Report bugs with reproduction input, expected/observed status and compiler/toolchain versions.
+- Extend the normaliser or emitter for a documented unsupported grammar.
+- Add tests for a generator or codec behaviour change.
+- Improve C11 consumer, architecture or maintainer documentation.
+- File focused issues for entries in `generated/errors.json`.
 
-## Local setup
+## Set up and verify
 
-```sh
-git clone git@github.com:your_name_here/bluetooth-sig-python.git
-cd bluetooth-sig-python/
-git submodule update --init --recursive
-python -m venv .venv
-source .venv/bin/activate
-pip install --group dev
-pre-commit install
-```
+1. Complete the [build tutorial](docs/source/tutorials/installation.md).
+2. Install the contributor tools with `python -m pip install --group dev` and run
+   `pre-commit install`.
+3. Follow the [testing guide](docs/source/how-to/testing.md) for the changed production boundary.
+4. Run `./scripts/lint.sh --all` for Python tooling changes.
 
-Create a branch from up-to-date `v2_dev` for codec work:
+The C test project also requires cmocka. On Debian/Ubuntu, the package is `libcmocka-dev`.
 
-```sh
-git fetch origin
-git checkout -b name-of-your-change origin/v2_dev
-```
+## Pull request rules
 
-## Quality checks
+1. Use narrowly scoped commits and tests for the changed production boundary.
+2. Do not edit `generated/` or `btsig/generated/` by hand.
+3. Record the authoritative YAML/specification text before changing Bluetooth semantics.
+4. Update public or architecture documentation when a contract changes.
+5. Keep the C runtime independent of BLE stack and connection APIs.
 
-```sh
-python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
-python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
-cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
-cmake --build .tmp/btsig-sample-build
-python -m pytest tests/ -q
-./scripts/format.sh --fix
-./scripts/lint.sh --all
-```
+The `v2_dev` integration policy is recorded in the [architecture decisions](docs/source/explanation/architecture/decisions.md).
+Any change to that policy requires maintainer confirmation.
 
-CI for the C library is `.github/workflows/btsig.yml`. Do not merge `v2_dev` into `main` until
-the migration is done and confirmed.
+## Code of conduct
 
-## Pull request guidelines
-
-1. Target `v2_dev` for `btsig/` and `tools/gss_ir/` changes.
-2. Include focused tests or a sample build check for the touched surface.
-3. Do not hand-edit `btsig/generated/` or invent Bluetooth semantics without recorded SIG sources.
-4. Update ADR text or `.tmp/plan.md` when the product boundary changes.
-
-## Provenance
-
-Before changing Bluetooth field layouts, ranges, units, or membership, record the authoritative
-SIG YAML or specification text, the transformation owner, and a regeneration check. See the gates
-in `.tmp/plan.md`.
-
-## Code of Conduct
-
-This project uses the [Contributor Code of Conduct](code-of-conduct.md).
+This project uses the [Contributor Code of Conduct](CODE_OF_CONDUCT.md).

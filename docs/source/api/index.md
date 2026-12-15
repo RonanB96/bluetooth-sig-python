@@ -1,26 +1,61 @@
-# API Reference
+# C API Reference
 
-Complete API reference documentation for `bluetooth-sig-python`.
+The public API is C11. The main integration target is `btsig::btsig`.
 
-## Overview
+## Public headers
 
-The API documentation is automatically generated from the source code using AutoAPI. Browse the modules below to explore the complete API surface.
+| Header | Purpose |
+| --- | --- |
+| `btsig/<characteristic>.h` | Generated typed value plus decode/encode |
+| `btsig/ad/<ad_type>.h` | Generated typed AD payload plus decode/encode |
+| `btsig/codec/codec.h` | Descriptor-level decode/encode |
+| `btsig/advertising/advertising.h` | LTV iterator and payload decode |
+| `btsig/advertising/parsed.h` | Bounded parsed advertisement |
+| `btsig/advertising/builder.h` | Allocation-free AD builder |
+| `btsig/assigned_numbers/assigned_numbers.h` | Company, service and Appearance names |
+| `btsig/types/status.h` | Byte spans, context, errors and statuses |
+| `btsig/types/uuid.h` | 16/32/128-bit Bluetooth UUID values |
 
-## Quick Links
+Generated headers are created by `python -m tools.gss_ir.emit_cpp
+tools/gss_ir/characteristics.json`.
 
-- [Top-level bluetooth_sig package](src/bluetooth_sig/index)
-- [GATT Characteristics](src/bluetooth_sig/gatt/characteristics/index)
-- [GATT Services](src/bluetooth_sig/gatt/services/index)
-- [Registry Systems](src/bluetooth_sig/registry/index)
-- [Type Definitions](src/bluetooth_sig/types/index)
+## Characteristic functions
 
-## Navigation
+```c
+btsig_error btsig_decode_<name>(
+    btsig_bytes input,
+    const btsig_context *context,
+    btsig_<name> *value);
 
-Use the sidebar or search functionality to find specific APIs, classes, functions, or modules.
-
-```{toctree}
-:maxdepth: 2
-:caption: API Documentation
-
-src/index
+btsig_error btsig_encode_<name>(
+    const btsig_<name> *value,
+    uint8_t *output,
+    size_t output_size,
+    size_t *written);
 ```
+
+Generated decode functions document their output and return a `btsig_error`. Encode functions warn
+that output can be incomplete on failure and must be discarded. `context` is reserved and may be
+`NULL`.
+
+## Common statuses
+
+| Status | Meaning |
+| --- | --- |
+| `BTSIG_OK` | Operation completed |
+| `BTSIG_INSUFFICIENT_DATA` | Input ended before the schema or present field |
+| `BTSIG_LENGTH_MISMATCH` | Input has trailing octets for the selected schema |
+| `BTSIG_UNKNOWN_UUID` | Reserved status for UUID lookup paths; public characteristic UUID dispatch is not implemented |
+| `BTSIG_OUT_OF_RANGE` | Wire or value is outside the represented domain |
+| `BTSIG_BUFFER_TOO_SMALL` | Output or caller storage is too small |
+| `BTSIG_INVALID_ARGUMENT` | One or more API arguments are invalid |
+| `BTSIG_NOT_KNOWN` | The wire value is a recognised not-known sentinel |
+| `BTSIG_NOT_VALID` | The wire value is a recognised not-valid sentinel |
+| `BTSIG_NOT_CONFIGURED` | The wire value is a recognised not-configured sentinel |
+| `BTSIG_UNKNOWN_AD_TYPE` | No generated AD payload decoder exists |
+
+## Stability
+
+Generated characteristic APIs are derived from the canonical IR and follow the C value contract in
+ADR-013. Schema version 1 is emitted by the current toolchain. The project has not yet established
+an installed-package ABI or public versioning policy for release archives.

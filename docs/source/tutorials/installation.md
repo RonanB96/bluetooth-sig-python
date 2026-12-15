@@ -1,52 +1,51 @@
-# Installation
+# Build the library from source
 
-## Stable release
+This tutorial builds the C11 library and runs the characteristic sample. It requires:
 
-To install Bluetooth SIG Standards Library, run this command in your terminal:
+- the `bluetooth_sig/` Git submodule;
+- Python with dependency groups supported by the installed `pip`;
+- CMake 3.24 or newer;
+- a C11 compiler;
+- Ninja.
 
-```sh
-pip install bluetooth-sig
+The C test suite additionally requires cmocka.
+
+## 1. Prepare the checkout
+
+```bash
+git submodule update --init --recursive
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --group tools
 ```
 
-Or if you prefer to use `uv`:
+On Windows, activate the environment with `.venv\Scripts\Activate.ps1`.
 
-```sh
-uv add bluetooth-sig
+## 2. Generate C sources
+
+```bash
+python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
+python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
 ```
 
-## From source
+Generation first writes canonical IR below `generated/ir/1/`. Emission then writes C headers and
+translation units below `btsig/generated/`. Do not edit either generated tree by hand.
 
-The source files for Bluetooth SIG Python can be downloaded from the [Github repo](https://github.com/RonanB96/bluetooth-sig-python).
+## 3. Configure and build
 
-You can either clone the public repository:
-
-```sh
-git clone git://github.com/RonanB96/bluetooth-sig-python
+```bash
+cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
+cmake --build .tmp/btsig-sample-build
 ```
 
-Or download the [tarball](https://github.com/RonanB96/bluetooth-sig-python/tarball/main):
+## 4. Run the sample
 
-```sh
-curl -OJL https://github.com/RonanB96/bluetooth-sig-python/tarball/main
+```bash
+.tmp/btsig-sample-build/characteristic_api_c
 ```
 
-Once you have a copy of the source, you can install it with:
+The command ends with `sample ok`.
 
-```sh
-cd bluetooth-sig-python
-pip install -e .
-```
+## Next step
 
-### Debian/Ubuntu prerequisite packages
-
-If you're building from source on a Debian/Ubuntu environment, several system packages
-are required to build native extensions (e.g., `bluepy`) or to compile bundled
-BlueZ sources. Install these before running `pip install`:
-
-```sh
-sudo apt-get update
-sudo apt-get install -y build-essential cmake ninja-build pkg-config libdbus-1-dev libglib2.0-dev libudev-dev libbluetooth-dev python3-dev
-```
-
-These packages ensure that `pkg-config` and the GLib/BlueZ header files are available
-so Python wheels with native code compile correctly.
+Continue to [Quick Start](quickstart.md) to call a generated API from C.

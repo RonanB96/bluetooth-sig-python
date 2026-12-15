@@ -1,7 +1,31 @@
-# What Problems It Solves
+# What the library solves
 
-GSS YAML defines width, scale, unit, sentinels, and enumerations. The codec applies that schema and returns the represented value (ADR-013).
+Bluetooth SIG schemas describe wire layouts, units, scaling, sentinels, enumerations and conditional
+fields. Reimplementing those transformations in each application creates duplicated interpretation
+and status handling.
 
-Temperature (`0x2A6E`) is `sint16`, little-endian, 0.01 °C, range −273.15 to 327.67. `0x8000` is not known. `btsig_decode_temperature` / `btsig_encode_temperature` apply that descriptor.
+The library moves that work into build-time generation and one C11 runtime:
 
-`service_uuids.yaml` is the GATT service UUID table (`uuid`, `name`, `id`). `*_permitted_characteristics.yaml` lists characteristic ids and has no mandatory/optional flag. Those tables are not generated yet (`.tmp/plan.md` stories C–D).
+```text
+SIG YAML and supplementary documents
+            |
+            v
+canonical schema IR
+            |
+            v
+typed C values + descriptors + decode/encode functions
+```
+
+For a known generated characteristic, callers provide value octets and receive the schema value
+used by the generated API. Encode performs the reverse operation and validates representable values.
+Advertising Data uses the same descriptor-driven codec after LTV framing has been separated from
+the payload.
+
+The library deliberately stops at schema interpretation:
+
+- a BLE stack supplies bytes and handles discovery and transport;
+- generated C values are owned by the application;
+- service membership, profiles and connection state are outside the current runtime.
+
+This boundary allows the same codec to be linked into host and embedded C/C++ consumers without
+putting a transport backend below `btsig/`.

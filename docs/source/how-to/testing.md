@@ -1,149 +1,74 @@
-# Testing Guide
+# Test the library and generator
 
-## C11 runtime tests
+The repository tests two production boundaries:
 
-Install the system `libcmocka-dev` package, then configure and run the standalone
-CMake/CTest project:
+1. Python unit, integration and system tests for `tools/gss_ir/`;
+2. C unit, integration and system tests for the observable `btsig` runtime.
+
+## Python tooling tests
+
+```bash
+python -m pytest tests/unit/ -q
+python -m pytest tests/integration/ -q
+python -m pytest tests/system/ -q
+```
+
+Or run the active Python suite:
+
+```bash
+python -m pytest tests/ -q
+```
+
+Normaliser tests use focused local inputs. Integration tests read the SIG corpus or compile C
+probes. System tests enforce repository-wide generation and policy contracts.
+
+## C runtime tests
+
+Install cmocka development files, then configure the standalone test project:
 
 ```bash
 cmake -S tests/c -B .tmp/btsig-c-tests -G Ninja
 cmake --build .tmp/btsig-c-tests
-ctest --test-dir .tmp/btsig-c-tests --output-on-failure
 ```
 
-Select a production boundary by CTest label:
+Run all C tests or select a level:
 
 ```bash
+ctest --test-dir .tmp/btsig-c-tests --output-on-failure
 ctest --test-dir .tmp/btsig-c-tests -L unit --output-on-failure
 ctest --test-dir .tmp/btsig-c-tests -L integration --output-on-failure
 ctest --test-dir .tmp/btsig-c-tests -L system --output-on-failure
 ```
 
-Unit tests compile one handwritten runtime source with focused fixtures or C fakes.
-Integration tests compile cooperating runtime modules and generated descriptors.
-System tests link the complete public library and exercise only installed interfaces
-from a separate consumer translation unit. Tests assert interface behaviour, failure
-preservation, bounds, and dependency effects. They do not include production `.c`
-files or edit generated C.
+The system label links the complete `btsig::btsig` target and checks public headers, generated
+codecs, UUIDs and Advertising Data.
 
-The strict C11 source manifest and sanitiser configuration are:
+## Sanitised C tests
 
 ```bash
-cmake --build .tmp/btsig-c-tests --target btsig_c_source_test_manifest
 cmake -S tests/c -B .tmp/btsig-c-tests-sanitize -G Ninja -DBTSIG_TEST_SANITIZERS=ON
 cmake --build .tmp/btsig-c-tests-sanitize
 ctest --test-dir .tmp/btsig-c-tests-sanitize --output-on-failure
 ```
 
-Python tests remain under pytest and cover the build-time generator and emitter.
+## Regeneration checks
 
-## Running Tests
+After changing the generator or emitter, run:
 
 ```bash
-python -m pytest tests/ -v
-python -m pytest tests/ --cov=src/bluetooth_sig --cov-report=term-missing
-python -m pytest tests/ -k "battery" -v
+python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
+python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
+git diff -- generated btsig/generated
 ```
 
-## Writing Characteristic Tests
+`generated/` and `btsig/generated/` are generated outputs and must match regeneration. A
+second run should be deterministic.
 
-All characteristic tests inherit from `CommonCharacteristicTests` in
-`tests/unit/gatt/characteristics/test_characteristic_common.py`. The base class
-automatically runs UUID verification, parse/decode consistency, length
-validation, edge-case handling, and round-trip encode/decode against every
-entry in `valid_test_data`.
+## Formatting and static checks
 
-### Required fixtures
-
-| Fixture | What to return |
-|---|---|
-| `characteristic` | A fresh instance of the characteristic under test |
-| `expected_uuid` | The short UUID string, e.g. `"2A19"` |
-| `valid_test_data` | A `list[CharacteristicTestData]` covering every meaningful input variant |
-
-```python
-import pytest
-
-from bluetooth_sig.gatt.characteristics.battery_level import BatteryLevelCharacteristic
-from tests.unit.gatt.characteristics.test_characteristic_common import CharacteristicTestData, CommonCharacteristicTests
-
-
-class TestBatteryLevelCharacteristic(CommonCharacteristicTests):
-
-    @pytest.fixture
-    def characteristic(self) -> BatteryLevelCharacteristic:
-        return BatteryLevelCharacteristic()
-
-    @pytest.fixture
-    def expected_uuid(self) -> str:
-        return "2A19"
-
-    @pytest.fixture
-    def valid_test_data(self) -> list[CharacteristicTestData]:
-        return [
-            CharacteristicTestData(bytearray([0]), 0, "empty battery"),
-            CharacteristicTestData(bytearray([75]), 75, "75% battery"),
-            CharacteristicTestData(bytearray([100]), 100, "full battery"),
-        ]
+```bash
+./scripts/format.sh --check
+./scripts/lint.sh --all
 ```
 
-### What the base class tests automatically
-
-Every `valid_test_data` entry is exercised by:
-
-- `test_characteristic_uuid_matches_expected`
-- `test_parse_valid_data_succeeds` and `test_decode_valid_data_returns_expected_value`
-- `test_round_trip` — `parse_value → build_value` must reproduce the original bytes
-- `test_empty_data_handling`, `test_undersized_data_handling`, `test_oversized_data_validation`
-- `test_length_validation_behaviour`, `test_range_validation_behaviour`
-- `test_parse_decode_consistency`, `test_decode_exception_handling`
-- `test_uuid_resolution_behaviour`
-- Dependency coverage enforcement (see below)
-
-### When to add explicit test methods
-
-Only add a method when it tests something `valid_test_data` cannot express:
-
-- **Structural byte assertions** — checking a specific offset or flag bit in the encoded output.
-- **Error conditions** — inputs that must raise an exception.
-- **Dependency scenarios** — use the `dependency_test_data` fixture (see below).
-
-**Do not** add separate encode or round-trip methods — those are covered automatically.
-
-### Dependencies
-
-If the characteristic declares `required_dependencies` or `optional_dependencies`,
-the base class enforces a `dependency_test_data` fixture. See
-`test_characteristic_common.py` for the `DependencyTestData` structure and
-`tests/unit/gatt/characteristics/test_characteristic_dependencies.py` for examples.
-
-## Test Structure
-
-```text
-tests/
-├── conftest.py
-├── gatt/
-│   └── characteristics/
-│       ├── test_characteristic_common.py   ← base class and shared helpers
-│       ├── test_characteristic_dependencies.py
-│       └── test_<characteristic_name>.py   ← one file per characteristic
-├── advertising/
-├── core/
-├── registry/
-├── integration/
-└── ...
-```
-
-## Continuous Integration
-
-```yaml
-- name: Run tests
-  run: pytest tests/ --cov=src/bluetooth_sig --cov-report=xml
-```
-
-See `.github/workflows/` for the full CI configuration.
-
-## Next Steps
-
-- [Contributing Guide](contributing.md)
-- [API Reference](../api/index.md)
+For the C workflow used in CI, see `.github/workflows/btsig.yml`.

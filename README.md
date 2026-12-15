@@ -2,50 +2,60 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-C11 library for Bluetooth SIG characteristic serialisation and deserialisation, with generated
-codecs from official SIG YAML and handwritten overrides where automation cannot express a
-layout. Full characteristic and service schema coverage is the baseline requirement.
+C11 library for serialising and deserialising Bluetooth SIG characteristic values. A
+generated characteristic header exposes a typed C value and matching decode/encode functions.
+Advertising Data payloads use the same descriptor-driven codec, with separate iterator, parser
+and builder APIs.
 
-**Integration branch:** `v2_dev` (do not merge this migration into `main` until coverage work is
-done and confirmed).
+The build-time generator reads the read-only Bluetooth SIG YAML submodule. The runtime C library
+does not parse YAML and does not contain a BLE stack.
 
-## Status
+**Migration branch:** `v2_dev`. The repository still prohibits merging that migration into `main`
+without an explicit confirmation from the maintainer.
+
+## Current status
 
 | Area | State |
 | --- | --- |
-| Characteristic C codecs | Partial — generated + overrides under `btsig/`; gaps in `generated/errors.json` |
-| Service schemas | Not in `btsig/` yet — planned under ADR-015 |
-| Python package | Archived under `archived/python-lib/` |
-| Advertising / device APIs | Deferred until the coverage baseline is met |
+| Characteristic codecs | Partial; the generated coverage reference records supported and blocked identifiers |
+| Advertising payload codecs | Partial; the generated coverage reference records the assigned types covered |
+| Advertising APIs | Implemented: LTV iterator, parsed payload, and allocation-free builder |
+| Assigned-number names | Implemented for company identifiers, service UUIDs and Appearance values |
+| Service membership schemas | Not emitted |
+| Public characteristic UUID dispatch | Not implemented |
+| Former Python package | Archived under `archived/python-lib/` |
 
-Living design: `docs/source/explanation/architecture/decisions.md` (ADR-012 to ADR-015).
-Active plan: `.tmp/plan.md`.
+Current counts are generated from
+[`generated/classification.json`](generated/classification.json) after generation. See the
+[coverage reference](docs/source/reference/characteristics.md) for blocker classes and identifiers.
 
-## Layout
+## Repository layout
 
 ```text
-bluetooth_sig/     read-only SIG YAML submodule
-tools/gss_ir/      build-time IR normaliser and C emitter
-btsig/             C11 types, schema, wire, codec, generated, overrides
-examples/          C sample (`characteristic_api`)
-archived/          former Python package
+bluetooth_sig/   read-only SIG YAML submodule
+tools/gss_ir/    Python build-time normaliser, IR and C emitter
+generated/       canonical IR, manifest, classification and errors
+btsig/           C11 runtime, generated codecs and generated assigned-number tables
+examples/        C characteristic and advertising examples
+archived/        former Python package
 ```
 
-## Build the C sample
+## Start here
 
-```bash
-python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
-python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
-cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
-cmake --build .tmp/btsig-sample-build
-```
+- Consumers: [build the library and run the sample](docs/source/tutorials/installation.md)
+- C API users: [decode and encode a characteristic](docs/source/how-to/characteristics.md)
+- Advertising integrations: [parse and build Advertising Data](docs/source/how-to/advertising-parsing.md)
+- Contributors: [contribution workflow](CONTRIBUTING.md)
+- Maintainers: [architecture records](docs/source/explanation/architecture/decisions.md)
 
-## Agent guidance
+Applications link `btsig::btsig`. The library has no connection, discovery or controller API.
 
-- Project rules: `.github/copilot-instructions.md`
-- GATT / generation notes: `.github/instructions/`
-- Working directory: repository root
+## Documentation
 
-## License
+The [documentation index](docs/source/index.md) routes readers by task and detail level.
+- [Architecture decisions](docs/source/explanation/architecture/decisions.md)
+- [Current execution plan](.tmp/plan.md)
+
+## Licence
 
 MIT
