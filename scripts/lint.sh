@@ -171,8 +171,7 @@ run_mypy() {
 
     local exit_code=0
 
-    # The Python library lives under archived/python-lib and is not type-checked here.
-    # tools/ is the Python that the characteristic generator still runs.
+    # tools/ is the Python that the characteristic generator runs.
     if [ "$is_parallel" != "true" ]; then
         echo "Checking tools types..."
     fi
@@ -328,7 +327,7 @@ run_pydocstyle() {
     # Run pydocstyle only on source code (tests are excluded
     # because they intentionally contain many informal helpers
     # scripts that don't require exhaustive Google-style docstrings).
-    local PYDOCSTYLE_FOLDERS="examples tools scripts docs hatch_build.py tests"
+    local PYDOCSTYLE_FOLDERS="tools scripts docs tests"
     local PYDOCSTYLE_OUTPUT
     # shellcheck disable=SC2086  # PYDOCSTYLE_FOLDERS is intentionally space-separated
     # D202 ignored: Black formatter requires blank line before nested functions

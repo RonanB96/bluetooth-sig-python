@@ -22,7 +22,6 @@ btsig/
   modules/              ← C11 types, schema, wire, codec, advertising
   generated/            ← Emitted characteristic, AD and assigned-number APIs
 examples/                ← C characteristic and advertising samples
-archived/python-lib/    ← Former Python runtime (reference only)
 docs/source/explanation/architecture/decisions.md  ← Living ADRs (ADR-012 to ADR-017)
 .tmp/plan.md            ← Active coverage execution plan (local)
 ```

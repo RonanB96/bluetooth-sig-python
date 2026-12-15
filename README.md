@@ -37,7 +37,6 @@ tools/gss_ir/    Python build-time normaliser, IR and C emitter
 generated/       canonical IR, manifest, classification and errors
 btsig/           C11 runtime, generated codecs and generated assigned-number tables
 examples/        C characteristic and advertising examples
-archived/        former Python package
 ```
 
 ## Start here

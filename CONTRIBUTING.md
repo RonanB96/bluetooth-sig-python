@@ -1,7 +1,7 @@
 # Contributing
 
 The supported library is the C11 schema codec under `btsig/`. Python is build-time tooling under
-`tools/gss_ir/`. The former Python runtime is retained under `archived/python-lib/` for reference.
+`tools/gss_ir/`.
 
 ## Ways to contribute
 

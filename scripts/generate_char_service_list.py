@@ -86,7 +86,7 @@ def generate_markdown() -> str:
         "# Current C11 Schema Coverage",
         "",
         "This page is generated from the canonical IR classification and manifest. It describes",
-        "generated C11 coverage, not the archived Python runtime and not an implementation claim for",
+        "generated C11 coverage, not an implementation claim for",
         "service membership or profiles.",
         "",
         "## Summary",

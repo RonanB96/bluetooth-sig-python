@@ -8,7 +8,7 @@ without a Bluetooth controller.
 2. [Quick Start](quickstart.md) decodes and encodes a Battery Level value using generated C
    headers.
 
-The tutorials do not cover the archived Python package or connection management.
+The tutorials do not cover connection management.
 
 ```{toctree}
 :maxdepth: 1

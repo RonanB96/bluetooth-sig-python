@@ -29,8 +29,3 @@ and permission to manage HCI scanning. It can parse a payload without a controll
 
 For the scanner's source/API details, use the
 [Advertising Data guide](../docs/source/how-to/advertising-parsing.md).
-
-## Python examples
-
-The remaining Python examples target `archived/python-lib/`. They are not examples for the
-supported C11 API.

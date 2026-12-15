@@ -3,8 +3,7 @@
 ## Contribute
 
 Follow the [contribution guide](https://github.com/RonanB96/bluetooth-sig-python/blob/main/CONTRIBUTING.md)
-for the supported C11 and generator workflow. The former Python runtime is archived and is not the
-maintained product API.
+for the supported C11 and generator workflow.
 
 ## Get help
 

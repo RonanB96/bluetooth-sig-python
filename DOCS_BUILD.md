@@ -1,7 +1,6 @@
 # Documentation build
 
-The Sphinx sources describe the C11 library and build-time Python generator. The former Python
-runtime remains under `archived/python-lib/` and is not scanned into the current documentation.
+The Sphinx sources describe the C11 library and build-time Python generator.
 
 ## Install
 

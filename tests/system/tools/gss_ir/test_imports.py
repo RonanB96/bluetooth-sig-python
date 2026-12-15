@@ -1,4 +1,4 @@
-"""Import boundaries for the build-time tools and the Python runtime."""
+"""Import boundaries for the build-time tools."""
 
 from __future__ import annotations
 
@@ -41,8 +41,6 @@ def _module_name(path: Path) -> tuple[str, bool]:
 
 def _role(path: Path) -> str:
     relative = path.relative_to(ROOT).as_posix()
-    if relative.startswith("src/bluetooth_sig/"):
-        return "runtime"
     if relative in {"tools/gss_ir/v1.py", "tools/gss_ir/__init__.py"}:
         return "contract"
     if "/sources/" in relative:
@@ -79,8 +77,6 @@ def _imported(module: str, is_package: bool, node: ast.AST) -> list[str]:
 
 def _allowed(role: str, imported: str) -> bool:
     top = imported.split(".", 1)[0]
-    if role == "runtime":
-        return not (imported == "tools" or imported.startswith("tools."))
     if imported == "bluetooth_sig" or imported.startswith("bluetooth_sig."):
         return False
     if top in sys.stdlib_module_names:
@@ -95,15 +91,13 @@ def _under(imported: str, prefixes: tuple[str, ...]) -> bool:
 
 
 def test_python_roles_follow_the_import_table() -> None:
-    roots = [ROOT / "tools", ROOT / "src" / "bluetooth_sig"]
     violations: list[str] = []
-    for root in roots:
-        for path in sorted(root.rglob("*.py")):
-            role = _role(path)
-            module, is_package = _module_name(path)
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            for node in ast.walk(tree):
-                for imported in _imported(module, is_package, node):
-                    if imported and not _allowed(role, imported):
-                        violations.append(f"{path.relative_to(ROOT)} ({role}) imports {imported}")
+    for path in sorted((ROOT / "tools").rglob("*.py")):
+        role = _role(path)
+        module, is_package = _module_name(path)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            for imported in _imported(module, is_package, node):
+                if imported and not _allowed(role, imported):
+                    violations.append(f"{path.relative_to(ROOT)} ({role}) imports {imported}")
     assert violations == []
