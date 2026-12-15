@@ -1,7 +1,7 @@
 # Bluetooth SIG Schema Library
 
-C11 library for Bluetooth SIG characteristic (and, as baseline, service) schema serialisation
-and deserialisation. Generate from SIG YAML where possible; handwrite overrides where not.
+C11 library for Bluetooth SIG characteristic and Advertising Data schema serialisation and
+deserialisation. Generate from YAML where possible; do not hand-edit generated C.
 
 **Working directory:** repository root.
 **Integration branch:** `v2_dev` (do not merge into `main` until the migration is confirmed done).
@@ -20,7 +20,7 @@ python -m pytest tests/ -q
 
 Use `.github/copilot-instructions.md` as the single source of truth for project-wide rules.
 
-Living architecture: `docs/source/explanation/architecture/decisions.md` (ADR-012 to ADR-015).
+Living architecture: `docs/source/explanation/architecture/decisions.md` (ADR-012 to ADR-017).
 Active coverage plan: `.tmp/plan.md`.
 
 Focused files in `.github/instructions/` (symlinked from `.cursor/rules/`):

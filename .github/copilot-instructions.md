@@ -5,11 +5,10 @@ alwaysApply: true
 
 # Bluetooth SIG Schema Library
 
-C11 characteristic codec. A known characteristic, or an assigned UUID, plus bytes returns the
-value the schema defines. Encode is the reverse. An assigned UUID is the 16-bit value or the
-128-bit SIG base form of that value. Any other UUID is `BTSIG_UNKNOWN_UUID`. Do not add fields
-the schema does not define. Generate from SIG YAML. Override only after the stop gate in
-`.tmp/plan.md`.
+C11 characteristic and Advertising Data schema codec. A selected generated characteristic plus
+bytes returns the value the schema defines. Encode is the reverse. Public characteristic lookup
+by UUID is not implemented. Do not add fields the schema does not define. Generate from source
+documents; do not edit generated C.
 
 ## Project Layout
 
@@ -20,23 +19,23 @@ bluetooth_sig/          ← READ-ONLY submodule (SIG YAML). Never modify.
 tools/gss_ir/           ← Build-time IR: sources → normalise → generate → emit C
 generated/              ← IR output and errors.json (regenerated; do not hand-edit)
 btsig/
-  modules/              ← C11 types, schema, wire, codec
-  generated/            ← Emitted characteristic codecs
-  override/             ← Handwritten codecs replacing a generated name
-examples/characteristic_api/  ← C sample
+  modules/              ← C11 types, schema, wire, codec, advertising
+  generated/            ← Emitted characteristic, AD and assigned-number APIs
+examples/                ← C characteristic and advertising samples
 archived/python-lib/    ← Former Python runtime (reference only)
-docs/source/explanation/architecture/decisions.md  ← Living ADRs (ADR-012+)
+docs/source/explanation/architecture/decisions.md  ← Living ADRs (ADR-012 to ADR-017)
 .tmp/plan.md            ← Active coverage execution plan (local)
 ```
 
 ## Non-Negotiable Rules
 
-1. **YAML is read-only.** If generated C and YAML disagree, fix the generator or override after
-   the architecture stop gate — never edit `bluetooth_sig/`.
+1. **YAML is read-only.** If generated C and YAML disagree, fix the generator or record an
+   approved stop-gate exception — never edit `bluetooth_sig/`.
 2. **No Bluetooth semantics by hand** without recorded authoritative input, transformation owner,
    and reproduction check (see `.tmp/plan.md` gates).
 3. **No BLE stack imports** in `btsig/` (no host BLE backends inside the codec).
-4. **Overrides replace generated codecs by directory name** under `btsig/override/`.
+4. **No handwritten override is currently part of the build.** Do not add one without an approved
+   architecture decision and matching CMake/source-selection support.
 5. **Do not merge `v2_dev` into `main`** until the migration is done and the user confirms.
 6. **Build-time Python** under `tools/` follows the project Python standards. The codec is C11.
 
@@ -56,6 +55,9 @@ python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
 cmake -S examples/characteristic_api -B .tmp/btsig-sample-build -G Ninja
 cmake --build .tmp/btsig-sample-build
 python -m pytest tests/ -q
+cmake -S tests/c -B .tmp/btsig-c-tests -G Ninja
+cmake --build .tmp/btsig-c-tests
+ctest --test-dir .tmp/btsig-c-tests --output-on-failure
 # When touching tools Python:
 ./scripts/lint.sh --all
 ```
