@@ -1,7 +1,7 @@
 # Architectural decision records
 
-These records apply to the C11 migration. ADR-001 to ADR-011 describe the archived Python
-runtime and are superseded; they are not current implementation guidance.
+These records apply to the C11 migration. ADR-001 to ADR-011 are superseded and are not
+current implementation guidance.
 
 ## Current implementation status
 
@@ -143,8 +143,7 @@ The complete target is:
 
 The library does not invent fields, open a connection or implement a profile.
 
-The schema boundary is narrower than the archived Python runtime: transport, connection, profile
-and application service behaviour remain outside this library.
+Transport, connection, profile and application service behaviour remain outside this library.
 
 ### Current implementation
 
@@ -153,7 +152,6 @@ and application service behaviour remain outside this library.
 - Public characteristic UUID-to-codec dispatch is not implemented.
 - Service UUID name lookup is generated.
 - Service membership and permitted-characteristic schemas are not emitted.
-- The former Python runtime remains archived.
 
 ### Consequence
 
@@ -163,7 +161,7 @@ generated named API until UUID dispatch is implemented.
 ### Rejected alternatives
 
 - Service membership output must not add mandatory/optional flags absent from the source YAML.
-- Restoring the archived Python runtime as the supported API would conflict with the C11 product.
+- Adding a second runtime would conflict with the C11 product.
 - Expanding into profiles and connection management before the schema baseline would obscure the
   codec's source and validation contract.
 
@@ -257,9 +255,9 @@ translation. Service Data keeps its UUID prefix and treats the remainder as opaq
 - [Coverage reference](../../reference/characteristics.md)
 - Active execution plan: `.tmp/plan.md`
 
-## Superseded Python records
+## Superseded records
 
-ADR-001 to ADR-011 described the archived Python runtime and are superseded by this C11 decision set:
+ADR-001 to ADR-011 are superseded by this C11 decision set:
 
 | Record | Historical subject | Continued by |
 | --- | --- | --- |

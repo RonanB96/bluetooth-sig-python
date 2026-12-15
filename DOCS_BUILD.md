@@ -1,14 +1,13 @@
 # Documentation build
 
-The Sphinx sources describe the C11 library and build-time Python generator. The former Python
-runtime remains under `archived/python-lib/` and is not scanned into the current documentation.
+The Sphinx sources describe the C11 library and build-time Python generator.
 
 ## Install
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install --group docs
+python -m pip install --group tools --group docs
 ```
 
 Activate the environment using the command for the host platform.

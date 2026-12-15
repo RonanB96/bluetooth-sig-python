@@ -10,7 +10,7 @@ applyTo: "docs/**/*.md,docs/*.md"
 ## Code Samples
 
 - Every code block must be runnable and validated
-- Use Sphinx cross-references: `:class:\`BluetoothSIGTranslator\``, `:meth:\`parse_characteristic\``
+- Use Sphinx references to current C API symbols from the public headers
 - Pair code with expected output
 
 ## Diagrams

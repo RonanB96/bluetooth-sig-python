@@ -51,8 +51,7 @@ python -m pytest tests/ -q
 ```
 
 Choose the level from the boundary exercised by the test, not from its size or number
-of assertions. Tests for the former Python runtime are retained outside pytest
-discovery under `archived/python-lib/tests/`.
+of assertions.
 
 ## C11 tests
 

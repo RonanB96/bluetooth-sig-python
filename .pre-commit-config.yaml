@@ -82,7 +82,7 @@ repos:
           - -x
           - btsig/.cache/*
 
-  # shellcheck, pydocstyle, and mypy match scripts/lint.sh. mypy checks tools/.
+  # shellcheck and mypy match scripts/lint.sh. mypy checks tools/.
   - repo: local
     hooks:
       - id: shellcheck
@@ -90,12 +90,6 @@ repos:
         entry: shellcheck
         language: system
         types: [shell]
-      - id: pydocstyle
-        name: pydocstyle
-        entry: .venv/bin/pydocstyle
-        language: system
-        types: [python]
-        args: ["--convention=google", "--add-ignore=D202"]
       - id: mypy
         name: mypy
         entry: bash

@@ -1,15 +1,15 @@
 [dependency-groups]
 tools = [
     "pyyaml~=6.0.0",
-    "msgspec>=0.18.0",
+    "msgspec==0.21.1",
     "kconfiglib==14.1.0",
+    "clang-format==18.1.8",
 ]
 dev = [
     {include-group = "tools"},
     "pytest>=8.4,<10.0",
     "ruff~=0.15.22",
     "pre-commit~=4.6",
-    "pydocstyle~=6.3",
     "types-PyYAML~=6.0",
     "mypy>=1.19.0",
 ]
@@ -75,17 +75,6 @@ ignore = [
     "RET504",
     "TRY300",
 ]
-"examples/**" = [
-    "PLR0912", "PLR0913", "PLR0915",
-    "PLC0415",
-    "PTH100", "PTH118", "PTH120",
-    "TRY300", "TRY301",
-    "SIM105", "SIM118",
-    "RUF001", "RUF006", "RUF015",
-    "N806", "ARG001",
-    "D100", "D101", "D102", "D103", "D104", "D105", "D107", "D205", "D401", "D417",
-]
-
 [tool.ruff.lint.pylint]
 max-args = 10
 max-branches = 25
@@ -107,7 +96,7 @@ line-ending = "auto"
 docstring-code-format = true
 
 [tool.ruff.lint.isort]
-known-first-party = ["bluetooth_sig", "tools"]
+known-first-party = ["tools"]
 force-single-line = false
 
 [tool.mypy]
@@ -134,8 +123,3 @@ check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = "kconfiglib.*"
 ignore_missing_imports = true
-
-[tool.pydocstyle]
-convention = "google"
-inherit = false
-add-ignore = ["D202"]

@@ -1,39 +1,38 @@
 # GitHub Actions Workflows
 
-This directory contains GitHub Actions workflows for automated testing, code quality checks, and releases.
+This directory contains GitHub Actions workflows for automated testing, code quality checks, and documentation.
 
 ## Workflows
 
-### Test and Coverage (`test-coverage.yml`)
+### Documentation (`test-coverage.yml`)
 
-- **Triggers**: Push to `main`, Pull Requests to `main`
-- **Purpose**: Benchmarks, documentation build, and GitHub Pages deploy
-- The Python library pytest job is disabled. `btsig.yml` checks the C library.
+- **Triggers**: Pushes and pull requests to `main` and `v2_dev`
+- **Purpose**: Generate current schema outputs, build Sphinx documentation with warnings as errors, and deploy `main` to GitHub Pages
 
 ### btsig (`btsig.yml`)
 
 - **Triggers**: Push and pull requests to `main` and `v2_dev`
 - **Purpose**: Format, build, and clang-tidy the `btsig` library
 - **Checks**:
-  - `clang-format-18` with `btsig/.clang-format` on every C file under `btsig` and `examples/characteristic_api`, skipping build directories
-  - CMake build of the library and `examples/characteristic_api`
+  - clang-format 18 from the `tools` dependency group with `btsig/.clang-format` on all active C
+    and header files
+  - GCC and Clang CMake builds of the library and characteristic sample, plus a GCC run of the
+    advertising sample's payload mode
+  - Active Python tooling tests under `tests/`
   - C unit, integration and system tests under `tests/c`, including a GCC sanitised run
-  - `clang-tidy-18` using `btsig/.clang-tidy` on every translation unit in the library and sample compile databases
+  - `clang-tidy-18` using `btsig/.clang-tidy` on the library and characteristic sample
 
-### Lint and Code Quality (`lint-check.yml`)
+### Formatting and Static Analysis (`lint-check.yml`)
 
 - **Triggers**: Push and pull requests to `main` and `v2_dev`
 - **Python**: 3.12 (latest supported)
 - **Purpose**: Ensure code quality and consistent formatting
 - **Tools**:
-  - **ruff**: formatting and linting for `tests/`, `examples/`, `scripts/`, and `tools/`
+  - **Ruff**: formatting, lint and Google-style docstring checks for active Python
   - **mypy**: strict checking for `tools/`
-- **Environment Setup**: All tools run via `python -m` to ensure proper configuration loading
-
-### Release (`release.yml`)
-
-- **Trigger**: Push of a `v*.*.*` tag (e.g. `v0.1.0`)
-- **Purpose**: Create a GitHub Release for the tag. The codec is C and is not published as a Python package.
+  - **ShellCheck**: checks all tracked active shell scripts
+- **Environment Setup**: The jobs install the `dev` dependency group and invoke the repository
+  scripts so local and CI checks use the same entry points
 
 ## Local Development
 
@@ -57,21 +56,12 @@ cmake -S tests/c -B .tmp/btsig-c-tests -G Ninja
 cmake --build .tmp/btsig-c-tests
 ctest --test-dir .tmp/btsig-c-tests --output-on-failure
 
-# Python tooling lint (tools/, tests/, examples/)
+# Python and shell static analysis
+./scripts/format.sh --check
 ./scripts/lint.sh --all
 ```
 
-## Environment Setup Requirements
-
-### For Copilot Coding Agent
-
-1. Python 3.12, CMake, Ninja, cmocka, and `clang-format-18` / `clang-tidy-18` as used by
-   `btsig.yml`
-1. **Git submodule** `bluetooth_sig` initialised
-1. **Package installation** for tooling: `pip install --group dev`
-1. Prefer `python -m` for Python tools
-
-### Key Environment Dependencies
+## Key environment dependencies
 
 - `bluetooth_sig` submodule is the build-time SIG YAML input for `tools/gss_ir`
 - C lint config is `btsig/.clang-tidy`; format config is `btsig/.clang-format`
@@ -79,5 +69,4 @@ ctest --test-dir .tmp/btsig-c-tests --output-on-failure
 
 ## Notes
 
-- The Python library pytest coverage job is disabled. `btsig.yml` is the primary library check.
 - Migration work targets `v2_dev`. Do not merge that line into `main` until confirmed.

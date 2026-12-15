@@ -1,4 +1,4 @@
-name: Lint and Code Quality
+name: Formatting and Static Analysis
 
 on:
   push:
@@ -11,9 +11,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  format:
-    name: 'Format Check'
-    runs-on: ubuntu-latest
+  ruff-format:
+    name: Ruff formatting
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -36,12 +36,12 @@ jobs:
         python -m pip install --upgrade pip
         pip install --group dev
 
-    - name: 'Check Code Formatting'
+    - name: 'Check Ruff formatting'
       run: ./scripts/format.sh --check
 
-  lint:
-    name: 'Lint Check'
-    runs-on: ubuntu-latest
+  static-analysis:
+    name: 'Ruff linting, mypy and ShellCheck'
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -69,5 +69,5 @@ jobs:
         python -m pip install --upgrade pip
         pip install --group dev
 
-    - name: 'Run Linting Checks'
+    - name: 'Run Ruff, mypy and ShellCheck'
       run: ./scripts/lint.sh --all
