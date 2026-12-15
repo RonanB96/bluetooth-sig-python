@@ -4,6 +4,81 @@
 
 #include "internal.h"
 
+enum {
+    UTF8_ASCII_MAX = 0x7FU,
+    UTF8_CONTINUATION_MIN = 0x80U,
+    UTF8_CONTINUATION_MAX = 0xBFU,
+    UTF8_TWO_OCTET_MIN = 0xC2U,
+    UTF8_TWO_OCTET_MAX = 0xDFU,
+    UTF8_THREE_OCTET_MIN = 0xE0U,
+    UTF8_THREE_OCTET_MAX = 0xEFU,
+    UTF8_FOUR_OCTET_MIN = 0xF0U,
+    UTF8_FOUR_OCTET_MAX = 0xF4U,
+    UTF8_E0_SECOND_MIN = 0xA0U,
+    UTF8_ED_LEAD = 0xEDU,
+    UTF8_ED_SECOND_MAX = 0x9FU,
+    UTF8_F0_SECOND_MIN = 0x90U,
+    UTF8_F4_SECOND_MAX = 0x8FU,
+};
+
+static bool utf8_lead(uint8_t first, size_t* trailing, uint8_t* second_min, uint8_t* second_max) {
+    *second_min = UTF8_CONTINUATION_MIN;
+    *second_max = UTF8_CONTINUATION_MAX;
+    if (first >= UTF8_TWO_OCTET_MIN && first <= UTF8_TWO_OCTET_MAX) {
+        *trailing = 1;
+        return true;
+    }
+    if (first >= UTF8_THREE_OCTET_MIN && first <= UTF8_THREE_OCTET_MAX) {
+        *trailing = 2;
+        if (first == UTF8_THREE_OCTET_MIN) {
+            *second_min = UTF8_E0_SECOND_MIN;
+        }
+        if (first == UTF8_ED_LEAD) {
+            *second_max = UTF8_ED_SECOND_MAX;
+        }
+        return true;
+    }
+    if (first >= UTF8_FOUR_OCTET_MIN && first <= UTF8_FOUR_OCTET_MAX) {
+        *trailing = 3;
+        if (first == UTF8_FOUR_OCTET_MIN) {
+            *second_min = UTF8_F0_SECOND_MIN;
+        }
+        if (first == UTF8_FOUR_OCTET_MAX) {
+            *second_max = UTF8_F4_SECOND_MAX;
+        }
+        return true;
+    }
+    return false;
+}
+
+static bool valid_utf8(const uint8_t* data, size_t size) {
+    size_t index = 0;
+    while (index < size) {
+        const uint8_t first = data[index++];
+        if (first <= UTF8_ASCII_MAX) {
+            continue;
+        }
+        size_t trailing;
+        uint8_t second_min;
+        uint8_t second_max;
+        if (!utf8_lead(first, &trailing, &second_min, &second_max) || trailing > size - index) {
+            return false;
+        }
+        const uint8_t second = data[index];
+        if (second < second_min || second > second_max) {
+            return false;
+        }
+        ++index;
+        while (--trailing != 0) {
+            const uint8_t byte = data[index++];
+            if (byte < UTF8_CONTINUATION_MIN || byte > UTF8_CONTINUATION_MAX) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 btsig_error codec_decode_octets(btsig_bytes input, uint8_t* output, const btsig_field_descriptor* field,
                                 const char* name, uint16_t length, size_t* octet) {
     if (*octet > input.size || length > input.size - *octet) {
@@ -46,7 +121,11 @@ btsig_error codec_decode_tail(btsig_bytes input, uint8_t* output, const btsig_fi
                               const FieldRefs* refs, size_t* octet) {
     if (field->wire.type == BTSIG_WIRE_UTF8) {
         // The layout check bounds the entire UTF-8 tail by its uint16_t capacity.
-        return codec_decode_octets(input, output, field, refs->name, (uint16_t)(input.size - *octet), octet);
+        const size_t length = input.size - *octet;
+        if (length != 0 && !valid_utf8(input.data + *octet, length)) {
+            return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, input);
+        }
+        return codec_decode_octets(input, output, field, refs->name, (uint16_t)length, octet);
     }
     if (field->wire.type == BTSIG_WIRE_GATT_UUID) {
         return decode_uuid(input, output, field, refs, octet);
@@ -102,6 +181,9 @@ btsig_error codec_encode_tail(const uint8_t* base, const CodecSink* sink, const 
         uint16_t length;
         memcpy(&length, member, sizeof length);
         if (length > field->wire.utf8_capacity) {
+            return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, codec_sink_bytes(sink));
+        }
+        if (!valid_utf8(member + sizeof length, length)) {
             return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, codec_sink_bytes(sink));
         }
         return codec_encode_octets(member, sink, refs->name, length, octet);

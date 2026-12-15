@@ -200,6 +200,11 @@ def _apply_codes(
         utf8_capacity=field.utf8_capacity,
         enumerators=tuple(enumerators),
         value_set=ValueSet.FLAGS if flags else ValueSet.ENUMERATION,
+        uuid_kind=field.uuid_kind,
+        bit_offset=field.bit_offset,
+        bit_width=field.bit_width,
+        presence=field.presence,
+        array=field.array,
     )
     return _attach_reserved(named, field, table, width, flags=flags)
 

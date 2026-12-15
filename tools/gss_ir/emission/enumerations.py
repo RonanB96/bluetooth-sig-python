@@ -32,6 +32,8 @@ def _c_constant(member: _Member, enumerator: Enumerator) -> str:
 def _c_enumerations(members: tuple[_Member, ...], *, include_shared: bool) -> str:
     blocks: list[str] = []
     for member in members:
+        if member.array:
+            continue
         if not member.c_enum_type:
             continue
         if member.enum_shared != include_shared:
@@ -63,6 +65,8 @@ def _shared_enum_header(members: tuple[_Member, ...], command: str) -> str:
 def _shared_enum_source(members: tuple[_Member, ...], command: str) -> str:
     lines = [_banner(command).rstrip("\n"), "", '#include "btsig/enumerations.h"', ""]
     for member in members:
+        if member.array:
+            continue
         stored = member.c_enum_type if member.c_enum_is_typedef else f"enum {member.c_enum_type}"
         lines.append(f'_Static_assert(sizeof({stored}) == {member.size}, "enumeration width");')
     lines.append("")
@@ -74,6 +78,8 @@ def _shared_enum_members(layouts: tuple[_Characteristic, ...]) -> tuple[_Member,
     members: list[_Member] = []
     for item in layouts:
         for member in item.members:
+            if member.array:
+                continue
             if not member.enum_shared or member.c_enum_type in seen:
                 continue
             seen.add(member.c_enum_type)

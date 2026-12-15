@@ -1,0 +1,13 @@
+# Source: Core Specification Supplement 15, Part A, 1.1 Service or Service Class UUID (Table 1.2).
+ad_type:
+  identifier: org.bluetooth.ad_type.complete_list_of_16_bit_service_or_service_class_uuids
+  name: Complete List of 16-bit Service or Service Class UUIDs
+  value: 0x03
+  description: |-
+    The complete list of 16-bit Service or Service Class UUIDs.
+  structure:
+    - field: Service or Service Class UUIDs
+      type: uuid16[]
+      size: variable
+      description: |-
+        Zero or more complete 16-bit UUID values, in transmission order.

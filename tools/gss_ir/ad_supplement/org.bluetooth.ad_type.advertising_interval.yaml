@@ -1,0 +1,14 @@
+# Source: Core Specification Supplement 15, Part A, 1.15 Advertising Interval (Table 1.16).
+ad_type:
+  identifier: org.bluetooth.ad_type.advertising_interval
+  name: Advertising Interval
+  value: 0x1A
+  description: The advertising interval as a value from 0 to 65535 units of 0.625 milliseconds.
+  structure:
+    - field: Advertising Interval
+      type: uint16
+      size: "2"
+      description: |-
+        Advertising interval in milliseconds.
+        Represented values: M = 5, d = 0, b = -3
+        Allowed range is 0 to 40959.375.

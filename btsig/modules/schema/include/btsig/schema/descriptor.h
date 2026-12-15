@@ -16,7 +16,10 @@ typedef struct btsig_tables {
 } btsig_tables;
 
 typedef struct btsig_identity {
-    uint16_t uuid;
+    union {
+        uint16_t uuid;
+        uint16_t ad_type;
+    };
     uint16_t name_offset;
     uint16_t id_offset;
     uint16_t unit_offset;
@@ -36,11 +39,14 @@ typedef struct btsig_characteristic_descriptor {
     btsig_layout layout;
 } btsig_characteristic_descriptor;
 
+typedef btsig_characteristic_descriptor btsig_schema_descriptor;
+
 // Every descriptor is flash data, so padding costs once per field row and once per characteristic.
 // These bounds are the 64-bit sizes. A larger size means a member added padding; reorder it or update the bound.
 enum {
     BTSIG_FIELD_ROW_MAX_SIZE = 12,
-    BTSIG_CHARACTERISTIC_DESCRIPTOR_MAX_SIZE = 56,
+    BTSIG_SCHEMA_DESCRIPTOR_MAX_SIZE = 56,
+    BTSIG_CHARACTERISTIC_DESCRIPTOR_MAX_SIZE = BTSIG_SCHEMA_DESCRIPTOR_MAX_SIZE,
 };
 
 _Static_assert(sizeof(btsig_field_row) <= BTSIG_FIELD_ROW_MAX_SIZE, "btsig_field_row grew");

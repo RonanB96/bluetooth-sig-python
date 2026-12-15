@@ -22,12 +22,13 @@ static bool gate_valid(const btsig_characteristic_descriptor* descriptor, size_t
 
 // Add one non-slice field to the measured layout. False means the descriptor is malformed.
 static bool array_member_valid(btsig_wire_type wire, btsig_value_kind member) {
-    return (wire == BTSIG_WIRE_UINT8 && member == BTSIG_VALUE_UINT8) ||
+    return ((wire == BTSIG_WIRE_UINT8 || wire == BTSIG_WIRE_BOOLEAN8) && member == BTSIG_VALUE_UINT8) ||
            (wire == BTSIG_WIRE_UINT16 && member == BTSIG_VALUE_UINT16) ||
            (wire == BTSIG_WIRE_UINT32 && member == BTSIG_VALUE_UINT32) ||
            (wire == BTSIG_WIRE_SINT8 && member == BTSIG_VALUE_SINT8) ||
            (wire == BTSIG_WIRE_SINT16 && member == BTSIG_VALUE_SINT16) ||
-           (wire == BTSIG_WIRE_SINT32 && member == BTSIG_VALUE_SINT32);
+           (wire == BTSIG_WIRE_SINT32 && member == BTSIG_VALUE_SINT32) ||
+           (wire == BTSIG_WIRE_UINT128 && member == BTSIG_VALUE_UINT128);
 }
 
 static bool array_valid(const btsig_characteristic_descriptor* descriptor, size_t index,

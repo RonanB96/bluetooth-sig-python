@@ -1,0 +1,14 @@
+# Source: Core Specification Supplement 15, Part A, 1.10 Service Solicitation (Table 1.11).
+ad_type:
+  identifier: org.bluetooth.ad_type.list_of_128_bit_service_solicitation_uuids
+  name: List of 128-bit Service Solicitation UUIDs
+  value: 0x15
+  description: |-
+    A list of 128-bit service UUIDs that identifies services sought from a
+    connecting Central.
+  structure:
+    - field: Service Solicitation UUIDs
+      type: uuid128[]
+      size: variable
+      description: |-
+        Zero or more complete 128-bit service UUID values, in transmission order.

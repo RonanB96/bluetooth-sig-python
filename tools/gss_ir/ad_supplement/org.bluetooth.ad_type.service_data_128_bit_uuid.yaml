@@ -1,0 +1,17 @@
+# Source: Core Specification Supplement 15, Part A, 1.11 Service Data (Table 1.12).
+ad_type:
+  identifier: org.bluetooth.ad_type.service_data_128_bit_uuid
+  name: Service Data - 128-bit UUID
+  value: 0x21
+  description: |-
+    One 128-bit service UUID followed by data associated with that service.
+  structure:
+    - field: Service UUID
+      type: uuid128
+      size: "16"
+      description: The 128-bit service UUID.
+    - field: Additional Service Data
+      type: uint8[n]
+      size: variable
+      description: |-
+        Zero or more octets containing data associated with the service.

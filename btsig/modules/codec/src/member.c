@@ -35,9 +35,32 @@ static size_t member_size(btsig_value_kind kind) {
     return 0;
 }
 
+static size_t member_alignment(btsig_value_kind kind) {
+    switch (kind) {
+    case BTSIG_VALUE_UINT8:
+    case BTSIG_VALUE_SINT8:
+    case BTSIG_VALUE_UINT128:
+        return 1;
+    case BTSIG_VALUE_UINT16:
+    case BTSIG_VALUE_SINT16:
+        return 2;
+    case BTSIG_VALUE_UINT32:
+    case BTSIG_VALUE_SINT32:
+        return 4;
+    case BTSIG_VALUE_UINT64:
+        return _Alignof(uint64_t);
+    case BTSIG_VALUE_DOUBLE:
+        return _Alignof(double);
+    case BTSIG_VALUE_UTF8:
+    case BTSIG_VALUE_UUID:
+        return 0;
+    }
+    return 0;
+}
+
 size_t codec_array_data_offset(const btsig_field_descriptor* field) {
-    const size_t width = member_size(field->member.kind);
-    return width > sizeof(uint16_t) ? width : sizeof(uint16_t);
+    const size_t align = member_alignment(field->member.kind);
+    return align == 0 ? 0 : (sizeof(uint16_t) + align - 1) / align * align;
 }
 
 static size_t member_bytes(const btsig_field_descriptor* field) {

@@ -11,8 +11,9 @@ from pytest import MonkeyPatch
 
 from tests.unit.support.test_fakes import FakeFileTree, make_ir_document
 from tools.gss_ir import emit_cpp
+from tools.gss_ir.emission import formatting
 from tools.gss_ir.emission.model import EmitError
-from tools.gss_ir.v1 import encode_ir
+from tools.gss_ir.v1 import DocumentKind, IrDocument, Provenance, encode_ir
 
 
 @pytest.mark.parametrize(
@@ -38,6 +39,27 @@ def test_read_documents_filters_blacklisted_paths_and_rejects_noncanonical_ir(un
 
     assert [item.identifier for item in valid] == ["org.bluetooth.characteristic.valid"]
 
+
+def test_characteristic_emitter_ignores_an_ad_type_document(unit_files: FakeFileTree) -> None:
+    characteristic = make_ir_document(identifier="org.bluetooth.characteristic.valid")
+    ad_type = IrDocument(
+        schema_version=1,
+        identifier="org.bluetooth.ad_type.sample_signal",
+        provenance=Provenance(
+            source_path="unit-test",
+            source_identifier="org.bluetooth.ad_type.sample_signal",
+        ),
+        fields=characteristic.fields,
+        kind=DocumentKind.AD_TYPE,
+        ad_type=0x7E,
+    )
+    unit_files.write("generated/ir/1/org.bluetooth.characteristic.valid.json", encode_ir(characteristic).decode())
+    unit_files.write("generated/ir/1/org.bluetooth.ad_type.sample_signal.json", encode_ir(ad_type).decode())
+
+    documents = emit_cpp._read_documents(unit_files.root, frozenset())
+
+    assert [item.identifier for item in documents] == ["org.bluetooth.characteristic.valid"]
+
     unit_files.write("generated/ir/1/org.bluetooth.characteristic.valid.json", '{\n  "schema_version": 1}')
     with pytest.raises(EmitError, match="not canonical"):
         emit_cpp._read_documents(unit_files.root, frozenset())
@@ -49,18 +71,18 @@ def test_format_sources_reports_missing_formatter_and_process_failure(
 ) -> None:
     style = unit_files.write("btsig/.clang-format", "")
     source = unit_files.write("generated.c", "")
-    monkeypatch.setattr(emit_cpp.shutil, "which", lambda name: None)
+    monkeypatch.setattr(formatting.shutil, "which", lambda name: None)
     with pytest.raises(EmitError, match="clang-format-18 is required"):
-        emit_cpp._format_sources([source], style)
+        formatting.format_c_sources([source], style)
 
-    monkeypatch.setattr(emit_cpp.shutil, "which", lambda name: "clang-format-18")
+    monkeypatch.setattr(formatting.shutil, "which", lambda name: "clang-format-18")
     monkeypatch.setattr(
-        emit_cpp.subprocess,
+        formatting.subprocess,
         "run",
         lambda *args, **kwargs: (_ for _ in ()).throw(subprocess.CalledProcessError(1, "clang-format", stderr="bad C")),
     )
     with pytest.raises(EmitError, match="bad C"):
-        emit_cpp._format_sources([source], style)
+        formatting.format_c_sources([source], style)
 
 
 def test_emit_rejects_duplicate_uuids_before_writing(
@@ -90,6 +112,7 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
 ) -> None:
     characteristics = unit_files.write("config/characteristics.json", "[]")
     stale = unit_files.write("out/btsig/generated/stale/src/stale.c", "old")
+    unit_files.write("out/btsig/generated/stale/Kconfig", "config BTSIG_CHAR_STALE\n")
     document = make_ir_document(identifier="org.bluetooth.characteristic.example", uuid=1)
     layout = SimpleNamespace(
         uuid=1,
@@ -109,7 +132,7 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
     def capture_format(paths: list[Path], style: Path) -> None:
         formatted.extend(paths)
 
-    monkeypatch.setattr(emit_cpp, "_format_sources", capture_format)
+    monkeypatch.setattr(emit_cpp, "format_c_sources", capture_format)
 
     generated = emit_cpp.emit_characteristics(
         characteristics,

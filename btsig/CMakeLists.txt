@@ -42,18 +42,12 @@ add_subdirectory(modules)
 # btsig/generated is regenerated and ignored by Git. An empty enabled-name list
 # is a successful configure: every characteristic symbol can be n.
 btsig_add_characteristics(btsig "${CMAKE_CURRENT_SOURCE_DIR}/generated" NAMES_OUT btsig_generated_names)
-file(GLOB btsig_generated_entries CONFIGURE_DEPENDS LIST_DIRECTORIES true
-    "${CMAKE_CURRENT_SOURCE_DIR}/generated/*")
-set(btsig_characteristic_sources "")
-foreach(btsig_generated_entry IN LISTS btsig_generated_entries)
-    cmake_path(GET btsig_generated_entry FILENAME btsig_generated_name)
-    if(btsig_generated_name STREQUAL "enumerations")
-        continue()
-    endif()
-    file(GLOB btsig_entry_sources CONFIGURE_DEPENDS "${btsig_generated_entry}/src/*.c")
-    list(APPEND btsig_characteristic_sources ${btsig_entry_sources})
+foreach(btsig_generated_api IN ITEMS ad assigned_numbers enumerations)
+    btsig_add_generated_api("${CMAKE_CURRENT_SOURCE_DIR}/generated" "${btsig_generated_api}")
 endforeach()
-if(NOT btsig_characteristic_sources)
+file(GLOB btsig_characteristic_kconfigs CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/generated/*/Kconfig")
+if(NOT btsig_characteristic_kconfigs)
     message(FATAL_ERROR
         "No generated characteristics in btsig/generated. "
         "Run `python -m tools.gss_ir.generate tools/gss_ir/characteristics.json` "

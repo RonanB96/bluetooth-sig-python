@@ -9,47 +9,24 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import subprocess
 from pathlib import Path
 
+from tools.gss_ir.emission.advertising import _ad_registry_header, _ad_registry_source, _ad_root_cmake, _ad_unit_cmake
+from tools.gss_ir.emission.assigned_numbers import emit_assigned_numbers
 from tools.gss_ir.emission.cmake import _characteristic_cmake
 from tools.gss_ir.emission.descriptor import _translation_unit, concern_data_octets, wire_domain
 from tools.gss_ir.emission.enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
+from tools.gss_ir.emission.formatting import format_c_sources
 from tools.gss_ir.emission.header import _c_header
 from tools.gss_ir.emission.kconfig import _characteristic_kconfig, _kconfig_index
 from tools.gss_ir.emission.layout import _layout
 from tools.gss_ir.emission.model import EmitError
 from tools.gss_ir.emission.names import _enum_names
-from tools.gss_ir.v1 import IR_VERSION, IrContractError, IrDocument, decode_ir
+from tools.gss_ir.v1 import IR_VERSION, DocumentKind, IrContractError, IrDocument, decode_ir
 
 __all__ = ["EmitError", "concern_data_octets", "emit_characteristics", "main", "repository_root", "wire_domain"]
 
 _FORMATTED_SUFFIXES = {".c", ".h"}
-
-
-def _format_sources(paths: list[Path], style_file: Path) -> None:
-    """Format generated sources with the btsig clang-format configuration.
-
-    Raises:
-        EmitError: If ``clang-format-18`` is missing or exits with an error.
-    """
-    formatter = shutil.which("clang-format-18")
-    if formatter is None:
-        raise EmitError("clang-format-18 is required to format generated sources")
-    if not style_file.is_file():
-        raise EmitError(f"clang-format style is missing: {style_file}")
-    try:
-        subprocess.run(
-            [formatter, f"--style=file:{style_file}", "-i", *[str(path) for path in paths]],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-    except (OSError, subprocess.CalledProcessError) as error:
-        detail = str(error)
-        if isinstance(error, subprocess.CalledProcessError) and error.stderr:
-            detail = error.stderr.strip()
-        raise EmitError(f"clang-format failed: {detail}") from error
 
 
 def repository_root() -> Path:
@@ -85,6 +62,8 @@ def _read_documents(destination: Path, blocked: frozenset[str]) -> tuple[IrDocum
             document = decode_ir(data, require_canonical=True)
         except IrContractError as error:
             raise EmitError(f"IR for {path.stem} is not canonical schema version {IR_VERSION}: {error}") from error
+        if document.kind is not DocumentKind.CHARACTERISTIC:
+            continue
         if document.identifier in blocked:
             continue
         documents.append(document)
@@ -93,6 +72,20 @@ def _read_documents(destination: Path, blocked: frozenset[str]) -> tuple[IrDocum
     versions = {document.schema_version for document in documents}
     if versions != {IR_VERSION}:
         raise EmitError("IR schema version does not match this emitter")
+    return tuple(documents)
+
+
+def _read_ad_documents(destination: Path) -> tuple[IrDocument, ...]:
+    directory = destination / f"generated/ir/{IR_VERSION}"
+    documents: list[IrDocument] = []
+    for path in sorted(directory.glob("*.json")):
+        data = path.read_bytes()
+        try:
+            document = decode_ir(data, require_canonical=True)
+        except IrContractError as error:
+            raise EmitError(f"IR for {path.stem} is not canonical schema version {IR_VERSION}: {error}") from error
+        if document.kind is DocumentKind.AD_TYPE:
+            documents.append(document)
     return tuple(documents)
 
 
@@ -125,6 +118,7 @@ def emit_characteristics(
     layouts = tuple(_layout(document, enum_names, shared_enums) for document in documents)
     seen: set[int] = set()
     for item in layouts:
+        assert item.uuid is not None
         if item.uuid in seen:
             raise EmitError(f"duplicate UUID 0x{item.uuid:04X}")
         seen.add(item.uuid)
@@ -146,12 +140,18 @@ def emit_characteristics(
         source = "btsig/generated/enumerations/src/enumerations.c"
         files[header] = _shared_enum_header(shared_members, command)
         files[source] = _shared_enum_source(shared_members, command)
+        files["btsig/generated/enumerations/CMakeLists.txt"] = (
+            'target_sources(btsig PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/enumerations.c")\n'
+            'target_include_directories(btsig PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")\n'
+        )
     encoded = {path: text.encode("utf-8") for path, text in files.items()}
-    # Every subdirectory of btsig/generated is emitted output; rebuild it so unsupported codecs leave nothing behind.
     generated_root = destination / "btsig/generated"
     if generated_root.is_dir():
-        for stale_directory in (entry for entry in generated_root.iterdir() if entry.is_dir()):
-            shutil.rmtree(stale_directory)
+        for stale_directory in generated_root.glob("*/Kconfig"):
+            shutil.rmtree(stale_directory.parent)
+        enumerations = generated_root / "enumerations"
+        if enumerations.is_dir():
+            shutil.rmtree(enumerations)
     written: list[Path] = []
     for relative, payload in encoded.items():
         output = destination / relative
@@ -160,7 +160,63 @@ def emit_characteristics(
         written.append(output)
     sources = [path for path in written if path.suffix in _FORMATTED_SUFFIXES]
     if sources:
-        _format_sources(sources, repo / "btsig" / ".clang-format")
+        format_c_sources(sources, repo / "btsig" / ".clang-format")
+    return {relative: path.read_bytes() for relative, path in zip(encoded, written, strict=True)}
+
+
+def emit_advertising(
+    *,
+    root: Path | None = None,
+    output_root: Path | None = None,
+) -> dict[str, bytes]:
+    """Emit normalised AD codecs under the separate ``btsig/generated/ad`` tree.
+
+    Args:
+        root: Repository root used for the generated command comment and formatting style.
+        output_root: Directory that contains canonical IR and receives C sources.
+
+    Returns:
+        Output path relative to ``output_root`` mapped to written bytes.
+
+    Raises:
+        EmitError: If documents duplicate an AD type value or formatting fails.
+    """
+    repo = repository_root() if root is None else root
+    destination = repo if output_root is None else output_root
+    documents = _read_ad_documents(destination)
+    generated_root = destination / "btsig/generated/ad"
+    if generated_root.is_dir():
+        shutil.rmtree(generated_root)
+    if not documents:
+        return {}
+    enum_names, shared_enums = _enum_names(documents)
+    layouts = tuple(_layout(document, enum_names, shared_enums) for document in documents)
+    seen: set[int] = set()
+    for item in layouts:
+        assert item.ad_type is not None
+        if item.ad_type in seen:
+            raise EmitError(f"duplicate AD type 0x{item.ad_type:02X}")
+        seen.add(item.ad_type)
+    command = "python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json"
+    files: dict[str, str] = {}
+    for item in layouts:
+        root_dir = f"btsig/generated/ad/{item.name}"
+        files[f"{root_dir}/include/btsig/ad/{item.name}.h"] = _c_header(item, command)
+        files[f"{root_dir}/src/{item.name}.c"] = _translation_unit(item, command)
+        files[f"{root_dir}/CMakeLists.txt"] = _ad_unit_cmake(item.name)
+    files["btsig/generated/ad/CMakeLists.txt"] = _ad_root_cmake(layouts)
+    files["btsig/generated/ad/include/btsig/ad/ad_types.h"] = _ad_registry_header(command, layouts)
+    files["btsig/generated/ad/src/ad_types.c"] = _ad_registry_source(layouts, command)
+    encoded = {path: text.encode("utf-8") for path, text in files.items()}
+    written: list[Path] = []
+    for relative, payload in encoded.items():
+        output = destination / relative
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(payload)
+        written.append(output)
+    sources = [path for path in written if path.suffix in _FORMATTED_SUFFIXES]
+    if sources:
+        format_c_sources(sources, repo / "btsig" / ".clang-format")
     return {relative: path.read_bytes() for relative, path in zip(encoded, written, strict=True)}
 
 
@@ -179,7 +235,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("characteristics", type=Path, help="JSON array of identifiers to skip")
     args = parser.parse_args(argv)
     try:
+        repo = repository_root()
+        command = f"python -m tools.gss_ir.emit_cpp {args.characteristics}"
         emit_characteristics(args.characteristics)
+        emit_advertising()
+        emit_assigned_numbers(root=repo, output_root=repo, command=command)
     except EmitError as error:
         print(error.detail)
         return 1

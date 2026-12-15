@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "deferred_validation": [
+    {
+      "value": 13,
+      "identifier": "org.bluetooth.ad_type.class_of_device",
+      "name": "Class of Device",
+      "source": "Core Specification Supplement 15, Part A, 1.6, Table 1.7",
+      "rule": "Validate minor and subminor codes against the selected major-device category."
+    },
+    {
+      "value": 18,
+      "identifier": "org.bluetooth.ad_type.peripheral_connection_interval_range",
+      "name": "Peripheral Connection Interval Range",
+      "source": "Core Specification Supplement 15, Part A, 1.9, Table 1.10",
+      "rule": "When both values are configured, validate that the maximum is greater than or equal to the minimum."
+    },
+    {
+      "value": 25,
+      "identifier": "org.bluetooth.ad_type.appearance",
+      "name": "Appearance",
+      "source": "Core Specification Supplement 15, Part A, 1.12, Table 1.13",
+      "rule": "Validate that an encoded value is one of the enumerated Appearance Assigned Numbers."
+    },
+    {
+      "value": 50,
+      "identifier": "org.bluetooth.ad_type.periodic_advertising_response_timing_information",
+      "name": "Periodic Advertising Response Timing Information",
+      "source": "Core Specification Supplement 15, Part A, 1.24, Table 1.23",
+      "rule": "Expose and document that the subevent interval is ignored when the number of subevents is 1."
+    }
+  ]
+}

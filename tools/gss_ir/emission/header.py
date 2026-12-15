@@ -46,7 +46,7 @@ def _uint128_include(item: _Characteristic) -> str:
 
 
 def _uuid_include(item: _Characteristic) -> str:
-    if any(member.value_kind == "BTSIG_VALUE_UUID" for member in item.members):
+    if any(member.value_kind == "BTSIG_VALUE_UUID" or member.uuid_kind is not None for member in item.members):
         return '#include "btsig/types/uuid.h"\n'
     return ""
 
@@ -57,14 +57,57 @@ def _shared_enum_include(item: _Characteristic) -> str:
     return ""
 
 
+def _ad_named_bit_api(item: _Characteristic) -> str:
+    if item.ad_type is None:
+        return ""
+    named_bits = [member for member in item.members if member.array and member.value_set and member.enumerators]
+    if not named_bits:
+        return ""
+    blocks: list[str] = []
+    for member in named_bits:
+        prefix = f"BTSIG_AD_{item.name.upper()}_"
+        masks = "\n".join(
+            f"#define {prefix}{enumerator.name.upper()} (1U << {enumerator.value.bit_length() - 1})"
+            for enumerator in member.enumerators
+        )
+        indexes = "\n".join(
+            f"#define {prefix}{enumerator.name.upper()}_BIT {enumerator.value.bit_length() - 1}U"
+            for enumerator in member.enumerators
+        )
+        function = (
+            "/**\n"
+            f" * @brief Test a counted {item.name.replace('_', ' ')} bit by its zero-based index.\n"
+            " *\n"
+            " * Bits omitted because their octet is absent test false. Present extension bits remain accessible.\n"
+            " */\n"
+            f"static inline bool btsig_ad_{item.name}_test(const {item.c_struct}* value, size_t bit) {{\n"
+            "    if (value == NULL) {\n"
+            "        return false;\n"
+            "    }\n"
+            "    const size_t octet = bit / 8U;\n"
+            f"    if (octet >= value->{member.name}.count) {{\n"
+            "        return false;\n"
+            "    }\n"
+            f"    return (value->{member.name}.data[octet] & (uint8_t)(1U << (bit % 8U))) != 0;\n"
+            "}"
+        )
+        blocks.append(f"{masks}\n{indexes}\n\n{function}")
+    return "\n\n".join(blocks) + "\n\n"
+
+
 def _c_header(item: _Characteristic, command: str) -> str:
-    decode = f"btsig_decode_{item.name}"
-    encode = f"btsig_encode_{item.name}"
-    guard = _guard(item.name, "H")
+    advertising = item.ad_type is not None
+    prefix = "btsig_ad_" if advertising else "btsig_"
+    decode = f"{prefix}decode_{item.name}"
+    encode = f"{prefix}encode_{item.name}"
+    descriptor = f"btsig_ad_descriptor_{item.name}"
+    guard = _guard(f"ad_{item.name}" if advertising else item.name, "H")
     display_name = item.name.replace("_", " ")
     members = "\n".join(_c_struct_member(member) for member in item.members if not member.shares_member)
     file_comment = _doxygen_comment(item.description, file_name=f"{item.name}.h")
-    struct_text = f"Value fields for the {display_name} characteristic."
+    subject = "advertising data type" if advertising else "characteristic"
+    api_subject = "Advertising data" if advertising else "Characteristic data"
+    struct_text = f"Value fields for the {display_name} {subject}."
     if any(member.presence is not None for member in item.members):
         struct_text += (
             " A member that the leading flags field marks absent is zero after decode and is not encoded."
@@ -72,19 +115,19 @@ def _c_header(item: _Characteristic, command: str) -> str:
         )
     struct_comment = _doxygen_comment(struct_text)
     decode_comment = f"""/**
- * @brief Decode {display_name} characteristic data.
+ * @brief Decode {display_name} {subject} data.
  *
- * @param[in] input Characteristic data to decode.
+ * @param[in] input {api_subject} to decode.
  * @param[in] context Reserved; may be NULL.
  * @param[out] value Decoded value.
  *
  * @return @ref btsig_error with status @ref BTSIG_OK on success.
  */"""
     encode_comment = f"""/**
- * @brief Encode {display_name} characteristic data.
+ * @brief Encode {display_name} {subject} data.
  *
  * @param[in] value Value to encode.
- * @param[out] out Buffer receiving characteristic data.
+ * @param[out] out Buffer receiving {api_subject.lower()}.
  * @param[in] out_size Buffer capacity in bytes.
  * @param[out] written Number of bytes written on success.
  *
@@ -92,13 +135,24 @@ def _c_header(item: _Characteristic, command: str) -> str:
  *
  * @warning Discard the output on failure; it may be incomplete.
  */"""
+    descriptor_declaration = ""
+    if advertising:
+        descriptor_declaration = (
+            "/** @brief Return the schema descriptor for this advertising data type. */\n"
+            f"const btsig_schema_descriptor* {descriptor}(void);\n\n"
+        )
+    descriptor_include = '#include "btsig/schema/descriptor.h"\n' if advertising else ""
+    named_bit_api = _ad_named_bit_api(item)
+    bool_include = "#include <stdbool.h>\n" if named_bit_api else ""
     return (
         f"{_banner(command)}"
         f"{file_comment}\n"
         f"#ifndef {guard}\n"
         f"#define {guard}\n\n"
         '#include "btsig/types/status.h"\n'
+        f"{descriptor_include}"
         f"{_uuid_include(item)}{_uint128_include(item)}\n"
+        f"{bool_include}"
         "#include <stddef.h>\n"
         "#include <stdint.h>\n\n"
         f"{_shared_enum_include(item)}"
@@ -110,9 +164,11 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"typedef struct {item.c_struct} {{\n"
         f"{members}\n"
         f"}} {item.c_struct};\n\n"
+        f"{named_bit_api}"
         f"{decode_comment}\n"
         f"btsig_error {decode}(\n"
         f"    btsig_bytes input, const btsig_context* context, {item.c_struct}* value);\n\n"
+        f"{descriptor_declaration}"
         f"{encode_comment}\n"
         f"btsig_error {encode}(\n"
         f"    const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"

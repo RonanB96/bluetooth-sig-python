@@ -1,0 +1,87 @@
+# Source: Core Specification Supplement 15, Part A, 1.6, Class of Device (Table 1.7).
+# Source values: Bluetooth SIG Assigned Numbers, core/class_of_device.yaml.
+ad_type:
+  identifier: org.bluetooth.ad_type.class_of_device
+  name: Class of Device
+  value: 0x0D
+  description: |-
+    One little-endian 24-bit Bluetooth Class of Device value. Bits 0-1 are the
+    format type, bits 2-7 are the major-class-dependent minor or subminor code,
+    bits 8-12 are the major device class, and bits 13-23 are independent
+    service-class flags.
+  structure:
+    - field: Class of Device
+      type: boolean[24]
+      size: "3"
+      description: |-
+        A 24-bit packed Class of Device value.
+        Format type 0 is the defined Bluetooth device-class format; format
+        types 1, 2, and 3 are RFU.
+        The minor or subminor code must be legal for the selected major device
+        class. Major classes 3, 5, and 6 split bits 2-7 into a class-dependent
+        minor/subminor pair; all other classes use the complete six-bit field
+        as the minor code.
+        Miscellaneous major class 0 has minor code 0.
+        Computer major class 1 permits minor codes 0 through 7.
+        Phone major class 2 permits minor codes 0 through 5.
+        LAN/Network Access Point major class 3 uses bits 2-4 as availability
+        codes 0 through 7 and bits 5-7 as subminor code 0.
+        Audio/Video major class 4 permits minor codes 0 through 20, with 3 and
+        17 marked RFU.
+        Peripheral major class 5 uses bits 2-3 as minor codes 0 through 3 and
+        bits 4-7 as subminor codes 0 through 9.
+        Imaging major class 6 uses bits 2-5 as minor codes 4 through 7 and bits
+        6-7 as subminor code 0. Other four-bit minor combinations are not
+        assigned.
+        Wearable major class 7 permits minor codes 1 through 6.
+        Toy major class 8 permits minor codes 1 through 5.
+        Health major class 9 permits minor codes 0 through 15.
+        Major class 31 is uncategorized.
+  fields:
+    - name: Class of Device
+      description: Packed Class of Device bit fields and service flags.
+      values:
+        - bit: 0-1
+          description: Reserved for Future Use
+        - bit: 2-7
+          description: |-
+            Minor or Subminor Device Class: 0 to 63
+            The value is interpreted against Major Device Class according to the
+            class-specific rules in the structure description.
+        - bit: 8-12
+          description: |-
+            Major Device Class
+            0 = Miscellaneous
+            1 = Computer
+            2 = Phone
+            3 = LAN/Network Access Point
+            4 = Audio/Video
+            5 = Peripheral
+            6 = Imaging
+            7 = Wearable
+            8 = Toy
+            9 = Health
+            31 = Uncategorized, device code not specified
+            10-30 = Reserved for Future Use
+        - bit: "13"
+          description: Limited Discoverable Mode
+        - bit: "14"
+          description: LE audio
+        - bit: "15"
+          description: Reserved for Future Use
+        - bit: "16"
+          description: Positioning, Location identification
+        - bit: "17"
+          description: Networking, LAN, Ad hoc
+        - bit: "18"
+          description: Rendering, Printing, Speakers
+        - bit: "19"
+          description: Capturing, Scanner, Microphone
+        - bit: "20"
+          description: Object Transfer, v-Inbox, v-Folder
+        - bit: "21"
+          description: Audio, Speaker, Microphone, Headset
+        - bit: "22"
+          description: Telephony, Cordless, Modem, Headset
+        - bit: "23"
+          description: Information, WEB-server, WAP-server

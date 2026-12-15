@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tests.unit.support.test_fakes import FakeFileTree
+from tools.gss_ir.sources.ad import read_ad_type
 from tools.gss_ir.sources.errors import GssSourceError
 from tools.gss_ir.sources.gss import read_characteristic
 
@@ -117,3 +118,62 @@ characteristic:
     assert entry.kind == "value"
     assert entry.raw == "1"
     assert entry.description == "Armpit"
+
+
+def _ad_document(*, value: str = "0x7E", structure: str | None = None) -> str:
+    fields = (
+        "\n".join(
+            (
+                "    - field: Flag",
+                "      type: uint8",
+                '      size: "1"',
+                "      description: Sample.",
+            )
+        )
+        if structure is None
+        else structure
+    )
+    return "\n".join(
+        (
+            "ad_type:",
+            "  identifier: org.bluetooth.ad_type.sample_signal",
+            "  name: Sample Signal",
+            f"  value: {value}",
+            "  description: Sample.",
+            "  structure:",
+            fields,
+        )
+    )
+
+
+def test_ad_type_reader_shares_one_field(unit_files: FakeFileTree) -> None:
+    path = unit_files.write("org.bluetooth.ad_type.sample_signal.yaml", _ad_document())
+
+    ad_type = read_ad_type(path, source_path=path.name)
+
+    assert ad_type.identifier == "org.bluetooth.ad_type.sample_signal"
+    assert ad_type.name == "Sample Signal"
+    assert ad_type.value == 0x7E
+    assert ad_type.fields[0].field == "Flag"
+    assert ad_type.fields[0].type_text == "uint8"
+
+
+def test_ad_type_reader_rejects_a_characteristic_document(unit_files: FakeFileTree) -> None:
+    path = unit_files.write("org.bluetooth.ad_type.sample_signal.yaml", "characteristic: {}\n")
+
+    with pytest.raises(GssSourceError, match="has no ad_type mapping"):
+        read_ad_type(path, source_path=path.name)
+
+
+def test_ad_type_reader_rejects_a_value_outside_one_octet(unit_files: FakeFileTree) -> None:
+    path = unit_files.write("org.bluetooth.ad_type.sample_signal.yaml", _ad_document(value="0x100"))
+
+    with pytest.raises(GssSourceError, match="outside the 8-bit range"):
+        read_ad_type(path, source_path=path.name)
+
+
+def test_ad_type_reader_rejects_an_empty_structure(unit_files: FakeFileTree) -> None:
+    path = unit_files.write("org.bluetooth.ad_type.sample_signal.yaml", _ad_document(structure=""))
+
+    with pytest.raises(GssSourceError, match="has no structure"):
+        read_ad_type(path, source_path=path.name)

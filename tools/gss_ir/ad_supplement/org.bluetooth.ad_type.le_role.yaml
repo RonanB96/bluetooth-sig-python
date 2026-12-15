@@ -1,0 +1,27 @@
+# Source: Core Specification Supplement 15, Part A, 1.17 LE Role (Table 1.18).
+ad_type:
+  identifier: org.bluetooth.ad_type.le_role
+  name: LE Role
+  value: 0x1C
+  description: The LE role capabilities of the device as one of four complete role codes.
+  structure:
+    - field: LE Role
+      type: uint8
+      size: "1"
+      description: |-
+        LE role capability code.
+        Allowed range is 0 to 3.
+  fields:
+    - name: LE Role
+      description: The complete LE role code set.
+      values:
+        - value: 0x00
+          description: Only Peripheral Role supported
+        - value: 0x01
+          description: Only Central Role supported
+        - value: 0x02
+          description: Peripheral and Central Role supported, Peripheral Role preferred for connection establishment
+        - value: 0x03
+          description: Peripheral and Central Role supported, Central Role preferred for connection establishment
+        - value: 0x04-0xFF
+          description: Reserved for future use

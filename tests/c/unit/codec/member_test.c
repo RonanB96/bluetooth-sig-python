@@ -17,6 +17,11 @@ static void test_fit_and_array_offset(void** state) {
     field.wire.utf8_capacity = 1;
     assert_true(codec_member_fits(&field, 6));
     assert_false(codec_member_fits(&field, 5));
+    btsig_test_init_field(&field, BTSIG_VALUE_UINT128, BTSIG_WIRE_UINT128, 0);
+    field.wire.array_capacity = 2;
+    assert_int_equal(codec_array_data_offset(&field), sizeof(uint16_t));
+    assert_true(codec_member_fits(&field, 34));
+    assert_false(codec_member_fits(&field, 33));
 }
 
 static void test_store_and_load_boundaries(void** state) {

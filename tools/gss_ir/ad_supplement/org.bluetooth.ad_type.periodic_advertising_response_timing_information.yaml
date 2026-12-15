@@ -1,0 +1,44 @@
+# Source: Core Specification Supplement 15, Part A, 1.24 Periodic Advertising Response Timing Information (Table 1.23).
+ad_type:
+  identifier: org.bluetooth.ad_type.periodic_advertising_response_timing_information
+  name: Periodic Advertising Response Timing Information
+  value: 0x32
+  description: |-
+    The complete eight-octet timing information for responses to periodic
+    advertising: access address, subevent count, subevent interval, response
+    slot delay, and response slot spacing.
+  structure:
+    - field: Response Access Address
+      type: uint32
+      size: "4"
+      description: |-
+        Four-octet access address used for periodic advertising responses.
+        Allowed range is 0 to 4294967295.
+    - field: Number of Subevents
+      type: uint8
+      size: "1"
+      description: |-
+        Number of subevents in the periodic advertising train.
+        Allowed range is 1 to 128.
+    - field: Subevent Interval
+      type: uint8
+      size: "1"
+      description: |-
+        Subevent interval in milliseconds.
+        Represented values: M = 5, d = 0, b = -2
+        Allowed range is 7.5 to 318.75.
+        This field is ignored when Number of Subevents is 1.
+    - field: Response Slot Delay
+      type: uint8
+      size: "1"
+      description: |-
+        Delay before the first response slot in milliseconds.
+        Represented values: M = 5, d = 0, b = -2
+        Allowed range is 1.25 to 317.5.
+    - field: Response Slot Spacing
+      type: uint8
+      size: "1"
+      description: |-
+        Spacing between response slots in milliseconds.
+        Represented values: M = 1, d = 0, b = -3
+        Allowed range is 0.25 to 31.875.

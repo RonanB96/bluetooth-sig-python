@@ -1,0 +1,14 @@
+# Source: Core Specification Supplement 15, Part A, 1.1 Service or Service Class UUID (Table 1.2).
+ad_type:
+  identifier: org.bluetooth.ad_type.incomplete_list_of_32_bit_service_or_service_class_uuids
+  name: Incomplete List of 32-bit Service or Service Class UUIDs
+  value: 0x04
+  description: |-
+    A list of 32-bit Service or Service Class UUIDs. More 32-bit Service or
+    Service Class UUIDs are available.
+  structure:
+    - field: Service or Service Class UUIDs
+      type: uuid32[]
+      size: variable
+      description: |-
+        Zero or more complete 32-bit UUID values, in transmission order.

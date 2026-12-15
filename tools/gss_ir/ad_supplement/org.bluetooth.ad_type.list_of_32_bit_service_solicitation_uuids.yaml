@@ -1,0 +1,14 @@
+# Source: Core Specification Supplement 15, Part A, 1.10 Service Solicitation (Table 1.11).
+ad_type:
+  identifier: org.bluetooth.ad_type.list_of_32_bit_service_solicitation_uuids
+  name: List of 32-bit Service Solicitation UUIDs
+  value: 0x1F
+  description: |-
+    A list of 32-bit service UUIDs that identifies services sought from a
+    connecting Central.
+  structure:
+    - field: Service Solicitation UUIDs
+      type: uuid32[]
+      size: variable
+      description: |-
+        Zero or more complete 32-bit service UUID values, in transmission order.
