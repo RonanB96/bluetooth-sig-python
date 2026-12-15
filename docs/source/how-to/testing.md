@@ -7,6 +7,15 @@ The repository tests two production boundaries:
 
 ## Python tooling tests
 
+Complete the [build tutorial](../tutorials/installation.md) first. The tests also need the `dev`
+dependency group and a C compiler available as `cc`.
+
+```bash
+python -m pip install --group dev
+```
+
+Then run a level:
+
 ```bash
 python -m pytest tests/unit/ -q
 python -m pytest tests/integration/ -q
@@ -53,18 +62,20 @@ ctest --test-dir .tmp/btsig-c-tests-sanitize --output-on-failure
 
 ## Regeneration checks
 
-After changing the generator or emitter, run:
+After changing the generator or emitter, regenerate both trees and rerun the tests:
 
 ```bash
 python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
 python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
-git diff -- generated btsig/generated
+python -m pytest tests/ -q
 ```
 
-`generated/` and `btsig/generated/` are generated outputs and must match regeneration. A
-second run should be deterministic.
+`generated/` and `btsig/generated/` are ignored by Git, so `git diff` does not show their
+changes. `test_regeneration_is_deterministic` checks that two runs produce identical output.
 
 ## Formatting and static checks
+
+`lint.sh --all` also requires ShellCheck.
 
 ```bash
 ./scripts/format.sh --check

@@ -7,7 +7,7 @@ The Sphinx sources describe the C11 library and build-time Python generator.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install --group docs
+python -m pip install --group tools --group docs
 ```
 
 Activate the environment using the command for the host platform.
