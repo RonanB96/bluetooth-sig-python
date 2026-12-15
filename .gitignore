@@ -230,6 +230,9 @@ docs/source/diagrams/
 # Ignore auto-generated API docs but keep top-level index
 docs/source/api/src/
 
+# Local editor settings; shared launch configuration remains tracked.
+.vscode/settings.json
+
 # AI Agent operational policies and internal tool state
 AGENTS.md
 .serena/
