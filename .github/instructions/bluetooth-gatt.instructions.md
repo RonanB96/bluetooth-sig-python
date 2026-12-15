@@ -7,7 +7,7 @@ applyTo: "btsig/**/*,tools/gss_ir/**/*.py,generated/**/*"
 
 # Bluetooth SIG Schema Guidelines
 
-Rules: `copilot-instructions.md`. Contract: ADR-012 to ADR-015 and `.tmp/plan.md`.
+Rules: `copilot-instructions.md`. Contract: ADR-012 to ADR-017 and `.tmp/plan.md`.
 SIG YAML in `bluetooth_sig/` and text in `.tmp/sig-specs/` are the sources. Do not edit generated C.
 
 ## Pipeline
@@ -15,11 +15,16 @@ SIG YAML in `bluetooth_sig/` and text in `.tmp/sig-specs/` are the sources. Do n
 1. `tools/gss_ir/sources/` is the only YAML reader.
 2. Normaliser writes `generated/`, including `errors.json` (`rule`, `detail`). Generation continues.
 3. `python -m tools.gss_ir.emit_cpp` writes `btsig/generated/<name>/`.
-4. `btsig/override/<name>/` replaces that name. Current: `device_name`, `protocol_mode`, `service_changed`, `volume_state`.
-5. Decode/encode is `btsig_codec_decode` / `btsig_codec_encode`. Member type: ADR-013.
+4. No handwritten override directory is currently wired into the C build. Generator support for
+   future overrides does not make one part of `btsig::btsig`.
+5. Generated characteristic decode/encode wraps `btsig_codec_decode` / `btsig_codec_encode`.
+   Member type: ADR-013.
 
-On `errors.json`: extend the grammar, fix the Assigned Numbers map, or stop for an approved override. Do not hand-copy field layouts.
+On `errors.json`: extend the owning grammar or Assigned Numbers map, or record an unresolved stop
+gate. Do not hand-copy field layouts.
 
 ## Services
 
-Emit only the fields in `assigned_numbers/uuids/service_uuids.yaml` (`uuid`, `name`, `id`) and in each `*_permitted_characteristics.yaml` (characteristic ids). Not emitted yet (`.tmp/plan.md` C–D).
+Service UUID name lookup is generated from `assigned_numbers/uuids/service_uuids.yaml`. GATT
+service membership and `*_permitted_characteristics.yaml` output are not emitted yet
+(`.tmp/plan.md`).

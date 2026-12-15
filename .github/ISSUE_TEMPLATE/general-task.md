@@ -24,9 +24,9 @@ assignees: []
 
 ### Code Quality Standards
 
-- [ ] Follow ADR-012 to ADR-015 and `.tmp/plan.md` gates
+- [ ] Follow ADR-012 to ADR-017 and `.tmp/plan.md` gates
 - [ ] Do not hand-edit `btsig/generated/` or invent field layouts
-- [ ] Overrides under `btsig/override/` only after the architecture stop gate
+- [ ] Do not add a handwritten override without an approved build-integrated architecture decision
 
 ## Testing Requirements
 
