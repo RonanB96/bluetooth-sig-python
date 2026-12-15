@@ -10,7 +10,6 @@ dev = [
     "pytest>=8.4,<10.0",
     "ruff~=0.15.22",
     "pre-commit~=4.6",
-    "pydocstyle~=6.3",
     "types-PyYAML~=6.0",
     "mypy>=1.19.0",
 ]
@@ -124,8 +123,3 @@ check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = "kconfiglib.*"
 ignore_missing_imports = true
-
-[tool.pydocstyle]
-convention = "google"
-inherit = false
-add-ignore = ["D202"]

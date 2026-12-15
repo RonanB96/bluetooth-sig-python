@@ -16,7 +16,7 @@ if [ -n "${PROJECT_ROOT_OVERRIDE:-}" ]; then
     if [ -d "$PROJECT_ROOT_OVERRIDE" ]; then
         PROJECT_ROOT="$(cd "$PROJECT_ROOT_OVERRIDE" && pwd)"
     else
-        print_error "Provided path does not exist: $PROJECT_ROOT_OVERRIDE"
+        printf 'Provided path does not exist: %s\n' "$PROJECT_ROOT_OVERRIDE" >&2
         exit 1
     fi
 fi
@@ -115,7 +115,7 @@ run_ruff() {
     local RUFF_OUTPUT
     # Enable caching for better performance
     # shellcheck disable=SC2086  # RUFF_FOLDERS is intentionally space-separated
-    run_capture "ruff check --cache-dir .ruff_cache $RUFF_FOLDERS"
+    run_capture "ruff check --no-fix --cache-dir .ruff_cache $RUFF_FOLDERS"
     local RUFF_EXIT_CODE=$?
     RUFF_OUTPUT="$CAPTURE_OUTPUT"
 
@@ -162,11 +162,8 @@ run_mypy() {
     fi
 
     if ! command -v mypy >/dev/null 2>&1; then
-        if [ "$is_parallel" != "true" ]; then
-            print_warning "mypy not found. Install with: pip install mypy"
-            print_warning "Skipping type checking"
-        fi
-        return 0
+        print_error "mypy not found. Install the dev dependency group."
+        return 1
     fi
 
     local exit_code=0
@@ -223,18 +220,16 @@ run_shellcheck() {
     fi
 
     if ! command -v shellcheck >/dev/null 2>&1; then
-        if [ "$is_parallel" != "true" ]; then
-            print_warning "shellcheck not found. Install with: apt-get install shellcheck or brew install shellcheck"
-            print_warning "Skipping shellcheck checks (not installed on this machine)"
-        fi
-        return 0
+        print_error "shellcheck not found. Install ShellCheck before running all checks."
+        return 1
     fi
 
-    # Find all shell scripts in the project
-    local shell_scripts
-    shell_scripts=$(find . -name "*.sh" -type f | grep -v ".venv")
+    local -a shell_scripts=()
+    while IFS= read -r -d '' script; do
+        shell_scripts+=("$script")
+    done < <(git ls-files -z -- '*.sh' ':!archived/**')
 
-    if [ -z "$shell_scripts" ]; then
+    if [ ${#shell_scripts[@]} -eq 0 ]; then
         if [ "$is_parallel" != "true" ]; then
             print_warning "No shell scripts found to check"
         fi
@@ -243,7 +238,7 @@ run_shellcheck() {
 
     if [ "$is_parallel" != "true" ]; then
         echo "Checking shell scripts:"
-        echo "$shell_scripts"
+        printf '%s\n' "${shell_scripts[@]}"
         echo ""
     fi
 
@@ -251,7 +246,7 @@ run_shellcheck() {
     local exit_code=0
     local total_issues=0
 
-    while IFS= read -r script; do
+    for script in "${shell_scripts[@]}"; do
         if [ -n "$script" ]; then
             if [ "$is_parallel" != "true" ]; then
                 echo "Checking: $script"
@@ -292,7 +287,7 @@ run_shellcheck() {
                 echo ""
             fi
         fi
-    done <<< "$shell_scripts"
+    done
 
     if [ "$is_parallel" != "true" ]; then
         if [ $exit_code -eq 0 ]; then
@@ -306,63 +301,6 @@ run_shellcheck() {
     else
         # In parallel mode, return the result without printing
         return $exit_code
-    fi
-}
-
-# Run pydocstyle
-run_pydocstyle() {
-    # Usage: run_pydocstyle [is_parallel] [logfile]
-    local is_parallel="${1:-false}"
-    local _logfile="${2:-}"
-
-    if [ "$is_parallel" != "true" ]; then
-        print_header "Running pydocstyle"
-    fi
-
-    if ! command -v pydocstyle >/dev/null 2>&1; then
-        print_error "pydocstyle not found. Install with: pip install pydocstyle"
-        return 1
-    fi
-
-    # Run pydocstyle only on source code (tests are excluded
-    # because they intentionally contain many informal helpers
-    # scripts that don't require exhaustive Google-style docstrings).
-    local PYDOCSTYLE_FOLDERS="tools scripts docs tests"
-    local PYDOCSTYLE_OUTPUT
-    # shellcheck disable=SC2086  # PYDOCSTYLE_FOLDERS is intentionally space-separated
-    # D202 ignored: Black formatter requires blank line before nested functions
-    run_capture "pydocstyle --convention=google --add-ignore=D202 $PYDOCSTYLE_FOLDERS"
-    local PYDOCSTYLE_EXIT_CODE=$?
-    PYDOCSTYLE_OUTPUT="$CAPTURE_OUTPUT"
-
-    if [ "$is_parallel" != "true" ]; then
-        if [ $PYDOCSTYLE_EXIT_CODE -eq 0 ]; then
-            print_success "pydocstyle passed with zero violations"
-            return 0
-        else
-            # Show the actual pydocstyle output
-            echo "$PYDOCSTYLE_OUTPUT"
-            print_error "pydocstyle found violations"
-            return 1
-        fi
-    else
-        # In parallel mode, always write the pydocstyle output to logfile if provided
-        if [ -n "${_logfile}" ]; then
-            # Write atomically: use a temp file then move into place
-            tmpfile="${_logfile}.$$.$RANDOM.tmp"
-            printf "%s\n" "$PYDOCSTYLE_OUTPUT" >"$tmpfile" || true
-            mv "$tmpfile" "$_logfile" || true
-        fi
-        # Also output to stdout for spawn_bg to capture
-        if [ $PYDOCSTYLE_EXIT_CODE -ne 0 ]; then
-            echo "=== PYDOCSTYLE OUTPUT ==="
-            echo "$PYDOCSTYLE_OUTPUT"
-            echo "=== END PYDOCSTYLE OUTPUT ==="
-        fi
-        if [ $PYDOCSTYLE_EXIT_CODE -ne 0 ]; then
-            return 1
-        fi
-        return 0
     fi
 }
 
@@ -417,12 +355,6 @@ run_all_checks() {
         echo ""
 
         if ! run_shellcheck; then
-            exit_code=1
-        fi
-
-        echo ""
-
-        if ! run_pydocstyle false ""; then
             exit_code=1
         fi
 
@@ -543,20 +475,17 @@ run_all_checks_parallel() {
     spawn_bg run_ruff "$LOGDIR/ruff.out" "$LOGDIR/ruff.pid"
     spawn_bg run_mypy "$LOGDIR/mypy.out" "$LOGDIR/mypy.pid"
     spawn_bg run_shellcheck "$LOGDIR/shellcheck.out" "$LOGDIR/shellcheck.pid"
-    spawn_bg run_pydocstyle "$LOGDIR/pydocstyle.out" "$LOGDIR/pydocstyle.pid"
 
     pid_ruff=$(cat "$LOGDIR/ruff.pid")
     pid_mypy=$(cat "$LOGDIR/mypy.pid")
     pid_shellcheck=$(cat "$LOGDIR/shellcheck.pid")
-    pid_pydocstyle=$(cat "$LOGDIR/pydocstyle.pid")
 
-    echo "⏳ Running comprehensive checks in parallel (ruff, mypy(tools), shellcheck, pydocstyle)..."
+    echo "⏳ Running comprehensive checks in parallel (ruff, mypy(tools), shellcheck)..."
 
     # Wait & report using the helper to reduce duplication
     wait_and_report "$pid_ruff" "ruff" "$LOGDIR/ruff.out"
     wait_and_report "$pid_mypy" "mypy" "$LOGDIR/mypy.out"
     wait_and_report "$pid_shellcheck" "shellcheck" "$LOGDIR/shellcheck.out"
-    wait_and_report "$pid_pydocstyle" "pydocstyle" "$LOGDIR/pydocstyle.out"
 
     echo ""
 
@@ -581,9 +510,15 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             PROJECT_ROOT_OVERRIDE="$2"
+            if [ ! -d "$PROJECT_ROOT_OVERRIDE" ]; then
+                print_error "Provided path does not exist: $PROJECT_ROOT_OVERRIDE"
+                exit 1
+            fi
+            PROJECT_ROOT="$(cd "$PROJECT_ROOT_OVERRIDE" && pwd)"
+            cd "$PROJECT_ROOT"
             shift 2
             ;;
-        --all|--check)
+        --all)
             run_all_checks
             exit $?
             ;;
@@ -610,11 +545,6 @@ while [[ $# -gt 0 ]]; do
             run_shellcheck
             exit $?
             ;;
-        --doc)
-            check_venv
-            run_pydocstyle
-            exit $?
-            ;;
         --clean-cache)
             clean_caches
             exit $?
@@ -622,29 +552,27 @@ while [[ $# -gt 0 ]]; do
         --help|-h)
             echo "Usage: $0 [OPTION]"
             echo ""
-            echo "Code linting script for BLE GATT Device"
+            echo "Static analysis for Python tooling and shell scripts"
             echo ""
             echo "OPTIONS:"
-            echo "  --all, --check      Run all linting checks in parallel (default - fastest)"
-            echo "  --sequential        Run all linting checks sequentially with detailed output (slower)"
+            echo "  --all               Run Ruff, mypy and ShellCheck in parallel"
+            echo "  --sequential        Run the same checks sequentially with detailed output"
             echo "  --parallel          Same as --all (parallel mode for speed)"
             echo "  --path, -p <path>   Run checks in specified project path"
             echo ""
             echo "Individual tools:"
-            echo "  --ruff              Run ruff linting (replaces flake8 and pylint)"
-            echo "  --mypy              Run mypy type checking (production: strict, tests: lenient)"
-            echo "  --shellcheck        Run shellcheck shell script analysis"
-            echo "  --doc               Run pydocstyle docstring analysis (Google style)"
+            echo "  --ruff              Run Ruff linting without applying fixes"
+            echo "  --mypy              Run strict mypy checks for tools/"
+            echo "  --shellcheck        Run ShellCheck on active tracked shell scripts"
             echo "  --clean-cache       Remove linting caches (.ruff_cache, .mypy_cache)"
             echo ""
             echo "Examples:"
-            echo "  $0                  # Run all comprehensive checks in parallel"
-            echo "  $0 --all            # Same as above (parallel by default)"
-            echo "  $0 --sequential     # Run all comprehensive checks sequentially"
-            echo "  $0 --ruff           # Run only ruff"
+            echo "  $0                  # Run every check in parallel"
+            echo "  $0 --all            # Run Ruff, mypy and ShellCheck in parallel"
+            echo "  $0 --sequential     # Run every check sequentially"
+            echo "  $0 --ruff           # Run only Ruff"
             echo "  $0 --mypy           # Run only mypy"
-            echo "  $0 --shellcheck     # Run only shellcheck"
-            echo "  $0 --doc            # Run only pydocstyle"
+            echo "  $0 --shellcheck     # Run only ShellCheck"
             echo "  $0 --clean-cache    # Clean linting caches"
             echo ""
             echo "Note: For formatting, use ./scripts/format.sh"

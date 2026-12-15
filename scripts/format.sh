@@ -15,7 +15,7 @@ if [ -n "${PROJECT_ROOT_OVERRIDE:-}" ]; then
     if [ -d "$PROJECT_ROOT_OVERRIDE" ]; then
         PROJECT_ROOT="$(cd "$PROJECT_ROOT_OVERRIDE" && pwd)"
     else
-        print_error "Provided path does not exist: $PROJECT_ROOT_OVERRIDE"
+        printf 'Provided path does not exist: %s\n' "$PROJECT_ROOT_OVERRIDE" >&2
         exit 1
     fi
 fi
@@ -79,7 +79,7 @@ check_venv() {
     fi
 }
 
-# Run ruff formatting and import sorting
+# Run Ruff formatting, with optional lint fixes during fix mode.
 run_ruff() {
     local unsafe_flag=""
     if [ "${2:-}" = "--unsafe" ]; then
@@ -87,30 +87,17 @@ run_ruff() {
     fi
 
     if [ "${1:-}" = "--check" ]; then
-        print_header "Checking ruff formatting and import sorting"
-        local exit_code=0
+        print_header "Checking Ruff formatting"
 
-        # Check formatting
         # shellcheck disable=SC2086  # RUFF_FOLDERS is intentionally space-separated
         if ! ruff format --check $RUFF_FOLDERS; then
-            print_error "ruff formatting issues found"
+            print_error "Ruff formatting issues found"
             echo "Run './scripts/format.sh --fix' to fix formatting"
-            exit_code=1
-        else
-            print_success "ruff formatting check passed"
+            return 1
         fi
 
-        # Check linting (including import sorting)
-        # shellcheck disable=SC2086  # RUFF_FOLDERS is intentionally space-separated
-        if ! ruff check $RUFF_FOLDERS; then
-            print_error "ruff linting issues found"
-            echo "Run './scripts/format.sh --fix' to fix issues"
-            exit_code=1
-        else
-            print_success "ruff linting check passed"
-        fi
-
-        return $exit_code
+        print_success "Ruff formatting check passed"
+        return 0
     else
         print_header "Formatting code with ruff"
 
@@ -205,6 +192,12 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             PROJECT_ROOT_OVERRIDE="$2"
+            if [ ! -d "$PROJECT_ROOT_OVERRIDE" ]; then
+                print_error "Provided path does not exist: $PROJECT_ROOT_OVERRIDE"
+                exit 1
+            fi
+            PROJECT_ROOT="$(cd "$PROJECT_ROOT_OVERRIDE" && pwd)"
+            cd "$PROJECT_ROOT"
             shift 2
             ;;
         --ruff)
@@ -238,27 +231,27 @@ while [[ $# -gt 0 ]]; do
         --help|-h)
             echo "Usage: $0 [OPTION]"
             echo ""
-            echo "Code formatting script for BLE GATT Device"
+            echo "Ruff formatting for the active Python tree"
             echo ""
             echo "OPTIONS:"
             echo "  --path, -p <path>    Run formatting in specified project path"
-            echo "  --check             Check all formatting (default)"
-            echo "  --fix               Fix all formatting issues"
-            echo "  --fix-unsafe        Fix all formatting issues (including unsafe fixes)"
+            echo "  --check             Check Ruff formatting without modifying files (default)"
+            echo "  --fix               Apply Ruff formatting and safe lint fixes"
+            echo "  --fix-unsafe        Apply Ruff formatting and lint fixes, including unsafe fixes"
             echo ""
             echo "Ruff-based tools:"
-            echo "  --ruff              Check ruff formatting and linting"
-            echo "  --ruff-check        Check ruff formatting and linting"
-            echo "  --ruff-fix          Fix ruff formatting and linting"
-            echo "  --ruff-fix-unsafe   Fix ruff formatting and linting (including unsafe fixes)"
+            echo "  --ruff              Check Ruff formatting"
+            echo "  --ruff-check        Check Ruff formatting"
+            echo "  --ruff-fix          Apply Ruff formatting and safe lint fixes"
+            echo "  --ruff-fix-unsafe   Apply Ruff formatting and unsafe lint fixes"
             echo ""
             echo "Examples:"
-            echo "  $0                  # Check all formatting"
-            echo "  $0 --check          # Check all formatting"
-            echo "  $0 --fix            # Fix all formatting issues"
-            echo "  $0 --fix-unsafe     # Fix all formatting issues (including unsafe)"
-            echo "  $0 --ruff           # Check only ruff"
-            echo "  $0 --ruff-fix       # Fix only ruff issues"
+            echo "  $0                  # Check Ruff formatting"
+            echo "  $0 --check          # Check Ruff formatting"
+            echo "  $0 --fix            # Apply formatting and safe lint fixes"
+            echo "  $0 --fix-unsafe     # Apply formatting and all lint fixes"
+            echo "  $0 --ruff           # Check Ruff formatting"
+            echo "  $0 --ruff-fix       # Apply formatting and safe lint fixes"
             echo ""
             exit 0
             ;;
