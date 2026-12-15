@@ -3,6 +3,7 @@ tools = [
     "pyyaml~=6.0.0",
     "msgspec>=0.18.0",
     "kconfiglib==14.1.0",
+    "clang-format==18.1.8",
 ]
 dev = [
     {include-group = "tools"},

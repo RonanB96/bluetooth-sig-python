@@ -71,11 +71,11 @@ def test_format_sources_reports_missing_formatter_and_process_failure(
 ) -> None:
     style = unit_files.write("btsig/.clang-format", "")
     source = unit_files.write("generated.c", "")
-    monkeypatch.setattr(formatting.shutil, "which", lambda name: None)
-    with pytest.raises(EmitError, match="clang-format-18 is required"):
+    monkeypatch.setattr(formatting.shutil, "which", lambda name, path=None: None)
+    with pytest.raises(EmitError, match="clang-format is required"):
         formatting.format_c_sources([source], style)
 
-    monkeypatch.setattr(formatting.shutil, "which", lambda name: "clang-format-18")
+    monkeypatch.setattr(formatting.shutil, "which", lambda name, path=None: "clang-format")
     monkeypatch.setattr(
         formatting.subprocess,
         "run",

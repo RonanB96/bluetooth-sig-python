@@ -106,8 +106,8 @@ def emit_characteristics(
 
     Returns:
         Output path relative to ``output_root`` mapped to file bytes.
-        ``.c`` and ``.h`` sources are formatted with ``clang-format-18`` and
-        ``btsig/.clang-format``.
+        ``.c`` and ``.h`` sources are formatted with clang-format 18 from the ``tools``
+        dependency group and ``btsig/.clang-format``.
 
     Raises:
         EmitError: If IR is missing, two characteristics share a UUID, a name is
