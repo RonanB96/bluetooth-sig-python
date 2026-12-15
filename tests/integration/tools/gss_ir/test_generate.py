@@ -35,12 +35,9 @@ _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.floor_number": "sentinel",
     "org.bluetooth.characteristic.gap.peripheral_preferred_connection_parameters": "sentinel",
     "org.bluetooth.characteristic.health_sensor_features": "presence",
-    "org.bluetooth.characteristic.idd_annunciation_status": "wire_type",
     "org.bluetooth.characteristic.idd_features": "sentinel",
     "org.bluetooth.characteristic.idd_record_access_control_point": "named_values",
     "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list": "struct_ref",
-    "org.bluetooth.characteristic.local_east_coordinate": "sentinel",
-    "org.bluetooth.characteristic.local_north_coordinate": "sentinel",
     "org.bluetooth.characteristic.physical_activity_monitor_features": "wire_type",
     "org.bluetooth.characteristic.physical_activity_session_descriptor": "presence",
     "org.bluetooth.characteristic.plx_features": "presence",
@@ -51,6 +48,7 @@ _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.temperature_type": "named_values",
     "org.bluetooth.characteristic.time_change_log_data": "named_values",
     "org.bluetooth.characteristic.time_exponential_8": "range",
+    "org.bluetooth.characteristic.tire_acceleration": "wire_type",
     "org.bluetooth.characteristic.track_duration": "sentinel",
     "org.bluetooth.characteristic.track_position": "sentinel",
     "org.bluetooth.characteristic.volume_flow": "range",
@@ -69,6 +67,7 @@ _SHARED_UNSUPPORTED = {
     "org.bluetooth.characteristic.estimated_service_date": "format_ref",
     "org.bluetooth.characteristic.esl_sensor_information": "struct_ref",
     "org.bluetooth.characteristic.hid_iso_properties": "struct_ref",
+    "org.bluetooth.characteristic.idd_annunciation_status": "presence",
     "org.bluetooth.characteristic.intermediate_temperature": "format_ref",
     "org.bluetooth.characteristic.live_health_observations": "struct_ref",
     "org.bluetooth.characteristic.new_alert": "utf8",
@@ -348,7 +347,8 @@ def test_generation_starts_from_clean_output_directories(tmp_path: Path) -> None
     stale_code = tmp_path / "btsig/generated/temperature_type/src/temperature_type.c"
     kept = tmp_path / "btsig/generated/.clang-tidy"
     advertising = tmp_path / "btsig/generated/ad/.generated"
-    for path in (stale_ir, stale_code, kept, advertising):
+    assigned_numbers = tmp_path / "btsig/generated/assigned_numbers/.generated"
+    for path in (stale_ir, stale_code, kept, advertising, assigned_numbers):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("stale", encoding="utf-8")
 
@@ -359,6 +359,7 @@ def test_generation_starts_from_clean_output_directories(tmp_path: Path) -> None
     assert not stale_code.parent.parent.exists()
     assert kept.read_text(encoding="utf-8") == "stale"
     assert advertising.read_text(encoding="utf-8") == "stale"
+    assert assigned_numbers.read_text(encoding="utf-8") == "stale"
 
 
 def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:

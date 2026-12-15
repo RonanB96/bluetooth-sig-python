@@ -27,6 +27,8 @@ from tools.gss_ir.v1 import IR_VERSION, DocumentKind, IrContractError, IrDocumen
 __all__ = ["EmitError", "concern_data_octets", "emit_characteristics", "main", "repository_root", "wire_domain"]
 
 _FORMATTED_SUFFIXES = {".c", ".h"}
+# Generated trees owned by emit_advertising and emit_assigned_numbers.
+_SEPARATELY_EMITTED = frozenset({"ad", "assigned_numbers"})
 
 
 def repository_root() -> Path:
@@ -147,11 +149,9 @@ def emit_characteristics(
     encoded = {path: text.encode("utf-8") for path, text in files.items()}
     generated_root = destination / "btsig/generated"
     if generated_root.is_dir():
-        for stale_directory in generated_root.glob("*/Kconfig"):
-            shutil.rmtree(stale_directory.parent)
-        enumerations = generated_root / "enumerations"
-        if enumerations.is_dir():
-            shutil.rmtree(enumerations)
+        for stale_directory in generated_root.iterdir():
+            if stale_directory.is_dir() and stale_directory.name not in _SEPARATELY_EMITTED:
+                shutil.rmtree(stale_directory)
     written: list[Path] = []
     for relative, payload in encoded.items():
         output = destination / relative
