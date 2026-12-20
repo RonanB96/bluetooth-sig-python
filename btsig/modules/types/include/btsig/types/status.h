@@ -38,7 +38,9 @@ typedef enum btsig_status {
     /** Characteristic data contains a not-configured value. */
     BTSIG_NOT_CONFIGURED = 9,
     /** Unrecognised or unsupported advertising data type. */
-    BTSIG_UNKNOWN_AD_TYPE = 10
+    BTSIG_UNKNOWN_AD_TYPE = 10,
+    /** Characteristic data contains a declared or-greater sentinel. */
+    BTSIG_OR_GREATER = 11
 } btsig_status;
 
 typedef enum btsig_value_kind {

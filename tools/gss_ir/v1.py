@@ -117,6 +117,7 @@ class SentinelMeaning(str, Enum):
     NOT_KNOWN = "not_known"
     NOT_VALID = "not_valid"
     NOT_CONFIGURED = "not_configured"
+    OR_GREATER = "or_greater"
 
 
 class Transform(ContractStruct, frozen=True):

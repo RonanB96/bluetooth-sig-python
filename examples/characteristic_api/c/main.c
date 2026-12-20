@@ -30,6 +30,8 @@ static const char* status_name(btsig_status status) {
         return "BTSIG_NOT_CONFIGURED";
     case BTSIG_UNKNOWN_AD_TYPE:
         return "BTSIG_UNKNOWN_AD_TYPE";
+    case BTSIG_OR_GREATER:
+        return "BTSIG_OR_GREATER";
     }
     return "BTSIG_STATUS";
 }

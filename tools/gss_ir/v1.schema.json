@@ -304,7 +304,8 @@
       "enum": [
         "not_configured",
         "not_known",
-        "not_valid"
+        "not_valid",
+        "or_greater"
       ]
     },
     "Enumerator": {

@@ -5,7 +5,8 @@
 #include "internal.h"
 
 static bool decode_status_is_sentinel(btsig_status status) {
-    return status == BTSIG_NOT_KNOWN || status == BTSIG_NOT_VALID || status == BTSIG_NOT_CONFIGURED;
+    return status == BTSIG_NOT_KNOWN || status == BTSIG_NOT_VALID || status == BTSIG_NOT_CONFIGURED ||
+           status == BTSIG_OR_GREATER;
 }
 
 static btsig_error check_decode_length(btsig_bytes input, const MeasuredWire* measured) {
@@ -67,7 +68,7 @@ btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor
 
 static bool encode_status_supported(btsig_status status) {
     return status == BTSIG_OK || status == BTSIG_NOT_KNOWN || status == BTSIG_NOT_VALID ||
-           status == BTSIG_NOT_CONFIGURED;
+           status == BTSIG_NOT_CONFIGURED || status == BTSIG_OR_GREATER;
 }
 
 static btsig_error encode_value(const btsig_characteristic_descriptor* descriptor, btsig_status status,

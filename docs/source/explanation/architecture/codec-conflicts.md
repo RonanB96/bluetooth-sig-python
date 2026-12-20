@@ -111,7 +111,8 @@ is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
 ### KC-008: Sentinel value representation
 
 - **Status:** Resolved. Characteristic-level status plus typed field schema values.
-- **Affected:** Characteristics with not-known or not-valid sentinels, including compound values.
+- **Affected:** Characteristics with not-known, not-valid, not-configured, or or-greater sentinels,
+  including compound values.
 - **Current behaviour:** Single-field sentinel decode returns the matching status and leaves the
   value unchanged. Compound decode stores each field schema value, including a declared special,
   and still returns the sentinel status. Encode accepts that status. `value` may be `NULL` only

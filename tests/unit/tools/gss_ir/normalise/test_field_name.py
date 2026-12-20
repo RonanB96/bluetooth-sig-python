@@ -18,6 +18,8 @@ from tools.gss_ir.normalise.result import Unsupported
             "blood_pressure_measurement_compound_value_systolic",
         ),
         ("Minimum Temperature", "minimum_temperature"),
+        ("CO\\textsubscript{2} Concentration", "co2_concentration"),
+        ("VOC Concentration", "voc_concentration"),
     ],
 )
 def test_field_name_sentences(label: str, expected: str) -> None:

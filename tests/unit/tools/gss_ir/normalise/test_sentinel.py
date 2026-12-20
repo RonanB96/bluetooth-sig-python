@@ -59,6 +59,28 @@ def test_value_of_means_not_known() -> None:
     assert zone[0].meaning is SentinelMeaning.NOT_KNOWN
 
 
+def test_or_greater_sentinel_keeps_the_declared_raw_value() -> None:
+    co2 = parse_sentinels(
+        "Allowed range is: 0 to 65533.\n"
+        'A value of 0xFFFE represents "value is 65534 or greater".\n'
+        'A value of 0xFFFF represents "value is not known".',
+        WireType.UINT16,
+    )
+    noise = parse_sentinels(
+        "A value of 0xFE represents \u2018value is 254 or greater\u2019.",
+        WireType.UINT8,
+    )
+
+    assert not isinstance(co2, Unsupported)
+    assert [(item.raw_value, item.meaning) for item in co2] == [
+        (0xFFFE, SentinelMeaning.OR_GREATER),
+        (0xFFFF, SentinelMeaning.NOT_KNOWN),
+    ]
+    assert not isinstance(noise, Unsupported)
+    assert noise[0].raw_value == 0xFE
+    assert noise[0].meaning is SentinelMeaning.OR_GREATER
+
+
 def test_not_configured_keeps_the_wire_pattern() -> None:
     latitude = parse_sentinels(
         'A value of 0x80000000 represents "Latitude characteristic is not configured".',
