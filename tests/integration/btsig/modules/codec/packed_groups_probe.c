@@ -54,7 +54,7 @@ static const FeatureVector weight_vectors[] = {
             assert(value.name##_reserved == vector->reserved);                                                         \
             uint8_t encoded[4] = {0};                                                                                  \
             size_t written = 99;                                                                                       \
-            assert(btsig_encode_##name(BTSIG_OK, &value, encoded, sizeof encoded, &written).status == BTSIG_OK);       \
+            assert(btsig_encode_##name(&value, encoded, sizeof encoded, &written).status == BTSIG_OK);                 \
             assert(written == 4 && memcmp(encoded, vector->wire, 4) == 0);                                             \
         }                                                                                                              \
         btsig_##name value;                                                                                            \
@@ -69,11 +69,11 @@ static const FeatureVector weight_vectors[] = {
         uint8_t encoded[4] = {0xA5, 0xA5, 0xA5, 0xA5};                                                                 \
         const uint8_t output_before[4] = {0xA5, 0xA5, 0xA5, 0xA5};                                                     \
         size_t written = 99;                                                                                           \
-        assert(btsig_encode_##name(BTSIG_OK, &value, encoded, 4, &written).status == BTSIG_OUT_OF_RANGE);              \
+        assert(btsig_encode_##name(&value, encoded, 4, &written).status == BTSIG_OUT_OF_RANGE);                        \
         assert(written == 99 && memcmp(encoded, output_before, 4) == 0);                                               \
         value.weight_measurement_resolution = 0;                                                                       \
         value.height_measurement_resolution = 4;                                                                       \
-        assert(btsig_encode_##name(BTSIG_OK, &value, encoded, 4, &written).status == BTSIG_OUT_OF_RANGE);              \
+        assert(btsig_encode_##name(&value, encoded, 4, &written).status == BTSIG_OUT_OF_RANGE);                        \
         assert(written == 99 && memcmp(encoded, output_before, 4) == 0);                                               \
     } while (0)
 
@@ -118,7 +118,7 @@ static void check_cycling(void) {
         assert(value.cycling_power_feature_reserved == reserved[index]);
         uint8_t encoded[4] = {0};
         size_t written = 99;
-        assert(btsig_encode_cycling_power_feature(BTSIG_OK, &value, encoded, 4, &written).status == BTSIG_OK);
+        assert(btsig_encode_cycling_power_feature(&value, encoded, 4, &written).status == BTSIG_OK);
         assert(written == 4 && memcmp(encoded, vectors[index], 4) == 0);
     }
     btsig_cycling_power_feature value;
@@ -132,7 +132,7 @@ static void check_cycling(void) {
     uint8_t output[4] = {0xA5, 0xA5, 0xA5, 0xA5};
     const uint8_t unchanged[4] = {0xA5, 0xA5, 0xA5, 0xA5};
     size_t written = 99;
-    assert(btsig_encode_cycling_power_feature(BTSIG_OK, &value, output, 4, &written).status == BTSIG_OUT_OF_RANGE);
+    assert(btsig_encode_cycling_power_feature(&value, output, 4, &written).status == BTSIG_OUT_OF_RANGE);
     assert(written == 99 && memcmp(output, unchanged, 4) == 0);
 }
 
@@ -143,27 +143,27 @@ static void check_abstract(void) {
     assert(value.head == 0x42 && value.word == 1 && value.mode == 5 && value.word_reserved == 10 && value.tail == -128);
     uint8_t output[3] = {0};
     size_t written = 99;
-    assert(btsig_encode_packed_contract(BTSIG_OK, &value, output, 3, &written).status == BTSIG_OK);
+    assert(btsig_encode_packed_contract(&value, output, 3, &written).status == BTSIG_OK);
     assert(written == 3 && memcmp(output, wire, 3) == 0);
     value.mode = 1;
     memset(output, 0xA5, 3);
     const uint8_t unchanged[3] = {0xA5, 0xA5, 0xA5};
     written = 99;
-    assert(btsig_encode_packed_contract(BTSIG_OK, &value, output, 3, &written).status == BTSIG_OUT_OF_RANGE);
+    assert(btsig_encode_packed_contract(&value, output, 3, &written).status == BTSIG_OUT_OF_RANGE);
     assert(written == 99 && memcmp(output, unchanged, 3) == 0);
     value.mode = 5;
     value.word = 2;
-    assert(btsig_encode_packed_contract(BTSIG_OK, &value, output, 3, &written).status == BTSIG_OUT_OF_RANGE);
+    assert(btsig_encode_packed_contract(&value, output, 3, &written).status == BTSIG_OUT_OF_RANGE);
     assert(written == 99 && memcmp(output, unchanged, 3) == 0);
     value.word = 1;
     value.word_reserved = 16;
-    assert(btsig_encode_packed_contract(BTSIG_OK, &value, output, 3, &written).status == BTSIG_OUT_OF_RANGE);
+    assert(btsig_encode_packed_contract(&value, output, 3, &written).status == BTSIG_OUT_OF_RANGE);
     assert(written == 99 && memcmp(output, unchanged, 3) == 0);
     value.word_reserved = 10;
-    assert(btsig_encode_packed_contract(BTSIG_OK, &value, output, 0, NULL).status == BTSIG_INVALID_ARGUMENT);
+    assert(btsig_encode_packed_contract(&value, output, 0, NULL).status == BTSIG_INVALID_ARGUMENT);
     assert(memcmp(output, unchanged, 3) == 0);
     value.mode = 5;
-    assert(btsig_encode_packed_contract(BTSIG_OK, &value, output, 2, &written).status == BTSIG_BUFFER_TOO_SMALL);
+    assert(btsig_encode_packed_contract(&value, output, 2, &written).status == BTSIG_BUFFER_TOO_SMALL);
     assert(written == 99 && memcmp(output, unchanged, 3) == 0);
     const uint8_t bad_wire[] = {0x42, 0xA3, 0x80};
     const btsig_packed_contract before = value;
@@ -198,12 +198,12 @@ static void check_wide(void) {
            value.head == 0x5A);
     uint8_t output[7] = {0};
     size_t written = 99;
-    assert(btsig_encode_wide_contract(BTSIG_OK, &value, output, 7, &written).status == BTSIG_OK);
+    assert(btsig_encode_wide_contract(&value, output, 7, &written).status == BTSIG_OK);
     assert(written == 7 && memcmp(output, wire, 7) == 0);
     value.payload = UINT32_MAX;
     value.reserved = 0x7FFF;
     const uint8_t maximum[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x5A};
-    assert(btsig_encode_wide_contract(BTSIG_OK, &value, output, 7, &written).status == BTSIG_OK);
+    assert(btsig_encode_wide_contract(&value, output, 7, &written).status == BTSIG_OK);
     assert(memcmp(output, maximum, 7) == 0);
     assert(btsig_decode_wide_contract((btsig_bytes){maximum, 7}, NULL, &value).status == BTSIG_OK);
     assert(value.payload == UINT32_MAX && value.reserved == 0x7FFF);
@@ -216,7 +216,7 @@ static void check_existing_rfu(void) {
     assert(value.glucose_feature == 0x7FF && value.glucose_feature_reserved == 31);
     uint8_t output[2] = {0};
     size_t written = 99;
-    assert(btsig_encode_glucose_feature(BTSIG_OK, &value, output, 2, &written).status == BTSIG_OK);
+    assert(btsig_encode_glucose_feature(&value, output, 2, &written).status == BTSIG_OK);
     assert(written == 2 && memcmp(output, wire, 2) == 0);
 }
 
@@ -245,9 +245,9 @@ static void check_status_tables(void) {
         BUTTON(2);
         BUTTON(3);
 #undef BUTTON
-        assert(btsig_encode_contact_status_8(BTSIG_OK, &contact, &output, 1, &written).status == BTSIG_OK);
+        assert(btsig_encode_contact_status_8(&contact, &output, 1, &written).status == BTSIG_OK);
         assert(written == 1 && output == wire);
-        assert(btsig_encode_pushbutton_status_8(BTSIG_OK, &button, &output, 1, &written).status == BTSIG_OK);
+        assert(btsig_encode_pushbutton_status_8(&button, &output, 1, &written).status == BTSIG_OK);
         assert(written == 1 && output == wire);
     }
 }
@@ -259,10 +259,10 @@ static void check_esl_address(void) {
     assert(value.esl_id == 0x42 && value.group_id == 127 && value.rfu == 0);
     uint8_t out[2] = {0};
     size_t written = 0;
-    assert(btsig_encode_esl_address(BTSIG_OK, &value, out, 2, &written).status == BTSIG_OK);
+    assert(btsig_encode_esl_address(&value, out, 2, &written).status == BTSIG_OK);
     assert(written == 2 && memcmp(wire, out, 2) == 0);
     value.group_id = 128;
-    assert(btsig_encode_esl_address(BTSIG_OK, &value, out, 2, &written).status == BTSIG_OUT_OF_RANGE);
+    assert(btsig_encode_esl_address(&value, out, 2, &written).status == BTSIG_OUT_OF_RANGE);
     wire[1] = 0x80;
     assert(btsig_decode_esl_address((btsig_bytes){wire, 2}, NULL, &value).status == BTSIG_OUT_OF_RANGE);
 }
@@ -276,11 +276,11 @@ int main(void) {
     assert(name.media_player_name.size == sizeof text && bytes.report_map.count == sizeof text);
     uint8_t copy[sizeof text];
     size_t copied;
-    assert(btsig_encode_media_player_name(BTSIG_OK, &name, copy, sizeof copy, &copied).status == BTSIG_OK);
+    assert(btsig_encode_media_player_name(&name, copy, sizeof copy, &copied).status == BTSIG_OK);
     assert(copied == sizeof text && memcmp(copy, text, sizeof text) == 0);
     memset(copy, 0, sizeof copy);
-    assert(btsig_encode_report_map(BTSIG_OK, &bytes, copy, sizeof copy - 1, &copied).status == BTSIG_BUFFER_TOO_SMALL);
-    assert(btsig_encode_report_map(BTSIG_OK, &bytes, copy, sizeof copy, &copied).status == BTSIG_OK);
+    assert(btsig_encode_report_map(&bytes, copy, sizeof copy - 1, &copied).status == BTSIG_BUFFER_TOO_SMALL);
+    assert(btsig_encode_report_map(&bytes, copy, sizeof copy, &copied).status == BTSIG_OK);
     assert(copied == sizeof text && memcmp(copy, text, sizeof text) == 0);
     btsig_heart_rate_measurement hr;
     const uint8_t heart[] = {0x10, 72, 0x34, 0x12};
@@ -304,10 +304,10 @@ int main(void) {
     assert(a.values.count == 1 && a.values.data[0] == -2);
     uint8_t encoded[7];
     size_t length;
-    assert(btsig_encode_array_contract(BTSIG_OK, &a, encoded, sizeof encoded, &length).status == BTSIG_OK);
+    assert(btsig_encode_array_contract(&a, encoded, sizeof encoded, &length).status == BTSIG_OK);
     assert(length == 7 && memcmp(encoded, sequence, 7) == 0);
     a.count = 2;
-    assert(btsig_encode_array_contract(BTSIG_OK, &a, encoded, sizeof encoded, &length).status == BTSIG_LENGTH_MISMATCH);
+    assert(btsig_encode_array_contract(&a, encoded, sizeof encoded, &length).status == BTSIG_LENGTH_MISMATCH);
     assert(btsig_decode_array_contract((btsig_bytes){sequence, 4}, NULL, &a).status == BTSIG_INSUFFICIENT_DATA);
     assert(btsig_decode_array_contract((btsig_bytes){sequence, 6}, NULL, &a).status == BTSIG_LENGTH_MISMATCH);
     check_esl_address();

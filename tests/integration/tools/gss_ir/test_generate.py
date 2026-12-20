@@ -393,6 +393,8 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
         text = emitted[path].decode()
         assert "btsig_codec_decode(" in text
         assert "btsig_codec_encode(" in text
+        if "encode_sentinel_" in text:
+            assert "btsig_codec_encode_sentinel(" in text
         assert "virtual " not in text
         assert all(len(line) <= 120 for line in text.splitlines())
 
@@ -403,6 +405,7 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
 
     assert "btsig_codec_decode(" in source
     assert "btsig_codec_encode(" in source
+    assert "btsig_codec_encode_sentinel(" in source
     assert "Temperature::decode" not in source
     assert "catalog" not in source
     assert "virtual " not in source
@@ -414,6 +417,7 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "_Static_assert" in source
     assert "btsig_decode_temperature" in header
     assert "btsig_encode_temperature" in header
+    assert "btsig_encode_sentinel_temperature" in header
     assert "@file temperature.h" in header
     assert "The Temperature characteristic is used to represent a temperature." in header
     assert "Unit is degrees Celsius with a resolution of 0.01 degrees Celsius." in header
@@ -423,14 +427,10 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "@param[in] context Reserved; may be NULL." in header
     assert "@param[out] value Decoded value. A single-field sentinel leaves this unchanged." in header
     assert "Compound decode stores each field schema value, including a declared special." in header
-    assert (
-        "@param[in] status @ref BTSIG_OK to encode the typed value, or a sentinel status declared by the schema."
-        in header
-    )
-    assert "@param[in] value Typed value to encode. May be NULL only when status is a declared sentinel" in header
-    assert "and every field declares that meaning. Mixed members keep known values and put the schema" in header
-    assert "special in each unknown field." in header
-    assert "btsig_status status, const btsig_temperature* value" in header
+    assert "@param[in] value Value to encode." in header
+    assert "const btsig_temperature* value, uint8_t* out, size_t out_size, size_t* written" in header
+    assert "btsig_status status, uint8_t* out, size_t out_size, size_t* written" in header
+    assert "@param[in] status Sentinel status declared by the schema." in header
     assert "@param[out] out Buffer receiving characteristic data." in header
     assert "@param[in] out_size Buffer capacity in bytes." in header
     assert "@param[out] written Number of bytes written on success." in header

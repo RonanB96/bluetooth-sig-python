@@ -70,7 +70,7 @@ static int battery_level(void) {
     }
     printf("  battery_level = %u\n", value.battery_level);
 
-    error = btsig_encode_battery_level(BTSIG_OK, &value, encoded_bytes, sizeof encoded_bytes, &written);
+    error = btsig_encode_battery_level(&value, encoded_bytes, sizeof encoded_bytes, &written);
     if (error.status != BTSIG_OK) {
         print_failure("encode", error);
         return 0;
@@ -95,7 +95,7 @@ static int temperature(void) {
     }
     printf("  temperature = %.2f C\n", value.temperature);
 
-    error = btsig_encode_temperature(BTSIG_OK, &value, encoded_bytes, sizeof encoded_bytes, &written);
+    error = btsig_encode_temperature(&value, encoded_bytes, sizeof encoded_bytes, &written);
     if (error.status != BTSIG_OK) {
         print_failure("encode", error);
         return 0;
@@ -112,14 +112,14 @@ static int temperature_not_known(void) {
     uint8_t encoded_bytes[8];
     size_t written = 0;
 
-    printf("btsig_decode_temperature / btsig_encode_temperature sentinel\n");
+    printf("btsig_decode_temperature / btsig_encode_sentinel_temperature\n");
     value.temperature = 1.0;
     error = btsig_decode_temperature(input, NULL, &value);
     print_failure("decode", error);
     if (error.status != BTSIG_NOT_KNOWN || error.field == NULL || value.temperature != 1.0) {
         return 0;
     }
-    error = btsig_encode_temperature(BTSIG_NOT_KNOWN, NULL, encoded_bytes, sizeof encoded_bytes, &written);
+    error = btsig_encode_sentinel_temperature(BTSIG_NOT_KNOWN, encoded_bytes, sizeof encoded_bytes, &written);
     if (error.status != BTSIG_OK) {
         print_failure("encode", error);
         return 0;
@@ -144,7 +144,7 @@ static int temperature_range(void) {
     }
     printf("  minimum = %.2f C, maximum = %.2f C\n", value.minimum, value.maximum);
 
-    error = btsig_encode_temperature_range(BTSIG_OK, &value, encoded_bytes, sizeof encoded_bytes, &written);
+    error = btsig_encode_temperature_range(&value, encoded_bytes, sizeof encoded_bytes, &written);
     if (error.status != BTSIG_OK) {
         print_failure("encode", error);
         return 0;
@@ -171,8 +171,7 @@ static int electric_current_specification(void) {
     printf("  minimum = %.2f A, typical = %.2f A, maximum = %.2f A\n", value.minimum_electric_current_value,
            value.typical_electric_current_value, value.maximum_electric_current_value);
 
-    error =
-        btsig_encode_electric_current_specification(BTSIG_OK, &value, encoded_bytes, sizeof encoded_bytes, &written);
+    error = btsig_encode_electric_current_specification(&value, encoded_bytes, sizeof encoded_bytes, &written);
     if (error.status != BTSIG_OK) {
         print_failure("encode", error);
         return 0;

@@ -8,7 +8,7 @@ checks include:
 - argument and destination/source size validation;
 - expected wire length and dynamic optional-field offsets;
 - integer, scaled and real conversion;
-- range, sentinel and allowed-value checks, including encode of a declared sentinel status from
+- range, sentinel and allowed-value checks, including sentinel encode of a declared status from
   the same generated sentinel table that decode uses;
 - compound decode that stores later field values after a field sentinel and still returns that
   status;

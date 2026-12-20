@@ -115,7 +115,7 @@ static void test_advertising_flags_and_local_name_round_trip(void** state) {
     assert_false(btsig_ad_flags_test(&flags, BTSIG_AD_FLAGS_LE_LIMITED_DISCOVERABLE_MODE_BIT));
     for (size_t index = 0; index < sizeof flag_values; ++index) {
         btsig_test_assert_error(btsig_ad_decode_flags((btsig_bytes){&flag_values[index], 1}, NULL, &flags), BTSIG_OK);
-        btsig_test_assert_error(btsig_ad_encode_flags(BTSIG_OK, &flags, encoded, sizeof encoded, &written), BTSIG_OK);
+        btsig_test_assert_error(btsig_ad_encode_flags(&flags, encoded, sizeof encoded, &written), BTSIG_OK);
         assert_int_equal(written, 1);
         assert_int_equal(encoded[0], flag_values[index]);
     }
@@ -126,7 +126,7 @@ static void test_advertising_flags_and_local_name_round_trip(void** state) {
     assert_int_equal(BTSIG_AD_FLAGS_PREVIOUSLY_USED, 0x10);
     btsig_test_assert_error(btsig_ad_decode_flags((btsig_bytes){trailing_zero, sizeof trailing_zero}, NULL, &flags),
                             BTSIG_OK);
-    btsig_test_assert_error(btsig_ad_encode_flags(BTSIG_OK, &flags, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_ad_encode_flags(&flags, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, 1);
     assert_int_equal(encoded[0], 0x02);
 
@@ -134,7 +134,7 @@ static void test_advertising_flags_and_local_name_round_trip(void** state) {
         btsig_ad_decode_complete_local_name((btsig_bytes){local_names[0], local_name_sizes[0]}, NULL, &complete),
         BTSIG_OK);
     assert_int_equal(complete.complete_local_name.size, local_name_sizes[0]);
-    btsig_test_assert_error(btsig_ad_encode_complete_local_name(BTSIG_OK, &complete, encoded, sizeof encoded, &written),
+    btsig_test_assert_error(btsig_ad_encode_complete_local_name(&complete, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_int_equal(written, local_name_sizes[0]);
     assert_memory_equal(encoded, local_names[0], local_name_sizes[0]);
@@ -152,9 +152,8 @@ static void test_advertising_flags_and_local_name_round_trip(void** state) {
     shortened.shortened_local_name.size = 1;
     shortened.shortened_local_name.data[0] = 0xC3;
     written = 99;
-    btsig_test_assert_error(
-        btsig_ad_encode_shortened_local_name(BTSIG_OK, &shortened, encoded, sizeof encoded, &written),
-        BTSIG_OUT_OF_RANGE);
+    btsig_test_assert_error(btsig_ad_encode_shortened_local_name(&shortened, encoded, sizeof encoded, &written),
+                            BTSIG_OUT_OF_RANGE);
     assert_int_equal(written, 99);
     assert_true(encoded[0] == 0xA5);
 }
@@ -332,7 +331,7 @@ static void test_advertising_uuid_lists_and_service_data_round_trip(void** state
     assert_int_equal(list16.service_or_service_class_uuids.data[0], 0x180D);
     assert_int_equal(list16.service_or_service_class_uuids.data[1], 0x180E);
     btsig_test_assert_error(btsig_ad_encode_complete_list_of_16_bit_service_or_service_class_uuids(
-                                BTSIG_OK, &list16, encoded, sizeof encoded, &written),
+                                &list16, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_memory_equal(encoded, list16_wire, sizeof list16_wire);
 
@@ -341,7 +340,7 @@ static void test_advertising_uuid_lists_and_service_data_round_trip(void** state
                             BTSIG_OK);
     assert_int_equal(list32.service_or_service_class_uuids.data[0], 0x12345678);
     btsig_test_assert_error(btsig_ad_encode_complete_list_of_32_bit_service_or_service_class_uuids(
-                                BTSIG_OK, &list32, encoded32, sizeof encoded32, &written),
+                                &list32, encoded32, sizeof encoded32, &written),
                             BTSIG_OK);
     assert_memory_equal(encoded32, list32_wire, sizeof list32_wire);
     btsig_test_assert_error(btsig_ad_decode_complete_list_of_128_bit_service_or_service_class_uuids(
@@ -349,7 +348,7 @@ static void test_advertising_uuid_lists_and_service_data_round_trip(void** state
                             BTSIG_OK);
     assert_memory_equal(list128.service_or_service_class_uuids.data[0], list128_wire, sizeof list128_wire);
     btsig_test_assert_error(btsig_ad_encode_complete_list_of_128_bit_service_or_service_class_uuids(
-                                BTSIG_OK, &list128, encoded128, sizeof encoded128, &written),
+                                &list128, encoded128, sizeof encoded128, &written),
                             BTSIG_OK);
     assert_memory_equal(encoded128, list128_wire, sizeof list128_wire);
 
@@ -360,8 +359,7 @@ static void test_advertising_uuid_lists_and_service_data_round_trip(void** state
     assert_int_equal(service16.additional_service_data.count, 2);
     assert_memory_equal(service16.additional_service_data.data, service16_wire + 2, 2);
     btsig_test_assert_error(
-        btsig_ad_encode_service_data_16_bit_uuid(BTSIG_OK, &service16, encoded, sizeof service16_wire, &written),
-        BTSIG_OK);
+        btsig_ad_encode_service_data_16_bit_uuid(&service16, encoded, sizeof service16_wire, &written), BTSIG_OK);
     assert_memory_equal(encoded, service16_wire, sizeof service16_wire);
     btsig_test_assert_error(btsig_ad_decode_service_data_32_bit_uuid(
                                 (btsig_bytes){service32_wire, sizeof service32_wire}, NULL, &service32),
@@ -369,8 +367,7 @@ static void test_advertising_uuid_lists_and_service_data_round_trip(void** state
     assert_int_equal(service32.service_uuid, 0x12345678);
     assert_int_equal(service32.additional_service_data.count, 0);
     btsig_test_assert_error(
-        btsig_ad_encode_service_data_32_bit_uuid(BTSIG_OK, &service32, encoded32, sizeof service32_wire, &written),
-        BTSIG_OK);
+        btsig_ad_encode_service_data_32_bit_uuid(&service32, encoded32, sizeof service32_wire, &written), BTSIG_OK);
     assert_memory_equal(encoded32, service32_wire, sizeof service32_wire);
     btsig_test_assert_error(
         btsig_ad_decode_service_data_128_bit_uuid((btsig_bytes){list128_wire, sizeof list128_wire}, NULL, &service128),
@@ -378,18 +375,17 @@ static void test_advertising_uuid_lists_and_service_data_round_trip(void** state
     assert_memory_equal(service128.service_uuid, list128_wire, BTSIG_UUID128_OCTETS);
     assert_int_equal(service128.additional_service_data.count, 0);
     btsig_test_assert_error(
-        btsig_ad_encode_service_data_128_bit_uuid(BTSIG_OK, &service128, encoded128, sizeof encoded128, &written),
-        BTSIG_OK);
+        btsig_ad_encode_service_data_128_bit_uuid(&service128, encoded128, sizeof encoded128, &written), BTSIG_OK);
     assert_memory_equal(encoded128, list128_wire, sizeof list128_wire);
 
     list16.service_or_service_class_uuids.count = 127;
     btsig_test_assert_error(btsig_ad_encode_complete_list_of_16_bit_service_or_service_class_uuids(
-                                BTSIG_OK, &list16, maximum_list16_wire, sizeof maximum_list16_wire, &written),
+                                &list16, maximum_list16_wire, sizeof maximum_list16_wire, &written),
                             BTSIG_OK);
     assert_int_equal(written, sizeof maximum_list16_wire);
     list16.service_or_service_class_uuids.count = 128;
     btsig_test_assert_error(btsig_ad_encode_complete_list_of_16_bit_service_or_service_class_uuids(
-                                BTSIG_OK, &list16, maximum_list16_wire, sizeof maximum_list16_wire, &written),
+                                &list16, maximum_list16_wire, sizeof maximum_list16_wire, &written),
                             BTSIG_LENGTH_MISMATCH);
 
     list16.service_or_service_class_uuids.count = 2;
@@ -398,7 +394,7 @@ static void test_advertising_uuid_lists_and_service_data_round_trip(void** state
                             BTSIG_LENGTH_MISMATCH);
     written = 19;
     btsig_test_assert_error(btsig_ad_encode_complete_list_of_16_bit_service_or_service_class_uuids(
-                                BTSIG_OK, &list16, encoded, sizeof list16_wire - 1, &written),
+                                &list16, encoded, sizeof list16_wire - 1, &written),
                             BTSIG_BUFFER_TOO_SMALL);
     assert_int_equal(written, 19);
 }
@@ -426,7 +422,7 @@ static void test_known_characteristic_round_trip(void** state) {
 
     btsig_test_assert_error(btsig_decode_battery_level((btsig_bytes){wire, sizeof wire}, NULL, &value), BTSIG_OK);
     assert_int_equal(value.battery_level, 73);
-    btsig_test_assert_error(btsig_encode_battery_level(BTSIG_OK, &value, output, sizeof output, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_battery_level(&value, output, sizeof output, &written), BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(output, wire, sizeof wire);
 }
@@ -445,7 +441,7 @@ static void test_generated_enum_avoids_public_status_tag(void** state) {
                      BTSIG_IMD_STATUS_STATUS_USER_DEFINED_LOW_RED_LIMIT_OF_THE_PROCESS_TOLERANCE_VALUE_EXCEEDED);
     assert_int_equal(value.status_reserved, 0);
     assert_int_equal(value.uuid, 0x1234);
-    btsig_test_assert_error(btsig_encode_imd_status(BTSIG_OK, &value, output, sizeof output, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_imd_status(&value, output, sizeof output, &written), BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(output, wire, sizeof wire);
 }
@@ -470,8 +466,7 @@ static void test_optional_scaled_variable_and_uuid_workflows(void** state) {
     assert_float_equal(measurement.instantaneous_speed, 1.0, 1e-12);
     assert_float_equal(measurement.instantaneous_stride_length, 1.0, 1e-12);
     assert_float_equal(measurement.total_distance, 1.0, 1e-12);
-    btsig_test_assert_error(btsig_encode_rsc_measurement(BTSIG_OK, &measurement, output, sizeof output, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_rsc_measurement(&measurement, output, sizeof output, &written), BTSIG_OK);
     assert_memory_equal(output, measurement_wire, sizeof measurement_wire);
 
     btsig_test_assert_error(btsig_decode_object_type((btsig_bytes){uuid_wire, sizeof uuid_wire}, NULL, &object),
@@ -530,14 +525,12 @@ static void test_all_failure_categories_preserve_outputs(void** state) {
     assert_int_equal(battery.battery_level, preserved.battery_level);
 
     battery.battery_level = 101;
-    btsig_test_assert_error(btsig_encode_battery_level(BTSIG_OK, &battery, output, sizeof output, &written),
-                            BTSIG_OUT_OF_RANGE);
+    btsig_test_assert_error(btsig_encode_battery_level(&battery, output, sizeof output, &written), BTSIG_OUT_OF_RANGE);
     assert_int_equal(written, 19);
     assert_int_equal(output[0], 0xAA);
     battery.battery_level = 100;
-    btsig_test_assert_error(btsig_encode_battery_level(BTSIG_OK, &battery, NULL, 0, &written), BTSIG_BUFFER_TOO_SMALL);
-    btsig_test_assert_error(btsig_encode_battery_level(BTSIG_OK, NULL, output, sizeof output, &written),
-                            BTSIG_INVALID_ARGUMENT);
+    btsig_test_assert_error(btsig_encode_battery_level(&battery, NULL, 0, &written), BTSIG_BUFFER_TOO_SMALL);
+    btsig_test_assert_error(btsig_encode_battery_level(NULL, output, sizeof output, &written), BTSIG_INVALID_ARGUMENT);
 
     btsig_test_assert_error(btsig_decode_power((btsig_bytes){unknown_power, sizeof unknown_power}, NULL, &power),
                             BTSIG_NOT_KNOWN);

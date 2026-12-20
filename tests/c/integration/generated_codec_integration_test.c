@@ -20,8 +20,7 @@ static void test_generated_packed_fields(void** state) {
     assert_int_equal(value.body_composition_feature, 0x201);
     assert_int_equal(value.weight_measurement_resolution, 5);
     assert_int_equal(value.height_measurement_resolution, 1);
-    btsig_test_assert_error(btsig_encode_body_composition_feature(BTSIG_OK, &value, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_body_composition_feature(&value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(encoded, wire, sizeof wire);
 }
@@ -37,8 +36,7 @@ static void test_generated_presence_and_scaled_fields(void** state) {
     assert_float_equal(value.instantaneous_speed, 1.0, 1e-12);
     assert_float_equal(value.instantaneous_stride_length, 1.0, 1e-12);
     assert_float_equal(value.total_distance, 1.0, 1e-12);
-    btsig_test_assert_error(btsig_encode_rsc_measurement(BTSIG_OK, &value, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_rsc_measurement(&value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_memory_equal(encoded, both, sizeof both);
     btsig_test_assert_error(btsig_decode_rsc_measurement((btsig_bytes){neither, sizeof neither}, NULL, &value),
                             BTSIG_OK);
@@ -59,7 +57,7 @@ static void test_generated_array_utf8_and_uuid(void** state) {
     btsig_test_assert_error(btsig_decode_report_map((btsig_bytes){text, sizeof text}, NULL, &map), BTSIG_OK);
     assert_int_equal(name.media_player_name.size, sizeof text);
     assert_int_equal(map.report_map.count, sizeof text);
-    btsig_test_assert_error(btsig_encode_media_player_name(BTSIG_OK, &name, output, sizeof output, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_media_player_name(&name, output, sizeof output, &written), BTSIG_OK);
     assert_memory_equal(output, text, sizeof text);
     btsig_test_assert_error(btsig_decode_object_type((btsig_bytes){uuid16, sizeof uuid16}, NULL, &object), BTSIG_OK);
     assert_int_equal(object.object_type.kind, BTSIG_UUID_KIND_16);
@@ -77,8 +75,7 @@ static void test_generated_failures_preserve_outputs(void** state) {
     btsig_test_assert_error(btsig_decode_report_map((btsig_bytes){input, 513}, NULL, &map), BTSIG_LENGTH_MISMATCH);
     btsig_test_assert_error(btsig_decode_object_type((btsig_bytes){input, 3}, NULL, &object), BTSIG_LENGTH_MISMATCH);
     object.object_type.kind = (btsig_uuid_kind)7;
-    btsig_test_assert_error(btsig_encode_object_type(BTSIG_OK, &object, output, sizeof output, &written),
-                            BTSIG_OUT_OF_RANGE);
+    btsig_test_assert_error(btsig_encode_object_type(&object, output, sizeof output, &written), BTSIG_OUT_OF_RANGE);
     assert_int_equal(written, 77);
     assert_memory_equal(output, unchanged, 1);
 }

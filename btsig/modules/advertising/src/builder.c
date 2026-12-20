@@ -46,8 +46,7 @@ btsig_error btsig_ad_builder_append_typed(btsig_ad_builder* builder, uint8_t typ
     }
     uint8_t staged[BTSIG_AD_MAX_VALUE_OCTETS] = {0};
     size_t encoded_size = 0;
-    btsig_error error =
-        btsig_codec_encode(descriptor, BTSIG_OK, value, value_size, staged, sizeof staged, &encoded_size);
+    btsig_error error = btsig_codec_encode(descriptor, value, value_size, staged, sizeof staged, &encoded_size);
     if (error.status != BTSIG_OK) {
         return error;
     }

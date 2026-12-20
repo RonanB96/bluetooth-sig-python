@@ -28,23 +28,44 @@ btsig_error btsig_decode_<name>(
     btsig_<name> *value);
 
 btsig_error btsig_encode_<name>(
-    btsig_status status,
     const btsig_<name> *value,
+    uint8_t *output,
+    size_t output_size,
+    size_t *written);
+
+btsig_error btsig_encode_sentinel_<name>(
+    btsig_status status,
+    uint8_t *output,
+    size_t output_size,
+    size_t *written);
+
+btsig_error btsig_codec_encode(
+    const btsig_characteristic_descriptor *descriptor,
+    const void *value,
+    size_t value_size,
+    uint8_t *output,
+    size_t output_size,
+    size_t *written);
+
+btsig_error btsig_codec_encode_sentinel(
+    const btsig_characteristic_descriptor *descriptor,
+    btsig_status status,
+    const void *value,
+    size_t value_size,
     uint8_t *output,
     size_t output_size,
     size_t *written);
 ```
 
+A schema that declares a sentinel also emits `btsig_encode_sentinel_<name>`. When every encoded
+field can carry that sentinel, the function takes the status and the output buffer. When a field
+stays a measurement, the function also takes the typed value.
+
 Generated decode functions document their output and return a `btsig_error`. Decode of a
 single-field declared sentinel returns the matching status and does not store that sentinel as a
 measurement. Compound decode stores each field schema value, including a declared special, and
-still returns the sentinel status.
-
-Encode accepts `BTSIG_OK` with the typed value, or a sentinel status declared by that schema.
-Encode `value` may be `NULL` only when that status is declared and every field declares the same
-meaning. Mixed compound members keep known values and put the schema special in each unknown
-field.
-
+still returns the sentinel status. Normal encode writes the typed value. Sentinel encode writes a
+sentinel status declared by that schema.
 Encode functions warn that output can be incomplete on failure and must be discarded. `context` is
 reserved and may be `NULL`.
 

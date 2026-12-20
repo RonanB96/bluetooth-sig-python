@@ -67,7 +67,10 @@ static btsig_error decode_co2(btsig_bytes input, const btsig_context* context, v
 }
 
 static btsig_error encode_co2(btsig_status status, const void* value, uint8_t* out, size_t out_size, size_t* written) {
-    return btsig_encode_co2_concentration(status, value, out, out_size, written);
+    if (status == BTSIG_OK) {
+        return btsig_encode_co2_concentration(value, out, out_size, written);
+    }
+    return btsig_encode_sentinel_co2_concentration(status, out, out_size, written);
 }
 
 static btsig_error decode_voc(btsig_bytes input, const btsig_context* context, void* value) {
@@ -75,7 +78,10 @@ static btsig_error decode_voc(btsig_bytes input, const btsig_context* context, v
 }
 
 static btsig_error encode_voc(btsig_status status, const void* value, uint8_t* out, size_t out_size, size_t* written) {
-    return btsig_encode_voc_concentration(status, value, out, out_size, written);
+    if (status == BTSIG_OK) {
+        return btsig_encode_voc_concentration(value, out, out_size, written);
+    }
+    return btsig_encode_sentinel_voc_concentration(status, out, out_size, written);
 }
 
 static void test_co2_numeric_and_sentinel_vectors(void** state) {
@@ -89,7 +95,6 @@ static void test_voc_numeric_and_sentinel_vectors(void** state) {
 }
 
 static void test_or_greater_status_and_own_sentinel_raw(void** state) {
-    btsig_temperature temperature = {.temperature = 21.50};
     btsig_co2_concentration co2 = {.co2_concentration = 65534};
     uint8_t encoded[2] = {0xAA, 0xAA};
     const uint8_t unchanged[2] = {0xAA, 0xAA};
@@ -97,14 +102,13 @@ static void test_or_greater_status_and_own_sentinel_raw(void** state) {
     size_t written = 19;
     (void)state;
 
-    btsig_test_assert_error(btsig_encode_temperature(BTSIG_OR_GREATER, &temperature, encoded, sizeof encoded, &written),
+    btsig_test_assert_error(btsig_encode_sentinel_temperature(BTSIG_OR_GREATER, encoded, sizeof encoded, &written),
                             BTSIG_OUT_OF_RANGE);
     assert_int_equal(written, 19);
     assert_memory_equal(encoded, unchanged, sizeof encoded);
 
     written = 0;
-    btsig_test_assert_error(btsig_encode_co2_concentration(BTSIG_OK, &co2, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_co2_concentration(&co2, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof or_greater);
     assert_memory_equal(encoded, or_greater, sizeof or_greater);
 }

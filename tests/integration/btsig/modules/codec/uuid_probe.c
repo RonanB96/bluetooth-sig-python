@@ -27,7 +27,7 @@ static int check_round_trip_16(void) {
     CHECK(value.object_type.as.u16 == 0x180D);
     uint8_t out[16] = {0};
     size_t written = 0;
-    CHECK(btsig_encode_object_type(BTSIG_OK, &value, out, sizeof out, &written).status == BTSIG_OK);
+    CHECK(btsig_encode_object_type(&value, out, sizeof out, &written).status == BTSIG_OK);
     CHECK(written == sizeof wire && memcmp(out, wire, sizeof wire) == 0);
     return 0;
 }
@@ -39,7 +39,7 @@ static int check_round_trip_128(void) {
     CHECK(memcmp(value.object_type.as.u128, vendor_128, sizeof vendor_128) == 0);
     uint8_t out[16] = {0};
     size_t written = 0;
-    CHECK(btsig_encode_object_type(BTSIG_OK, &value, out, sizeof out, &written).status == BTSIG_OK);
+    CHECK(btsig_encode_object_type(&value, out, sizeof out, &written).status == BTSIG_OK);
     CHECK(written == sizeof vendor_128 && memcmp(out, vendor_128, sizeof vendor_128) == 0);
     return 0;
 }
@@ -53,9 +53,9 @@ static int check_lengths_and_buffers(void) {
     uint8_t out[16];
     size_t written = 0;
     value.object_type.kind = BTSIG_UUID_KIND_128;
-    CHECK(btsig_encode_object_type(BTSIG_OK, &value, out, 15, &written).status == BTSIG_BUFFER_TOO_SMALL);
+    CHECK(btsig_encode_object_type(&value, out, 15, &written).status == BTSIG_BUFFER_TOO_SMALL);
     value.object_type.kind = (btsig_uuid_kind)7;
-    CHECK(btsig_encode_object_type(BTSIG_OK, &value, out, sizeof out, &written).status == BTSIG_OUT_OF_RANGE);
+    CHECK(btsig_encode_object_type(&value, out, sizeof out, &written).status == BTSIG_OUT_OF_RANGE);
     return 0;
 }
 

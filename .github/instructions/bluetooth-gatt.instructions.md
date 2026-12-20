@@ -18,6 +18,7 @@ SIG YAML in `bluetooth_sig/` and text in `.tmp/sig-specs/` are the sources. Do n
 4. No handwritten override directory is currently wired into the C build. Generator support for
    future overrides does not make one part of `btsig::btsig`.
 5. Generated characteristic decode/encode wraps `btsig_codec_decode` / `btsig_codec_encode`.
+   A schema that declares a sentinel also wraps `btsig_codec_encode_sentinel`.
    Member type: ADR-013.
 
 On `errors.json`: extend the owning grammar or Assigned Numbers map, or record an unresolved stop
