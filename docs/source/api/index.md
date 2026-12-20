@@ -28,15 +28,18 @@ btsig_error btsig_decode_<name>(
     btsig_<name> *value);
 
 btsig_error btsig_encode_<name>(
+    btsig_status status,
     const btsig_<name> *value,
     uint8_t *output,
     size_t output_size,
     size_t *written);
 ```
 
-Generated decode functions document their output and return a `btsig_error`. Encode functions warn
-that output can be incomplete on failure and must be discarded. `context` is reserved and may be
-`NULL`.
+Generated decode functions document their output and return a `btsig_error`. Decode of a declared
+sentinel returns the matching status and does not store that sentinel as a measurement. Encode
+accepts `BTSIG_OK` with the typed value, or a sentinel status declared by that schema. Encode
+functions warn that output can be incomplete on failure and must be discarded. `context` is
+reserved and may be `NULL`.
 
 ## Common statuses
 

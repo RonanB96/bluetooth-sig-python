@@ -126,6 +126,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
     encode_comment = f"""/**
  * @brief Encode {display_name} {subject} data.
  *
+ * @param[in] status @ref BTSIG_OK to encode the typed value, or a sentinel status declared by the schema.
  * @param[in] value Value to encode.
  * @param[out] out Buffer receiving {api_subject.lower()}.
  * @param[in] out_size Buffer capacity in bytes.
@@ -171,7 +172,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"{descriptor_declaration}"
         f"{encode_comment}\n"
         f"btsig_error {encode}(\n"
-        f"    const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
+        f"    btsig_status status, const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
         "#ifdef __cplusplus\n"
         "}\n"
         "#endif\n\n"

@@ -12,8 +12,10 @@ extern "C" {
 btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
                                const btsig_context* context, void* value, size_t value_size);
 
-btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, const void* value, size_t value_size,
-                               uint8_t* out, size_t out_size, size_t* written);
+// status is BTSIG_OK to encode the typed value, or a sentinel status declared by the schema.
+// value may be NULL only when status is a declared sentinel status.
+btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                               const void* value, size_t value_size, uint8_t* out, size_t out_size, size_t* written);
 
 #ifdef __cplusplus
 }

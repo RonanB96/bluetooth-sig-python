@@ -20,8 +20,14 @@ static void test_table_refs_and_sentinels(void** state) {
     assert_ptr_equal(refs.allowed, allowed);
     assert_ptr_equal(codec_find_sentinel(sentinels, 1, 255), sentinels);
     assert_null(codec_find_sentinel(NULL, 1, 255));
+    assert_ptr_equal(codec_find_sentinel_by_meaning(sentinels, 1, BTSIG_SENTINEL_NOT_KNOWN), sentinels);
+    assert_null(codec_find_sentinel_by_meaning(sentinels, 1, BTSIG_SENTINEL_NOT_VALID));
     assert_int_equal(codec_sentinel_status(BTSIG_SENTINEL_NOT_KNOWN), BTSIG_NOT_KNOWN);
     assert_int_equal(codec_sentinel_status(BTSIG_SENTINEL_NOT_VALID), BTSIG_NOT_VALID);
+    btsig_sentinel_meaning meaning = BTSIG_SENTINEL_NOT_VALID;
+    assert_true(codec_status_to_sentinel_meaning(BTSIG_NOT_KNOWN, &meaning));
+    assert_int_equal(meaning, BTSIG_SENTINEL_NOT_KNOWN);
+    assert_false(codec_status_to_sentinel_meaning(BTSIG_OK, &meaning));
 }
 
 static void test_value_acceptance(void** state) {

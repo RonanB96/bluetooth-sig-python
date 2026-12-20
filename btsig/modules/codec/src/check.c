@@ -27,6 +27,19 @@ const btsig_sentinel* codec_find_sentinel(const btsig_sentinel* sentinels, uint1
     return NULL;
 }
 
+const btsig_sentinel* codec_find_sentinel_by_meaning(const btsig_sentinel* sentinels, uint16_t count,
+                                                     btsig_sentinel_meaning meaning) {
+    if (count != 0 && sentinels == NULL) {
+        return NULL;
+    }
+    for (uint16_t index = 0; index < count; ++index) {
+        if (sentinels[index].meaning == meaning) {
+            return &sentinels[index];
+        }
+    }
+    return NULL;
+}
+
 btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
     if (meaning == BTSIG_SENTINEL_NOT_KNOWN) {
         return BTSIG_NOT_KNOWN;
@@ -35,6 +48,25 @@ btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
         return BTSIG_NOT_CONFIGURED;
     }
     return BTSIG_NOT_VALID;
+}
+
+bool codec_status_to_sentinel_meaning(btsig_status status, btsig_sentinel_meaning* meaning) {
+    if (meaning == NULL) {
+        return false;
+    }
+    if (status == BTSIG_NOT_KNOWN) {
+        *meaning = BTSIG_SENTINEL_NOT_KNOWN;
+        return true;
+    }
+    if (status == BTSIG_NOT_VALID) {
+        *meaning = BTSIG_SENTINEL_NOT_VALID;
+        return true;
+    }
+    if (status == BTSIG_NOT_CONFIGURED) {
+        *meaning = BTSIG_SENTINEL_NOT_CONFIGURED;
+        return true;
+    }
+    return false;
 }
 
 static bool in_range(int64_t raw, const btsig_field_descriptor* field) {

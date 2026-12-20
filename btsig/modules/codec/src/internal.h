@@ -77,7 +77,10 @@ btsig_error codec_raw_from_scaled(double member, const btsig_field_descriptor* f
 // check.c: sentinels, ranges and allowed codes.
 FieldRefs codec_field_refs(const btsig_characteristic_descriptor* descriptor, const btsig_field_descriptor* field);
 const btsig_sentinel* codec_find_sentinel(const btsig_sentinel* sentinels, uint16_t count, int64_t raw);
+const btsig_sentinel* codec_find_sentinel_by_meaning(const btsig_sentinel* sentinels, uint16_t count,
+                                                     btsig_sentinel_meaning meaning);
 btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning);
+bool codec_status_to_sentinel_meaning(btsig_status status, btsig_sentinel_meaning* meaning);
 bool codec_value_accepted(int64_t raw, const btsig_field_descriptor* field, const int64_t* allowed);
 // True when a row with this presence gate is on the wire, given the raw word of the leading field.
 bool codec_present(uint8_t presence, int64_t leading_raw);
@@ -112,7 +115,8 @@ btsig_error codec_encode_array(const uint8_t* base, const CodecSink* sink, const
 // A null `output` validates the input and writes nothing.
 btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
                                 const MeasuredWire* measured, uint8_t* output);
-btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descriptor, const uint8_t* base,
-                                const CodecSink* sink, const MeasuredWire* measured, size_t* produced);
+btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                                const uint8_t* base, const CodecSink* sink, const MeasuredWire* measured,
+                                size_t* produced);
 
 #endif

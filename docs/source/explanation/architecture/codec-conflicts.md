@@ -110,11 +110,12 @@ is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
 
 ### KC-008: Sentinel value representation
 
-- **Status:** Documented API limitation; current contract retained.
+- **Status:** Characteristic-level sentinel encode and decode use the public status. Compound
+  partial-unknown representation remains open.
 - **Affected:** Characteristics with not-known or not-valid sentinels, including compound values.
 - **Current behaviour:** Sentinel decode returns a status without populating the value. Encode
-  has no sentinel-valued member representation; a partially unknown compound loses its known
-  fields at this API boundary.
+  accepts that same status and writes the YAML sentinel from the generated table. A partially
+  unknown compound still loses its known fields at this API boundary.
 - **Source:** [ADR-013](decisions.md) specifies sentinel-as-error behaviour. The YAML defines
   the special values, including an unknown year in Date of Birth.
 - **Resolution evidence:** An approved value/API representation derived from the declared

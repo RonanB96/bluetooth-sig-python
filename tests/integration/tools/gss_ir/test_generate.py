@@ -404,7 +404,12 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "@param[in] input Characteristic data to decode." in header
     assert "@param[in] context Reserved; may be NULL." in header
     assert "@param[out] value Decoded value." in header
+    assert (
+        "@param[in] status @ref BTSIG_OK to encode the typed value, or a sentinel status declared by the schema."
+        in header
+    )
     assert "@param[in] value Value to encode." in header
+    assert "btsig_status status, const btsig_temperature* value" in header
     assert "@param[out] out Buffer receiving characteristic data." in header
     assert "@param[in] out_size Buffer capacity in bytes." in header
     assert "@param[out] written Number of bytes written on success." in header

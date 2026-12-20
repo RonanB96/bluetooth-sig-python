@@ -47,14 +47,23 @@ btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor
     return codec_decode_fields(descriptor, input, &measured, output);
 }
 
-static btsig_error encode_value(const btsig_characteristic_descriptor* descriptor, const void* value, size_t value_size,
-                                uint8_t* out, size_t out_size, size_t* written, bool write) {
+static bool encode_status_supported(btsig_status status) {
+    return status == BTSIG_OK || status == BTSIG_NOT_KNOWN || status == BTSIG_NOT_VALID ||
+           status == BTSIG_NOT_CONFIGURED;
+}
+
+static btsig_error encode_value(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                                const void* value, size_t value_size, uint8_t* out, size_t out_size, size_t* written,
+                                bool write) {
     const btsig_bytes buffer = {out, out_size};
     // A rejected call has not written `out`, so the span stays empty.
-    if (descriptor == NULL || value == NULL || written == NULL || (out == NULL && out_size != 0)) {
+    if (descriptor == NULL || written == NULL || (out == NULL && out_size != 0) || !encode_status_supported(status)) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
     }
-    if (value_size < descriptor->layout.size) {
+    if (status == BTSIG_OK && value == NULL) {
+        return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
+    }
+    if (value != NULL && value_size < descriptor->layout.size) {
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, NULL, buffer);
     }
     MeasuredWire measured = {0};
@@ -74,7 +83,7 @@ static btsig_error encode_value(const btsig_characteristic_descriptor* descripto
     }
     const CodecSink sink = {out, out_size, write};
     size_t produced = 0;
-    const btsig_error encoded = codec_encode_fields(descriptor, value, &sink, &measured, &produced);
+    const btsig_error encoded = codec_encode_fields(descriptor, status, value, &sink, &measured, &produced);
     if (encoded.status == BTSIG_OK) {
         if (measured.arrays && produced > ATT_MAX_VALUE_OCTETS) {
             return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, buffer);
@@ -84,8 +93,8 @@ static btsig_error encode_value(const btsig_characteristic_descriptor* descripto
     return encoded;
 }
 
-btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, const void* value, size_t value_size,
-                               uint8_t* out, size_t out_size, size_t* written) {
+btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                               const void* value, size_t value_size, uint8_t* out, size_t out_size, size_t* written) {
     if (written != NULL && descriptor != NULL && descriptor->tables.fields != NULL) {
         for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
             btsig_field_descriptor field;
@@ -95,12 +104,12 @@ btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor
             }
             size_t checked_size = 0;
             const btsig_error checked =
-                encode_value(descriptor, value, value_size, out, out_size, &checked_size, false);
+                encode_value(descriptor, status, value, value_size, out, out_size, &checked_size, false);
             if (checked.status != BTSIG_OK) {
                 return checked;
             }
             break;
         }
     }
-    return encode_value(descriptor, value, value_size, out, out_size, written, true);
+    return encode_value(descriptor, status, value, value_size, out, out_size, written, true);
 }

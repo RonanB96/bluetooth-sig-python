@@ -8,7 +8,8 @@ checks include:
 - argument and destination/source size validation;
 - expected wire length and dynamic optional-field offsets;
 - integer, scaled and real conversion;
-- range, sentinel and allowed-value checks;
+- range, sentinel and allowed-value checks, including encode of a declared sentinel status from
+  the same generated sentinel table that decode uses;
 - UTF-8 or array capacity;
 - UUID, UTF-8 and byte-tail copying.
 

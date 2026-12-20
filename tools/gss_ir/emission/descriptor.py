@@ -322,11 +322,12 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
         "}",
         "",
         f"btsig_error {encode}(",
+        "    btsig_status status,",
         f"    const {struct_name}* value,",
         "    uint8_t* out,",
         "    size_t out_size,",
         "    size_t* written) {",
-        f"    return btsig_codec_encode({descriptor}, value, sizeof(*value), out, out_size, written);",
+        f"    return btsig_codec_encode({descriptor}, status, value, sizeof(*value), out, out_size, written);",
         "}",
         "",
     ]

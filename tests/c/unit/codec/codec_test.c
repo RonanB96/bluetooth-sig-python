@@ -43,12 +43,13 @@ static void test_encode_preserves_written_on_failure(void** state) {
     codec_fakes_reset();
     codec_fakes_set_queued_byte(42);
     prepare_descriptor(&descriptor, &row);
-    btsig_test_assert_error(btsig_codec_encode(&descriptor, &value, sizeof value, &output, 1, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_codec_encode(&descriptor, BTSIG_OK, &value, sizeof value, &output, 1, &written),
+                            BTSIG_OK);
     assert_int_equal(output, 42);
     assert_int_equal(written, 1);
     assert_int_equal(codec_fakes_nonwriting_encodes(), 1);
     written = 77;
-    btsig_test_assert_error(btsig_codec_encode(&descriptor, &value, sizeof value, &output, 0, &written),
+    btsig_test_assert_error(btsig_codec_encode(&descriptor, BTSIG_OK, &value, sizeof value, &output, 0, &written),
                             BTSIG_BUFFER_TOO_SMALL);
     assert_int_equal(written, 77);
 }
@@ -63,7 +64,7 @@ static void test_invalid_arguments_and_destination_sizes(void** state) {
                             BTSIG_INVALID_ARGUMENT);
     btsig_test_assert_error(btsig_codec_decode(&descriptor, (btsig_bytes){NULL, 0}, NULL, &value, 0),
                             BTSIG_BUFFER_TOO_SMALL);
-    btsig_test_assert_error(btsig_codec_encode(&descriptor, &value, sizeof value, NULL, 0, NULL),
+    btsig_test_assert_error(btsig_codec_encode(&descriptor, BTSIG_OK, &value, sizeof value, NULL, 0, NULL),
                             BTSIG_INVALID_ARGUMENT);
 }
 

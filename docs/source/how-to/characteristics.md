@@ -35,12 +35,15 @@ populate. The error can contain a field name and the relevant consumed spans.
 ```c
 size_t written = 0;
 btsig_error error = btsig_encode_temperature(
+    BTSIG_OK,
     &value,
     output,
     output_size,
     &written);
 ```
 
+Pass `BTSIG_OK` to encode the typed measurement. Pass a sentinel status that the schema declares,
+such as `BTSIG_NOT_KNOWN`, to write that sentinel. A status the schema does not declare fails.
 Discard the output on failure. `written` is meaningful only after success.
 
 ## Descriptor API
