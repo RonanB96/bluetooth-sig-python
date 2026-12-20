@@ -13,6 +13,7 @@ The public API is C11. The main integration target is `btsig::btsig`.
 | `btsig/advertising/parsed.h` | Bounded parsed advertisement |
 | `btsig/advertising/builder.h` | Allocation-free AD builder |
 | `btsig/assigned_numbers/assigned_numbers.h` | Company, service and Appearance names |
+| `btsig/service_membership/service_membership.h` | Service UUID membership helper |
 | `btsig/types/status.h` | Byte spans, context, errors and statuses |
 | `btsig/types/uuid.h` | 16/32/128-bit Bluetooth UUID values |
 

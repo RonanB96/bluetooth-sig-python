@@ -5,7 +5,8 @@ The public API is split by purpose:
 - generated characteristic functions provide the type-checked boundary for one selected schema;
 - the descriptor codec exposes the common implementation to generic tooling;
 - Advertising Data functions separate LTV framing, payload translation and construction;
-- assigned-number functions resolve display names.
+- assigned-number functions resolve display names;
+- the membership helper checks a service UUID and characteristic UUID against generated tables.
 
 The exact headers, function names and status values are in the
 [C API reference](../api/index.md). Task-oriented calls are documented in the

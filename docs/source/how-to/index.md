@@ -9,8 +9,8 @@
 | Run the C and build-tool checks | [Testing](testing.md) |
 | Contribute changes | [Repository contribution guide](https://github.com/RonanB96/bluetooth-sig-python/blob/main/CONTRIBUTING.md) |
 
-Service membership, profiles, connection management and controller operation are not current
-library features.
+Profiles, connection management and controller operation are not current library features.
+Service membership checks use the generated helper.
 
 ```{toctree}
 :maxdepth: 1

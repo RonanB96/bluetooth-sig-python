@@ -17,6 +17,7 @@ generated/
   ad/            generated AD payload codecs and registry
   assigned_numbers/ generated company, service and Appearance name lookup
   enumerations/  generated shared enumerations
+  service_membership/ generated service UUID rows, membership tables and helper
 ```
 
 Generated files must not be hand-edited.

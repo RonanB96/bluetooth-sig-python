@@ -11,7 +11,8 @@ The C runtime does not read YAML. `bluetooth_sig/` is a read-only build-time sub
 | `assigned_numbers/core/ad_types.yaml` | AD assigned types and identifiers |
 | `company_identifiers/*.yaml` | Generated company name lookup |
 | `assigned_numbers/core/appearance_values.yaml` | Generated Appearance name lookup |
-| `assigned_numbers/profiles_and_services/**/*permitted_characteristics.yaml` | Source exists; service membership output is not generated |
+| `assigned_numbers/profiles_and_services/**/*permitted_characteristics.yaml` | Generated permitted-characteristic membership tables |
+| Battery Service 1.1 Table 3.1 | Generated Battery Service membership list; Battery Service has no permitted-characteristics YAML |
 | `assigned_numbers/uuids/service_class.yaml` | SDP class IDs; not a GATT service table |
 
 `tools/gss_ir/sources/` is the only production source-reader boundary. Normalisation writes
@@ -40,6 +41,7 @@ existence of an assigned UUID alone.
 
 ## Assigned names versus service schemas
 
-`btsig/assigned_numbers/assigned_numbers.h` exposes name lookup from generated tables. This is
-different from generating a GATT service schema, required/optional membership or profile-specific
-behaviour. The latter remains incomplete.
+`btsig/assigned_numbers/assigned_numbers.h` exposes name lookup from generated tables.
+`btsig/service_membership/service_membership.h` checks a service UUID and characteristic UUID
+against generated membership tables. Those tables contain only identifiers present in the source
+lists. They do not add mandatory or optional flags.

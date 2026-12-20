@@ -42,7 +42,7 @@ add_subdirectory(modules)
 # btsig/generated is regenerated and ignored by Git. An empty enabled-name list
 # is a successful configure: every characteristic symbol can be n.
 btsig_add_characteristics(btsig "${CMAKE_CURRENT_SOURCE_DIR}/generated" NAMES_OUT btsig_generated_names)
-foreach(btsig_generated_api IN ITEMS ad assigned_numbers enumerations)
+foreach(btsig_generated_api IN ITEMS ad assigned_numbers enumerations service_membership)
     btsig_add_generated_api("${CMAKE_CURRENT_SOURCE_DIR}/generated" "${btsig_generated_api}")
 endforeach()
 file(GLOB btsig_characteristic_kconfigs CONFIGURE_DEPENDS

@@ -1,0 +1,17 @@
+# Battery Service Specification v1.1, Table 3.1 characteristic names.
+# Source: Battery Service 1.1, section 3, Table 3.1.
+# Requirement, property, and security columns are omitted. The membership list
+# contains only the characteristic names from that table. The Characteristic
+# Presentation Format row is a descriptor and is not listed.
+Battery Level
+Battery Level Status
+Estimated Service Date
+Battery Critical Status
+Battery Energy Status
+Battery Time Status
+Battery Health Status
+Battery Health Information
+Battery Information
+Manufacturer Name String
+Model Number String
+Serial Number String

@@ -9,10 +9,16 @@ from .assigned_number import (
     read_assigned_entries,
     read_company_identifiers,
 )
+from .battery_service import battery_service_table_path, read_battery_service_table_3_1_names
 from .characteristic_uuids import read_characteristic_records, read_characteristic_uuids
 from .dp import DeviceProperty, read_device_properties
 from .errors import GssSourceError
 from .gss import STRUCT_TYPE, GssCharacteristic, GssField, GssValueTable, read_characteristic
+from .permitted_characteristics import (
+    PermittedCharacteristics,
+    iter_permitted_characteristics_paths,
+    read_permitted_characteristics,
+)
 from .unit_uuids import read_unit_uuids
 
 __all__ = [
@@ -25,15 +31,20 @@ __all__ = [
     "GssField",
     "GssSourceError",
     "GssValueTable",
+    "PermittedCharacteristics",
     "STRUCT_TYPE",
+    "battery_service_table_path",
+    "iter_permitted_characteristics_paths",
     "read_ad_type",
     "read_ad_types",
     "read_appearance_values",
     "read_assigned_entries",
+    "read_battery_service_table_3_1_names",
     "read_characteristic",
     "read_characteristic_records",
     "read_characteristic_uuids",
     "read_company_identifiers",
     "read_device_properties",
+    "read_permitted_characteristics",
     "read_unit_uuids",
 ]

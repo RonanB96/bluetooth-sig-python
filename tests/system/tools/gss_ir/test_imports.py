@@ -12,13 +12,20 @@ _CONTRACT = ("tools.gss_ir", "tools.gss_ir.v1")
 _SOURCES = ("tools.gss_ir.sources",)
 _NORMALISER = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.normalise")
 _ASSIGNED_NUMBERS = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.assigned_numbers")
+_SERVICE_MEMBERSHIP = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.service_membership")
 _GENERATOR = ("tools.gss_ir", "tools.gss_ir.v1", "tools.gss_ir.normalise", "tools.gss_ir.sources")
-_EMITTER = ("tools.gss_ir", "tools.gss_ir.v1", "tools.gss_ir.assigned_numbers")
+_EMITTER = (
+    "tools.gss_ir",
+    "tools.gss_ir.v1",
+    "tools.gss_ir.assigned_numbers",
+    "tools.gss_ir.service_membership",
+)
 _KCONFIG = ("kconfiglib",)
 _ROLE_PREFIXES = {
     "sources": _SOURCES,
     "normaliser": _NORMALISER,
     "assigned_numbers": _ASSIGNED_NUMBERS,
+    "service_membership": _SERVICE_MEMBERSHIP,
     "generator": _GENERATOR,
     "emitter": _EMITTER,
     "kconfig": _KCONFIG,
@@ -27,6 +34,7 @@ _ROLE_EXTERNAL = {
     "sources": ("yaml",),
     "contract": ("msgspec",),
     "assigned_numbers": ("msgspec",),
+    "service_membership": ("msgspec",),
 }
 
 
@@ -49,6 +57,8 @@ def _role(path: Path) -> str:
         return "normaliser"
     if relative.startswith("tools/gss_ir/assigned_numbers/"):
         return "assigned_numbers"
+    if relative.startswith("tools/gss_ir/service_membership/"):
+        return "service_membership"
     if relative.endswith("/generate.py") or relative.endswith("/enum_types.py"):
         return "generator"
     if relative.endswith("/emit_cpp.py") or relative.startswith("tools/gss_ir/emission/"):

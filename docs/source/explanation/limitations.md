@@ -14,8 +14,9 @@
   `generated/classification.json` and `generated/errors.json`.
 - Advertising Data payload coverage is partial. The coverage reference lists generated assigned
   types.
-- Service UUID name lookup exists, but GATT service membership and
-  `permitted_characteristics` tables are not generated.
+- GATT service UUID rows and permitted-characteristic membership tables are generated.
+  The membership helper accepts a service UUID and characteristic UUID only when those
+  tables permit the pair.
 - There is no public characteristic codec lookup by UUID.
 
 Run the generator before relying on numeric totals in a branch that may have changed the corpus.
