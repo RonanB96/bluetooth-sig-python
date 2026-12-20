@@ -1,73 +1,56 @@
-name: Formatting and Static Analysis
+name: Pre-commit
 
 on:
   push:
-    branches: [ main, v2_dev ]
+    branches: [main, v2_dev]
   pull_request:
-    branches: [ main, v2_dev ]
+    branches: [main, v2_dev]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  ruff-format:
-    name: Ruff formatting
+  pre-commit:
+    name: pre-commit
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
 
     steps:
-    - name: 'Checkout Code'
-      uses: actions/checkout@v6
-      with:
-        submodules: recursive
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
 
-    - name: 'Set up Python 3.12'
-      uses: actions/setup-python@v6
-      with:
-        python-version: "3.12"
-        cache: 'pip'
-        cache-dependency-path: 'pyproject.toml'
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
-    - name: 'Install Python dependencies'
-      run: |
-        python -m pip install --upgrade pip
-        pip install --group dev
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build clang-tidy-18 shellcheck python3-venv
+          sudo ln -sf /usr/bin/clang-tidy-18 /usr/bin/clang-tidy
 
-    - name: 'Check Ruff formatting'
-      run: ./scripts/format.sh --check
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install --group dev
 
-  static-analysis:
-    name: 'Ruff linting, mypy and ShellCheck'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
+      - name: Generate characteristic sources
+        run: |
+          .venv/bin/python -m tools.gss_ir.generate tools/gss_ir/characteristics.json
+          .venv/bin/python -m tools.gss_ir.emit_cpp tools/gss_ir/characteristics.json
 
-    steps:
-    - name: 'Checkout Code'
-      uses: actions/checkout@v6
-      with:
-        submodules: recursive
+      - name: Configure the library for clang-tidy
+        run: cmake -S btsig -B btsig/build -G Ninja
 
-    - name: 'Set up Python 3.12'
-      uses: actions/setup-python@v6
-      with:
-        python-version: "3.12"
-        cache: 'pip'
-        cache-dependency-path: 'pyproject.toml'
-
-    - name: 'Install system dependencies'
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y shellcheck
-
-    - name: 'Install Python dependencies'
-      run: |
-        python -m pip install --upgrade pip
-        pip install --group dev
-
-    - name: 'Run Ruff, mypy and ShellCheck'
-      run: ./scripts/lint.sh --all
+      - name: Run pre-commit
+        run: .venv/bin/pre-commit run --all-files --show-diff-on-failure

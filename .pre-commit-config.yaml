@@ -47,7 +47,9 @@ repos:
     rev: v0.15.22
     hooks:
       - id: ruff-check
+        exclude: ^archived/
       - id: ruff-format
+        exclude: ^archived/
 
   - repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v18.1.8
@@ -74,7 +76,7 @@ repos:
           - btsig
           - -l
           - cpp
-          - -C25
+          - -C15
           - -L100
           - -a8
           - -x

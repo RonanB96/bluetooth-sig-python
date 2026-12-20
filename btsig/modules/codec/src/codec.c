@@ -9,27 +9,40 @@ static bool decode_status_is_sentinel(btsig_status status) {
            status == BTSIG_OR_GREATER;
 }
 
-static btsig_error check_decode_length(btsig_bytes input, const MeasuredWire* measured) {
+static bool decode_call_valid(const btsig_characteristic_descriptor* descriptor, btsig_bytes input, const void* value) {
+    return descriptor != NULL && value != NULL && (input.data != NULL || input.size == 0);
+}
+
+static bool decode_fixed_length_ok(const MeasuredWire* measured, size_t size) {
+    return measured->utf8_tail || measured->uuid_tail || measured->optional || measured->arrays ||
+           size == measured->fixed_octets;
+}
+
+static bool decode_uuid_tail_ok(const MeasuredWire* measured, size_t size) {
+    if (!measured->uuid_tail) {
+        return true;
+    }
+    const size_t tail = size - measured->fixed_octets;
+    return tail == BTSIG_UUID16_OCTETS || tail == BTSIG_UUID128_OCTETS;
+}
+
+static btsig_error decode_length_valid(const MeasuredWire* measured, btsig_bytes input) {
     if (input.size < measured->fixed_octets) {
         return codec_make_error(BTSIG_INSUFFICIENT_DATA, NULL, input);
     }
     if (measured->arrays && input.size > ATT_MAX_VALUE_OCTETS) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
-    if (!measured->utf8_tail && !measured->uuid_tail && !measured->optional && !measured->arrays &&
-        input.size != measured->fixed_octets) {
+    if (!decode_fixed_length_ok(measured, input.size)) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
     if (measured->utf8_tail && input.size - measured->fixed_octets > measured->utf8_capacity) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
-    if (measured->uuid_tail) {
-        const size_t tail = input.size - measured->fixed_octets;
-        if (tail != BTSIG_UUID16_OCTETS && tail != BTSIG_UUID128_OCTETS) {
-            return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
-        }
+    if (!decode_uuid_tail_ok(measured, input.size)) {
+        return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
-    return codec_accept(input);
+    return codec_make_error(BTSIG_OK, NULL, input);
 }
 
 static bool decode_should_store(btsig_status status, uint16_t field_count) {
@@ -39,7 +52,7 @@ static bool decode_should_store(btsig_status status, uint16_t field_count) {
 btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
                                const btsig_context* context, void* value, size_t value_size) {
     (void)context;
-    if (descriptor == NULL || value == NULL || (input.data == NULL && input.size != 0)) {
+    if (!decode_call_valid(descriptor, input, value)) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, input);
     }
     if (value_size < descriptor->layout.size) {
@@ -50,7 +63,7 @@ btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor
     if (measured_error.status != BTSIG_OK) {
         return codec_annotate(measured_error, NULL, input);
     }
-    const btsig_error length_error = check_decode_length(input, &measured);
+    const btsig_error length_error = decode_length_valid(&measured, input);
     if (length_error.status != BTSIG_OK) {
         return length_error;
     }
@@ -69,6 +82,19 @@ btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor
 static bool encode_status_supported(btsig_status status) {
     return status == BTSIG_OK || status == BTSIG_NOT_KNOWN || status == BTSIG_NOT_VALID ||
            status == BTSIG_NOT_CONFIGURED || status == BTSIG_OR_GREATER;
+}
+
+static btsig_error encode_value_bit_packed(uint8_t* out, size_t out_size, const MeasuredWire* measured, bool write,
+                                           btsig_bytes buffer) {
+    if (out_size < measured->fixed_octets) {
+        return codec_make_error(BTSIG_BUFFER_TOO_SMALL, NULL, buffer);
+    }
+    // write_bits only sets bits that are present, so the caller's bytes start clear.
+    // A zero-octet value is a null output with out_size 0, and memset rejects that pointer.
+    if (write && measured->fixed_octets != 0) {
+        memset(out, 0, measured->fixed_octets);
+    }
+    return codec_accept(buffer);
 }
 
 static btsig_error encode_value(const btsig_characteristic_descriptor* descriptor, btsig_status status,
@@ -91,13 +117,9 @@ static btsig_error encode_value(const btsig_characteristic_descriptor* descripto
         return codec_annotate(measured_error, NULL, buffer);
     }
     if (measured.bit_packed) {
-        if (out_size < measured.fixed_octets) {
-            return codec_make_error(BTSIG_BUFFER_TOO_SMALL, NULL, buffer);
-        }
-        // write_bits only sets bits that are present, so the caller's bytes start clear.
-        // A zero-octet value is a null output with out_size 0, and memset rejects that pointer.
-        if (write && measured.fixed_octets != 0) {
-            memset(out, 0, measured.fixed_octets);
+        const btsig_error prepared = encode_value_bit_packed(out, out_size, &measured, write, buffer);
+        if (prepared.status != BTSIG_OK) {
+            return prepared;
         }
     }
     const CodecSink sink = {out, out_size, write};

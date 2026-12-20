@@ -25,37 +25,32 @@ bool btsig_wire_is_signed(uint8_t wire) {
 }
 
 size_t btsig_wire_width(uint8_t wire) {
-    switch (wire) {
-    case BTSIG_WIRE_UINT8:
-    case BTSIG_WIRE_SINT8:
-    case BTSIG_WIRE_BOOLEAN8:
-        return 1;
-    case BTSIG_WIRE_UINT16:
-    case BTSIG_WIRE_SINT16:
-    case BTSIG_WIRE_BOOLEAN16:
-    case BTSIG_WIRE_MEDFLOAT16:
-        return 2;
-    case BTSIG_WIRE_UINT24:
-    case BTSIG_WIRE_SINT24:
-    case BTSIG_WIRE_BOOLEAN24:
-        return 3;
-    case BTSIG_WIRE_UINT32:
-    case BTSIG_WIRE_SINT32:
-    case BTSIG_WIRE_BOOLEAN32:
-    case BTSIG_WIRE_MEDFLOAT32:
-    case BTSIG_WIRE_FLOAT32:
-        return 4;
-    case BTSIG_WIRE_UINT48:
-        return uint48_octets;
-    case BTSIG_WIRE_UINT64:
-        return uint64_octets;
-    case BTSIG_WIRE_UINT128:
-        return BTSIG_UINT128_OCTETS;
-    case BTSIG_WIRE_SIGNED_MAGNITUDE32:
-        return 4;
-    default:
+    // Indexed by btsig_wire_type. UTF-8, UUID and sub-byte types have no fixed word width.
+    static const uint8_t widths[] = {
+        [BTSIG_WIRE_UINT8] = 1,
+        [BTSIG_WIRE_UINT16] = 2,
+        [BTSIG_WIRE_UINT24] = 3,
+        [BTSIG_WIRE_UINT32] = 4,
+        [BTSIG_WIRE_UINT48] = uint48_octets,
+        [BTSIG_WIRE_UINT64] = uint64_octets,
+        [BTSIG_WIRE_UINT128] = BTSIG_UINT128_OCTETS,
+        [BTSIG_WIRE_SIGNED_MAGNITUDE32] = 4,
+        [BTSIG_WIRE_SINT8] = 1,
+        [BTSIG_WIRE_SINT16] = 2,
+        [BTSIG_WIRE_SINT24] = 3,
+        [BTSIG_WIRE_SINT32] = 4,
+        [BTSIG_WIRE_BOOLEAN8] = 1,
+        [BTSIG_WIRE_BOOLEAN16] = 2,
+        [BTSIG_WIRE_BOOLEAN24] = 3,
+        [BTSIG_WIRE_BOOLEAN32] = 4,
+        [BTSIG_WIRE_MEDFLOAT16] = 2,
+        [BTSIG_WIRE_MEDFLOAT32] = 4,
+        [BTSIG_WIRE_FLOAT32] = 4,
+    };
+    if (wire >= (uint8_t)(sizeof widths / sizeof widths[0])) {
         return 0;
     }
+    return widths[wire];
 }
 
 bool btsig_wire_is_real(uint8_t wire) {

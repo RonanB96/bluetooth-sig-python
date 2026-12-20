@@ -75,10 +75,58 @@ static btsig_error preflight(btsig_bytes payload, size_t entry_capacity, void* s
     }
 }
 
+static bool parse_args_valid(btsig_bytes payload, const btsig_ad_decoded_entry* entries, size_t entry_capacity,
+                             const void* scratch, size_t scratch_size, const size_t* entry_count) {
+    if (entry_count == NULL || invalid_span(payload.data, payload.size)) {
+        return false;
+    }
+    if (entries == NULL && entry_capacity != 0) {
+        return false;
+    }
+    return scratch != NULL || scratch_size == 0;
+}
+
+static btsig_error clear_scratch(void* scratch, size_t scratch_used) {
+    if (scratch_used == 0) {
+        return btsig_error_from_status(BTSIG_OK);
+    }
+    if (scratch == NULL) {
+        return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
+    }
+    memset(scratch, 0, scratch_used);
+    return btsig_error_from_status(BTSIG_OK);
+}
+
+static btsig_error decode_parsed_entry(btsig_ad_iterator* iterator, const btsig_context* context,
+                                       btsig_ad_decoded_entry* entry, scratch_cursor* cursor) {
+    btsig_ad_structure structure = {0};
+    bool found = false;
+    btsig_error error = btsig_ad_iter_next(iterator, &structure, &found);
+    if (error.status != BTSIG_OK || !found) {
+        return error.status == BTSIG_OK ? btsig_error_from_status(BTSIG_INVALID_ARGUMENT) : error;
+    }
+    entry->type = structure.type;
+    entry->raw = structure.data;
+    entry->descriptor = btsig_ad_type_descriptor(structure.type);
+    entry->value = NULL;
+    entry->value_size = 0;
+    entry->error = btsig_error_from_status(BTSIG_OK);
+    if (entry->descriptor == NULL) {
+        entry->error = btsig_error_from_status(BTSIG_UNKNOWN_AD_TYPE);
+        return btsig_error_from_status(BTSIG_OK);
+    }
+    entry->value_size = entry->descriptor->layout.size;
+    error = reserve_typed_value(cursor, entry->value_size, &entry->value);
+    if (error.status != BTSIG_OK) {
+        return error;
+    }
+    entry->error = btsig_codec_decode(entry->descriptor, entry->raw, context, entry->value, entry->value_size);
+    return btsig_error_from_status(BTSIG_OK);
+}
+
 btsig_error btsig_ad_parse_payload(btsig_bytes payload, const btsig_context* context, btsig_ad_decoded_entry* entries,
                                    size_t entry_capacity, void* scratch, size_t scratch_size, size_t* entry_count) {
-    if (entry_count == NULL || invalid_span(payload.data, payload.size) || (entries == NULL && entry_capacity != 0) ||
-        (scratch == NULL && scratch_size != 0)) {
+    if (!parse_args_valid(payload, entries, entry_capacity, scratch, scratch_size, entry_count)) {
         return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }
     if (entry_capacity > SIZE_MAX / sizeof(*entries)) {
@@ -90,11 +138,9 @@ btsig_error btsig_ad_parse_payload(btsig_bytes payload, const btsig_context* con
     if (error.status != BTSIG_OK) {
         return error;
     }
-    if (scratch_used != 0) {
-        if (scratch == NULL) {
-            return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
-        }
-        memset(scratch, 0, scratch_used);
+    error = clear_scratch(scratch, scratch_used);
+    if (error.status != BTSIG_OK) {
+        return error;
     }
     scratch_cursor cursor = {(const uint8_t*)scratch, 0, scratch_size};
     btsig_ad_iterator iterator = {0};
@@ -103,29 +149,10 @@ btsig_error btsig_ad_parse_payload(btsig_bytes payload, const btsig_context* con
         return error;
     }
     for (size_t index = 0; index < count; ++index) {
-        btsig_ad_structure structure = {0};
-        bool found = false;
-        error = btsig_ad_iter_next(&iterator, &structure, &found);
-        if (error.status != BTSIG_OK || !found) {
-            return error.status == BTSIG_OK ? btsig_error_from_status(BTSIG_INVALID_ARGUMENT) : error;
-        }
-        btsig_ad_decoded_entry* entry = &entries[index];
-        entry->type = structure.type;
-        entry->raw = structure.data;
-        entry->descriptor = btsig_ad_type_descriptor(structure.type);
-        entry->value = NULL;
-        entry->value_size = 0;
-        entry->error = btsig_error_from_status(BTSIG_OK);
-        if (entry->descriptor == NULL) {
-            entry->error = btsig_error_from_status(BTSIG_UNKNOWN_AD_TYPE);
-            continue;
-        }
-        entry->value_size = entry->descriptor->layout.size;
-        error = reserve_typed_value(&cursor, entry->value_size, &entry->value);
+        error = decode_parsed_entry(&iterator, context, &entries[index], &cursor);
         if (error.status != BTSIG_OK) {
             return error;
         }
-        entry->error = btsig_codec_decode(entry->descriptor, entry->raw, context, entry->value, entry->value_size);
     }
     *entry_count = count;
     return btsig_error_from_status(BTSIG_OK);
