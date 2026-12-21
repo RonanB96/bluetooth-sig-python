@@ -9,7 +9,7 @@ static void test_concern_sizes_and_domains(void** state) {
     int64_t maximum = 2;
     (void)state;
     assert_int_equal(codec_concern_octets(0), 16);
-    assert_int_equal(codec_concern_octets(BTSIG_CONCERN_COUNT - 1), 5);
+    assert_int_equal(codec_concern_octets(BTSIG_CONCERN_COUNT - 1), 2);
     assert_int_equal(codec_concern_octets(BTSIG_CONCERN_COUNT), 0);
     assert_true(codec_wire_domain(BTSIG_WIRE_SINT8, 0, &minimum, &maximum));
     assert_int_equal(minimum, -128);

@@ -19,11 +19,15 @@ typedef struct EncodeInput {
     const uint8_t* base;
     const CodecSink* sink;
     const MeasuredWire* measured;
+    const btsig_context* context;
     btsig_status status;
     bool* wrote_sentinel;
 } EncodeInput;
 
 static btsig_error load_raw(const uint8_t* base, const btsig_field_descriptor* field, int64_t* raw) {
+    if (field->member.kind == BTSIG_VALUE_SCALAR) {
+        return codec_load_scalar(base, field, raw);
+    }
     if (btsig_wire_is_real(field->wire.type)) {
         double member = 0.0;
         memcpy(&member, base + field->member.offset, sizeof member);
@@ -287,7 +291,7 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
                                 const uint8_t* base, const CodecSink* sink, const MeasuredWire* measured,
                                 size_t* produced) {
     bool wrote_sentinel = false;
-    const EncodeInput in = {descriptor, base, sink, measured, status, &wrote_sentinel};
+    const EncodeInput in = {descriptor, base, sink, measured, measured->context, status, &wrote_sentinel};
     const btsig_bytes buffer = codec_sink_bytes(sink);
     EncodeCursor cursor = {0};
     const btsig_error declared = schema_declares_status(descriptor, status, buffer);
@@ -296,14 +300,17 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
     }
     for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
         btsig_field_descriptor field;
-        if (!codec_field_load(descriptor, index, &field)) {
+        if (!codec_field_load(descriptor, index, &field) ||
+            !codec_resolve_attached(&field, measured->context, &field)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, buffer);
         }
-        const FieldRefs refs = codec_field_refs(descriptor, &field);
+        const btsig_characteristic_descriptor* owner =
+            field.from_attached != 0 && measured->context != NULL ? measured->context->attached : descriptor;
+        const FieldRefs refs = codec_field_refs(owner, &field);
         if (!encode_refs_usable(descriptor, &field, &refs)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, refs.name, buffer);
         }
-        if (field.wire.bit_width != 0 || !codec_present(field.wire.presence, cursor.leading)) {
+        if (field.wire.bit_width != 0 || !codec_row_present(&field, cursor.leading)) {
             continue;
         }
         const btsig_error step = encode_field(&in, index, &field, &refs, &cursor);

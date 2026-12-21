@@ -10,7 +10,18 @@ from tools.gss_ir.v1 import WireType
 
 ROOT = Path(__file__).resolve().parents[4]
 # btsig_concern bit order in descriptor.h.
-CONCERN_NAMES = ("RANGE", "FLAGS_MASK", "SCALE", "UNIT", "SENTINELS", "ALLOWED", "UTF8", "SLICE", "ARRAY")
+CONCERN_NAMES = (
+    "RANGE",
+    "FLAGS_MASK",
+    "SCALE",
+    "UNIT",
+    "SENTINELS",
+    "ALLOWED",
+    "UTF8",
+    "SLICE",
+    "ARRAY",
+    "PRESENCE_CODES",
+)
 
 
 def test_codec_domain_equals_the_generator_domain(tmp_path: Path) -> None:

@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 #include "internal.h"
 
 FieldRefs codec_field_refs(const btsig_characteristic_descriptor* descriptor, const btsig_field_descriptor* field) {
@@ -53,6 +55,9 @@ btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
     if (meaning == BTSIG_SENTINEL_OR_GREATER) {
         return BTSIG_OR_GREATER;
     }
+    if (meaning == BTSIG_SENTINEL_NOT_AVAILABLE) {
+        return BTSIG_NOT_AVAILABLE;
+    }
     return BTSIG_INVALID_ARGUMENT;
 }
 
@@ -81,7 +86,21 @@ bool codec_status_to_sentinel_meaning(btsig_status status, btsig_sentinel_meanin
         *meaning = BTSIG_SENTINEL_OR_GREATER;
         return true;
     }
+    if (status == BTSIG_NOT_AVAILABLE) {
+        *meaning = BTSIG_SENTINEL_NOT_AVAILABLE;
+        return true;
+    }
     return false;
+}
+
+bool codec_row_present(const btsig_field_descriptor* field, int64_t leading_raw) {
+    if (field->presence_codes != 0) {
+        if (leading_raw < 0 || leading_raw > PRESENCE_CODE_MAX) {
+            return false;
+        }
+        return (field->presence_codes & (uint16_t)(1U << leading_raw)) != 0;
+    }
+    return codec_present(field->wire.presence, leading_raw);
 }
 
 static bool in_range(int64_t raw, const btsig_field_descriptor* field) {

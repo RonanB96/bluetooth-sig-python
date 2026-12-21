@@ -1,6 +1,8 @@
 #include "btsig/wire/subbyte.h"
 #include "btsig/wire/word.h"
 
+#include <stddef.h>
+
 #include "internal.h"
 
 // A gated row follows the leading field and is a fixed-width scalar the leading word can address.
@@ -126,7 +128,7 @@ static bool measure_scalar(const btsig_field_descriptor* field, MeasuredWire* me
     if (field_width == 0 || measured->fixed_octets > SIZE_MAX - field_width) {
         return false;
     }
-    if (field->wire.presence != BTSIG_PRESENT_ALWAYS) {
+    if (field->wire.presence != BTSIG_PRESENT_ALWAYS || field->presence_codes != 0) {
         measured->optional = true;
         return true;
     }
@@ -156,13 +158,48 @@ static bool measure_field(const btsig_characteristic_descriptor* descriptor, siz
     return measure_scalar(field, measured);
 }
 
-static bool measure_one_row(const btsig_characteristic_descriptor* descriptor, size_t index, MeasuredWire* measured,
-                            size_t* packed_bits, uint64_t* occupied) {
+bool codec_resolve_attached(const btsig_field_descriptor* field, const btsig_context* context,
+                            btsig_field_descriptor* resolved) {
+    btsig_field_descriptor attached = {0};
+    // Callers pass the same object as `field` and `resolved`. Snapshot GATT-local members first.
+    const uint16_t member_offset = field->member.offset;
+    const btsig_text_ref text = field->text;
+    const uint8_t presence = field->wire.presence;
+    const uint16_t presence_codes = field->presence_codes;
+    if (field->wire.type != BTSIG_WIRE_ATTACHED) {
+        *resolved = *field;
+        return true;
+    }
+    if (context == NULL || context->attached == NULL || context->attached->layout.field_count != 1) {
+        return false;
+    }
+    if (!codec_field_load(context->attached, 0, &attached) || attached.wire.bit_width != 0 ||
+        attached.wire.array_capacity != 0 || attached.wire.type == BTSIG_WIRE_UTF8 ||
+        attached.wire.type == BTSIG_WIRE_GATT_UUID || attached.wire.type == BTSIG_WIRE_ATTACHED) {
+        return false;
+    }
+    *resolved = attached;
+    resolved->member.kind = BTSIG_VALUE_SCALAR;
+    resolved->member.offset = member_offset;
+    resolved->text = text;
+    resolved->wire.presence = presence;
+    resolved->presence_codes = presence_codes;
+    resolved->scalar_kind = attached.member.kind;
+    resolved->from_attached = 1;
+    return btsig_wire_width(resolved->wire.type) != 0 || resolved->wire.type == BTSIG_WIRE_UINT128;
+}
+
+static bool measure_one_row(const btsig_characteristic_descriptor* descriptor, const btsig_context* context,
+                            size_t index, MeasuredWire* measured, size_t* packed_bits, uint64_t* occupied) {
     btsig_field_descriptor field;
     if (!codec_field_load(descriptor, index, &field)) {
         return false;
     }
-    if (field.wire.presence != BTSIG_PRESENT_ALWAYS && !gate_valid(descriptor, index, &field)) {
+    if (!codec_resolve_attached(&field, context, &field)) {
+        return false;
+    }
+    if (field.wire.presence != BTSIG_PRESENT_ALWAYS && field.presence_codes == 0 &&
+        !gate_valid(descriptor, index, &field)) {
         return false;
     }
     if (field.wire.bit_width != 0) {
@@ -172,11 +209,11 @@ static bool measure_one_row(const btsig_characteristic_descriptor* descriptor, s
     return measure_field(descriptor, index, &field, measured, packed_bits);
 }
 
-static bool measure_rows(const btsig_characteristic_descriptor* descriptor, MeasuredWire* measured,
-                         size_t* packed_bits) {
+static bool measure_rows(const btsig_characteristic_descriptor* descriptor, const btsig_context* context,
+                         MeasuredWire* measured, size_t* packed_bits) {
     uint64_t occupied = 0;
     for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
-        if (!measure_one_row(descriptor, index, measured, packed_bits, &occupied)) {
+        if (!measure_one_row(descriptor, context, index, measured, packed_bits, &occupied)) {
             return false;
         }
     }
@@ -198,14 +235,16 @@ static bool measure_complete(MeasuredWire* measured, size_t packed_bits) {
     return true;
 }
 
-btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, MeasuredWire* measured) {
+btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, const btsig_context* context,
+                               MeasuredWire* measured) {
     *measured = (MeasuredWire){0};
+    measured->context = context;
     const btsig_error invalid = codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
     if (descriptor->layout.field_count != 0 && descriptor->tables.fields == NULL) {
         return invalid;
     }
     size_t packed_bits = 0;
-    if (!measure_rows(descriptor, measured, &packed_bits) || !measure_complete(measured, packed_bits)) {
+    if (!measure_rows(descriptor, context, measured, &packed_bits) || !measure_complete(measured, packed_bits)) {
         return invalid;
     }
     return codec_make_error(BTSIG_OK, NULL, (btsig_bytes){0});

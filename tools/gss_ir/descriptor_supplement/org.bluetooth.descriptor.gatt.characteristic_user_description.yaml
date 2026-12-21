@@ -1,0 +1,13 @@
+# Source: Core Specification 6.3, Volume 3, Part G, Section 3.3.3.2, Table 3.9.
+descriptor:
+  identifier: org.bluetooth.descriptor.gatt.characteristic_user_description
+  name: Characteristic User Description
+  uuid: 0x2901
+  description: |-
+    UTF-8 string of variable size that is a user textual description of the characteristic value.
+  structure:
+    - field: Characteristic User Description
+      type: utf8s
+      size: variable
+      description: |-
+        Characteristic User Description UTF-8 String.

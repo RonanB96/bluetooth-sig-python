@@ -47,6 +47,8 @@ def _offset_token(offset: int) -> str:
 def _wire_token(wire: WireType) -> str:
     if wire in SUBBYTE_WIDTHS:
         return f"BTSIG_WIRE_PACKED_UINT({SUBBYTE_WIDTHS[wire]})"
+    if wire is WireType.ATTACHED_CHARACTERISTIC:
+        return "BTSIG_WIRE_ATTACHED"
     return f"BTSIG_WIRE_{wire.value.upper()}"
 
 
@@ -193,6 +195,11 @@ def _field_concerns(member: _Member, layout: _TableLayout, index: int) -> list[t
     if member.array:
         array = member.array
         concerns.append(("ARRAY", f"{array.minimum}, {array.capacity}, {int(array.count_prefixed)}"))
+    if member.presence_codes:
+        mask = 0
+        for code in member.presence_codes:
+            mask |= 1 << code
+        concerns.append(("PRESENCE_CODES", f"0x{mask:X}"))
     return concerns
 
 
@@ -208,6 +215,7 @@ def concern_data_octets(name: str) -> int:
         "UTF8": 2,
         "SLICE": 2,
         "ARRAY": 5,
+        "PRESENCE_CODES": 2,
     }
     return sizes[name]
 
@@ -243,7 +251,7 @@ def _concern_data_and_rows(item: _Characteristic, layout: _TableLayout) -> tuple
 
 
 def _presence_literal(presence: Presence | None) -> str:
-    if presence is None:
+    if presence is None or presence.codes:
         return "BTSIG_PRESENT_ALWAYS"
     macro = "BTSIG_PRESENT_IF_SET" if presence.when_set else "BTSIG_PRESENT_IF_CLEAR"
     return f"{macro}({presence.bit})"
@@ -265,7 +273,9 @@ def _descriptor_lines(item: _Characteristic, layout: _TableLayout, concern_data_
     advertising = item.ad_type is not None
     assigned = item.ad_type if advertising else item.uuid
     assert assigned is not None
-    descriptor_type = "btsig_schema_descriptor" if advertising or item.remainder else "btsig_characteristic_descriptor"
+    descriptor_type = (
+        "btsig_schema_descriptor" if advertising or item.remainder or item.gatt else "btsig_characteristic_descriptor"
+    )
     linkage = "static "
     return [
         f"{linkage}const {descriptor_type} {item.name}_descriptor = {{",
@@ -325,14 +335,30 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
         "",
         f"btsig_error {encode}(",
         f"    const {struct_name}* value,",
-        "    uint8_t* out,",
-        "    size_t out_size,",
-        "    size_t* written) {",
-        f"    return btsig_codec_encode({descriptor}, value, sizeof(*value), out, out_size, written);",
+        *(
+            ["    const btsig_context* context,", "    uint8_t* out,", "    size_t out_size,", "    size_t* written) {"]
+            if item.gatt and any(member.wire is WireType.ATTACHED_CHARACTERISTIC for member in item.members)
+            else ["    uint8_t* out,", "    size_t out_size,", "    size_t* written) {"]
+        ),
+        (
+            "    return btsig_codec_encode_with_context("
+            f"{descriptor}, context, value, sizeof(*value), out, out_size, written);"
+            if item.gatt and any(member.wire is WireType.ATTACHED_CHARACTERISTIC for member in item.members)
+            else f"    return btsig_codec_encode({descriptor}, value, sizeof(*value), out, out_size, written);"
+        ),
         "}",
         "",
     ]
-    if item.remainder:
+    if item.gatt:
+        lines.extend(
+            [
+                f"const btsig_schema_descriptor* btsig_gatt_descriptor_{item.name}(void) {{",
+                f"    return &{item.name}_descriptor;",
+                "}",
+                "",
+            ]
+        )
+    elif item.remainder:
         lines.extend(
             [
                 f"const btsig_schema_descriptor* btsig_service_data_remainder_descriptor_{item.name}(void) {{",
@@ -397,6 +423,8 @@ def _translation_unit(item: _Characteristic, command: str) -> str:
         include_root = "btsig/ad/"
     elif item.remainder:
         include_root = "btsig/service_data/"
+    elif item.gatt:
+        include_root = "btsig/descriptors/"
     else:
         include_root = "btsig/"
     body = [

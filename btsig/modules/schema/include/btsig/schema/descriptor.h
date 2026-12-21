@@ -41,6 +41,11 @@ typedef struct btsig_characteristic_descriptor {
 
 typedef btsig_characteristic_descriptor btsig_schema_descriptor;
 
+// Completes the incomplete type declared in status.h. Characteristic codecs ignore it.
+struct btsig_context {
+    const btsig_characteristic_descriptor* attached;
+};
+
 // Every descriptor is flash data, so padding costs once per field row and once per characteristic.
 // These bounds are the 64-bit sizes. A larger size means a member added padding; reorder it or update the bound.
 enum {

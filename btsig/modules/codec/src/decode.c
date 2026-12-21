@@ -1,3 +1,4 @@
+#include "btsig/types/scalar.h"
 #include "btsig/wire/subbyte.h"
 #include "btsig/wire/word.h"
 
@@ -17,6 +18,7 @@ typedef struct DecodeCursor {
 
 typedef struct DecodeInput {
     const btsig_characteristic_descriptor* descriptor;
+    const btsig_context* context;
     btsig_bytes bytes;
     uint8_t* output;
 } DecodeInput;
@@ -62,7 +64,7 @@ static btsig_error classify_raw(const DecodeInput* in, const btsig_field_descrip
 
 static btsig_error store_raw(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
                              int64_t raw) {
-    if (btsig_wire_is_real(field->wire.type)) {
+    if (btsig_wire_is_real(field->wire.type) && field->member.kind != BTSIG_VALUE_SCALAR) {
         double decoded = 0.0;
         const btsig_error error = btsig_wire_decode_real(field->wire.type, raw, &decoded);
         if (error.status != BTSIG_OK) {
@@ -70,6 +72,18 @@ static btsig_error store_raw(const DecodeInput* in, const btsig_field_descriptor
         }
         if (in->output != NULL) {
             memcpy(in->output + field->member.offset, &decoded, sizeof decoded);
+        }
+        return codec_accept(in->bytes);
+    }
+    if (btsig_wire_is_real(field->wire.type) && field->member.kind == BTSIG_VALUE_SCALAR) {
+        double decoded = 0.0;
+        const btsig_error error = btsig_wire_decode_real(field->wire.type, raw, &decoded);
+        if (error.status != BTSIG_OK) {
+            return codec_annotate(error, refs->name, in->bytes);
+        }
+        if (in->output != NULL) {
+            btsig_scalar_value stored = {.kind = BTSIG_VALUE_DOUBLE, .as = {.real = decoded}};
+            memcpy(in->output + field->member.offset, &stored, sizeof stored);
         }
         return codec_accept(in->bytes);
     }
@@ -168,19 +182,22 @@ static btsig_error decode_field(const DecodeInput* in, size_t index, const btsig
 
 btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
                                 const MeasuredWire* measured, uint8_t* output) {
-    const DecodeInput in = {descriptor, input, output};
+    const DecodeInput in = {descriptor, measured->context, input, output};
     DecodeCursor cursor = {0};
     btsig_error sentinel = codec_accept(input);
     for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
         btsig_field_descriptor field;
-        if (!codec_field_load(descriptor, index, &field)) {
+        if (!codec_field_load(descriptor, index, &field) ||
+            !codec_resolve_attached(&field, measured->context, &field)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, input);
         }
-        const FieldRefs refs = codec_field_refs(descriptor, &field);
+        const btsig_characteristic_descriptor* owner =
+            field.from_attached != 0 && measured->context != NULL ? measured->context->attached : descriptor;
+        const FieldRefs refs = codec_field_refs(owner, &field);
         if (!refs_usable(descriptor, &field, &refs)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, refs.name, input);
         }
-        if (!codec_present(field.wire.presence, cursor.leading)) {
+        if (!codec_row_present(&field, cursor.leading)) {
             continue;
         }
         const btsig_error step = decode_field(&in, index, &field, &refs, &cursor);

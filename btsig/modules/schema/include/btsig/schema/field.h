@@ -36,6 +36,8 @@ typedef enum btsig_wire_type {
     // A 16-bit or 128-bit UUID. The field is the rest of the value and is 2 or 16 octets long.
     BTSIG_WIRE_GATT_UUID,
     BTSIG_WIRE_UINT5,
+    // Format of the attached characteristic. Width is resolved from context at codec time.
+    BTSIG_WIRE_ATTACHED,
 } btsig_wire_type;
 
 // Packed unsigned scalar: the descriptor tag carries its width (1..7) in the low bits.
@@ -56,6 +58,7 @@ typedef enum btsig_sentinel_meaning {
     BTSIG_SENTINEL_NOT_VALID = 1,
     BTSIG_SENTINEL_NOT_CONFIGURED = 2,
     BTSIG_SENTINEL_OR_GREATER = 3,
+    BTSIG_SENTINEL_NOT_AVAILABLE = 4,
 } btsig_sentinel_meaning;
 
 typedef struct btsig_sentinel {
@@ -126,6 +129,11 @@ typedef struct btsig_field_descriptor {
     btsig_scale_spec scale;
     btsig_text_ref text;
     uint16_t unit_uuid;
+    // Mask of leading-field codes that present this row. Zero means the bit gate or always-present rule applies.
+    uint16_t presence_codes;
+    // Attached characteristic member kind when this row stores a scalar value.
+    btsig_value_kind scalar_kind;
+    uint8_t from_attached;
 } btsig_field_descriptor;
 
 #endif

@@ -28,6 +28,34 @@ def _factors(transform: Transform | None) -> tuple[int, int, int]:
     return (transform.coefficient, transform.decimal_exponent, transform.binary_exponent)
 
 
+_ATTACHED_SIZES = frozenset(
+    {
+        "n",
+        "0 to n",
+        "same as characteristic it is attached to",
+    }
+)
+
+
+def _attached_field(raw: GssField) -> ScalarField | Unsupported | None:
+    """Build a field whose format is the attached characteristic's single scalar."""
+    wire = parse_wire_type(raw.type_text)
+    if isinstance(wire, Unsupported) or wire is not WireType.ATTACHED_CHARACTERISTIC:
+        return None
+    name = parse_field_name(raw.field)
+    if isinstance(name, Unsupported):
+        return name
+    if raw.size.strip().casefold() not in _ATTACHED_SIZES:
+        return Unsupported(rule="fixed_size", detail=f"size {raw.size!r} is not an attached-characteristic size")
+    return ScalarField(
+        name=name,
+        wire_type=WireType.ATTACHED_CHARACTERISTIC,
+        minimum=0,
+        maximum=0,
+        description=raw.description,
+    )
+
+
 def _uuid_field(raw: GssField) -> ScalarField | Unsupported:
     name = parse_field_name(raw.field)
     if isinstance(name, Unsupported):

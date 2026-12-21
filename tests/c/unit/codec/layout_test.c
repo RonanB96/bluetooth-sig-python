@@ -12,7 +12,7 @@ static void test_measures_fixed_layout(void** state) {
     MeasuredWire measured;
     (void)state;
     btsig_test_init_descriptor(&descriptor, rows, 2, 4);
-    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_OK);
+    btsig_test_assert_error(codec_measure_wire(&descriptor, NULL, &measured), BTSIG_OK);
     assert_int_equal(measured.fixed_octets, 3);
     assert_false(measured.optional);
 }
@@ -26,7 +26,7 @@ static void test_measures_packed_layout(void** state) {
     MeasuredWire measured;
     (void)state;
     btsig_test_init_descriptor(&descriptor, rows, 2, 2);
-    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_OK);
+    btsig_test_assert_error(codec_measure_wire(&descriptor, NULL, &measured), BTSIG_OK);
     assert_true(measured.bit_packed);
     assert_int_equal(measured.fixed_octets, 1);
 }
@@ -44,12 +44,12 @@ static void test_fixed_array_precedes_another_field(void** state) {
     btsig_test_init_descriptor(&descriptor, rows, 2, 5);
     descriptor.tables.concern_data = fixed;
     descriptor.layout.concern_data_size = sizeof fixed;
-    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_OK);
+    btsig_test_assert_error(codec_measure_wire(&descriptor, NULL, &measured), BTSIG_OK);
     assert_int_equal(measured.fixed_octets, 3);
     assert_false(measured.arrays);
     descriptor.tables.concern_data = variable;
     descriptor.layout.concern_data_size = sizeof variable;
-    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_INVALID_ARGUMENT);
+    btsig_test_assert_error(codec_measure_wire(&descriptor, NULL, &measured), BTSIG_INVALID_ARGUMENT);
 }
 
 static void test_rejects_malformed_tail_and_missing_tables(void** state) {
@@ -59,7 +59,7 @@ static void test_rejects_malformed_tail_and_missing_tables(void** state) {
     (void)state;
     btsig_test_init_descriptor(&descriptor, &row, 1, 1);
     descriptor.tables.fields = NULL;
-    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_INVALID_ARGUMENT);
+    btsig_test_assert_error(codec_measure_wire(&descriptor, NULL, &measured), BTSIG_INVALID_ARGUMENT);
     descriptor.tables.fields = &row;
     row.wire_type = BTSIG_WIRE_UTF8;
     row.member_kind = BTSIG_VALUE_UTF8;
@@ -67,7 +67,7 @@ static void test_rejects_malformed_tail_and_missing_tables(void** state) {
     static const uint8_t zero_capacity[] = {BTSIG_CONCERN_DATA_UTF8(0)};
     descriptor.tables.concern_data = zero_capacity;
     descriptor.layout.concern_data_size = sizeof zero_capacity;
-    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_INVALID_ARGUMENT);
+    btsig_test_assert_error(codec_measure_wire(&descriptor, NULL, &measured), BTSIG_INVALID_ARGUMENT);
 }
 
 int main(void) {

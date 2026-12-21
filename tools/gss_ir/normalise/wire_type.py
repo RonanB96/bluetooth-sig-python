@@ -17,6 +17,8 @@ _WIRE_ALIASES: dict[str, WireType] = {
     "boolean[24]": WireType.BOOLEAN24,
     "boolean[32]": WireType.BOOLEAN32,
     "int16": WireType.SINT16,
+    "attached_characteristic": WireType.ATTACHED_CHARACTERISTIC,
+    "same as characteristic it is attached to": WireType.ATTACHED_CHARACTERISTIC,
 }
 _REAL_WIRE = frozenset({WireType.MEDFLOAT16, WireType.MEDFLOAT32, WireType.FLOAT32})
 _BOOLEAN_WIRE = frozenset({WireType.BOOLEAN8, WireType.BOOLEAN16, WireType.BOOLEAN24, WireType.BOOLEAN32})
@@ -46,9 +48,11 @@ def parse_wire_type(type_text: str) -> WireType | Unsupported:
         ``boolean``, ``boolean[N]``, and ``int16`` are stored under their IR names.
     """
     text = type_text.strip()
-    alias = _WIRE_ALIASES.get(text)
+    alias = _WIRE_ALIASES.get(text) or _WIRE_ALIASES.get(text.casefold())
     if alias is not None:
         return alias
+    if text.casefold() == WireType.ATTACHED_CHARACTERISTIC.value:
+        return WireType.ATTACHED_CHARACTERISTIC
     try:
         wire = WireType(text)
     except ValueError:
