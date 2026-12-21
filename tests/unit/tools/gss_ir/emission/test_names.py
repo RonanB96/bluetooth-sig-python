@@ -12,6 +12,9 @@ from tools.gss_ir.v1 import Enumerator, ScalarField, ValueSet, WireType
 
 def test_c_names_normalise_sig_groups_and_camel_case() -> None:
     assert _short_name("org.bluetooth.characteristic.gap.device-name") == "gap_device_name"
+    assert _short_name("org.bluetooth.service_data.environmental_sensing_service_data") == (
+        "environmental_sensing_service_data"
+    )
     assert _pascal("gap_device_name") == "GapDeviceName"
     assert _snake_pascal("GapDeviceName") == "gap_device_name"
     assert _enum_type("battery_level", "BatteryLevel") == "BatteryLevelValue"

@@ -1,0 +1,15 @@
+# Source: Environmental Sensing Profile 1.0.1, Table 3.2.
+# Core Specification Supplement 15 Part A 1.11 leaves the Service Data remainder
+# undefined. A UUID alone does not define a remainder.
+service_data:
+  identifier: org.bluetooth.service.environmental_sensing
+  name: Environmental Sensing
+  uuid: 0x181A
+  description: |-
+    Environmental Sensing Profile Service Data remainder.
+  structure:
+    - field: Change Index
+      type: uint16
+      size: "2"
+      description: |-
+        Two-octet pseudo-random number value.

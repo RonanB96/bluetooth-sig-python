@@ -13,6 +13,7 @@ def _short_name(identifier: str) -> str:
     return (
         identifier.removeprefix("org.bluetooth.characteristic.")
         .removeprefix("org.bluetooth.ad_type.")
+        .removeprefix("org.bluetooth.service_data.")
         .replace("-", "_")
         .replace(".", "_")
     )

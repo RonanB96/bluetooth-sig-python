@@ -224,7 +224,9 @@ separately authored source documents because the SIG assigned-number repository 
 all payload layouts.
 
 Controller reports, scanning state, PDU headers and cryptographic decryption are outside
-translation. Service Data keeps its UUID prefix and treats the remainder as opaque octets.
+translation. The Service Data AD type keeps its UUID prefix. A generated mapping
+types the remainder when retained text defines a complete remainder layout.
+Any other Service Data UUID leaves the remainder as opaque octets.
 
 ### Implemented evidence
 
@@ -241,7 +243,7 @@ translation. Service Data keeps its UUID prefix and treats the remainder as opaq
 - generated schemas for all assigned AD types;
 - profile-defined AD payloads;
 - characteristic-schema reuse inside AD layouts;
-- typed Service Data by service UUID;
+- typed Service Data remainders for every retained complete mapping;
 - broader assigned-number and user documentation coverage.
 
 ### Rejected alternatives

@@ -26,6 +26,7 @@
 #include "btsig/advertising/advertising.h"
 #include "btsig/advertising/parsed.h"
 #include "btsig/assigned_numbers/assigned_numbers.h"
+#include "btsig/service_data/service_data.h"
 
 #include <bluetooth/bluetooth.h>
 #include <bluetooth/hci.h>
@@ -140,6 +141,39 @@ static void print_uuid128_list(const btsig_uuid128* values, size_t count) {
     }
 }
 
+static void print_opaque_service_data(const uint8_t* data, size_t size) {
+    printf(", data =");
+    if (size != 0) {
+        printf(" ");
+        print_hex(data, size);
+    }
+}
+
+static void print_mapped_service_data(const btsig_uuid* uuid, const uint8_t* remainder, size_t remainder_size) {
+    const btsig_schema_descriptor* descriptor = NULL;
+    decode_scratch decoded = {0};
+    btsig_error lookup = btsig_service_data_remainder_descriptor(uuid, &descriptor);
+    btsig_error error = {0};
+    if (lookup.status == BTSIG_UNKNOWN_UUID) {
+        print_opaque_service_data(remainder, remainder_size);
+        return;
+    }
+    if (lookup.status != BTSIG_OK) {
+        printf(", remainder -> %s", status_name(lookup.status));
+        return;
+    }
+    if (descriptor == NULL || descriptor->layout.size > sizeof decoded.bytes) {
+        printf(", remainder -> %s", status_name(BTSIG_BUFFER_TOO_SMALL));
+        return;
+    }
+    error = btsig_decode_service_data_remainder(uuid, (btsig_bytes){remainder, remainder_size}, NULL, decoded.bytes,
+                                                descriptor->layout.size);
+    printf(", remainder -> %s", status_name(error.status));
+    if (error.status == BTSIG_OK) {
+        print_opaque_service_data(remainder, remainder_size);
+    }
+}
+
 static void print_service_data16(btsig_uuid16 uuid, const uint8_t* data, size_t size) {
     const btsig_uuid assigned = {.kind = BTSIG_UUID_KIND_16, .as = {.u16 = uuid}};
     const char* name = btsig_service_uuid_name(&assigned);
@@ -147,11 +181,7 @@ static void print_service_data16(btsig_uuid16 uuid, const uint8_t* data, size_t 
     if (name != NULL) {
         printf(" (%s)", name);
     }
-    printf(", data =");
-    if (size != 0) {
-        printf(" ");
-        print_hex(data, size);
-    }
+    print_mapped_service_data(&assigned, data, size);
 }
 
 static void print_service_data32(btsig_uuid32 uuid, const uint8_t* data, size_t size) {
@@ -161,11 +191,7 @@ static void print_service_data32(btsig_uuid32 uuid, const uint8_t* data, size_t 
     if (name != NULL) {
         printf(" (%s)", name);
     }
-    printf(", data =");
-    if (size != 0) {
-        printf(" ");
-        print_hex(data, size);
-    }
+    print_mapped_service_data(&assigned, data, size);
 }
 
 static void print_service_data128(const btsig_uuid128 uuid, const uint8_t* data, size_t size) {
@@ -177,11 +203,7 @@ static void print_service_data128(const btsig_uuid128 uuid, const uint8_t* data,
     if (name != NULL) {
         printf(" (%s)", name);
     }
-    printf(", data =");
-    if (size != 0) {
-        printf(" ");
-        print_hex(data, size);
-    }
+    print_mapped_service_data(&assigned, data, size);
 }
 
 static void print_decoded_value(const btsig_ad_decoded_entry* entry) {
