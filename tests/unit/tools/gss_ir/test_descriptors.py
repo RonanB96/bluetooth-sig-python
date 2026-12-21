@@ -222,6 +222,14 @@ def test_descriptor_emission_is_deterministic_and_table_driven(tmp_path: Path) -
     assert "notification" in cccd
     assert "btsig_scalar_value" in valid_range
     assert "btsig_gatt_descriptor_valid_range" in source
+    cmake = first["btsig/generated/descriptors/client_characteristic_configuration/CMakeLists.txt"].decode()
+    kconfig = first["btsig/generated/descriptors/client_characteristic_configuration/Kconfig"].decode()
+    index = first["btsig/generated/descriptors/Kconfig"].decode()
+    assert "CONFIG_BTSIG_DESC_CLIENT_CHARACTERISTIC_CONFIGURATION" in cmake
+    assert "config BTSIG_DESC_CLIENT_CHARACTERISTIC_CONFIGURATION" in kconfig
+    assert "default y" in kconfig
+    assert 'rsource "client_characteristic_configuration/Kconfig"' in index
+    assert "CONFIG_BTSIG_DESC_CLIENT_CHARACTERISTIC_CONFIGURATION" in source
 
 
 def test_second_complete_descriptor_emits_without_generator_change(tmp_path: Path) -> None:

@@ -1,0 +1,10 @@
+menuconfig BTSIG
+	bool "Bluetooth SIG schema codecs"
+	default n
+	help
+	  Build the btsig C11 schema encoder and decoder. The library
+	  links no Bluetooth stack.
+
+if BTSIG
+source "$(ZEPHYR_BTSIG_MODULE_DIR)/btsig/generated/Kconfig"
+endif

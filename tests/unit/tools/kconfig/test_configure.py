@@ -16,6 +16,10 @@ endif
 """
 
 _CHILD = """\
+rsource "example/Kconfig"
+"""
+
+_EXAMPLE = """\
 config BTSIG_CHAR_EXAMPLE
 	bool "Example"
 	default y
@@ -26,6 +30,7 @@ def test_configure_writes_default_then_applies_fragment(unit_files: FakeFileTree
     root = unit_files.root
     kconfig = unit_files.write("btsig/Kconfig", _ROOT)
     unit_files.write("btsig/generated/Kconfig", _CHILD)
+    unit_files.write("btsig/generated/example/Kconfig", _EXAMPLE)
     config = root / "build" / ".config"
     header = root / "build" / "autoconf.h"
     arguments = [str(kconfig), str(root), str(config), str(header)]

@@ -8,10 +8,12 @@ from pathlib import Path
 
 from tools.gss_ir.v1 import DocumentKind, IrDocument
 
+from .cmake import _descriptor_cmake
 from .descriptor import _translation_unit
 from .enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
 from .formatting import format_c_sources
 from .header import _c_header
+from .kconfig import _descriptor_kconfig, _descriptor_kconfig_index, _descriptor_kconfig_symbol
 from .layout import _layout
 from .model import EmitError, _Characteristic, _Member
 from .names import _enum_names
@@ -23,15 +25,14 @@ def _descriptor_layouts(documents: tuple[IrDocument, ...]) -> tuple[_Characteris
     return tuple(replace(_layout(document, enum_names, shared_enums), gatt=True) for document in documents)
 
 
-def _unit_cmake(name: str) -> str:
-    return (
-        f'target_sources(btsig PRIVATE "${{CMAKE_CURRENT_SOURCE_DIR}}/src/{name}.c")\n'
-        'target_include_directories(btsig PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")\n'
-    )
-
-
 def _root_cmake(items: tuple[_Characteristic, ...], *, enumerations: bool = False) -> str:
-    lines = ['target_include_directories(btsig PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")']
+    lines = [
+        'target_include_directories(btsig PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")',
+        "target_compile_definitions(btsig PRIVATE BTSIG_HOST_AUTOCONF=1)",
+        "if(NOT ZEPHYR_BASE)",
+        '    target_include_directories(btsig PRIVATE "${CMAKE_BINARY_DIR}/btsig")',
+        "endif()",
+    ]
     if enumerations:
         lines.append("add_subdirectory(enumerations)")
     lines.extend(f"add_subdirectory({item.name})" for item in items)
@@ -105,13 +106,24 @@ btsig_error btsig_encode_gatt_descriptor_sentinel(
 
 
 def _mapping_source(items: tuple[_Characteristic, ...], command: str) -> str:
-    includes = "\n".join(f'#include "btsig/descriptors/{item.name}.h"' for item in items)
-    entries = "\n".join(f"    {{0x{item.uuid:04X}, btsig_gatt_descriptor_{item.name}}}," for item in items)
+    include_lines: list[str] = []
+    entry_lines: list[str] = []
+    for item in items:
+        symbol = _descriptor_kconfig_symbol(item.name)
+        include_lines.append(f"#if !defined(BTSIG_HOST_AUTOCONF) || defined(CONFIG_{symbol})")
+        include_lines.append(f'#include "btsig/descriptors/{item.name}.h"')
+        include_lines.append("#endif")
+        entry_lines.append(f"#if !defined(BTSIG_HOST_AUTOCONF) || defined(CONFIG_{symbol})")
+        entry_lines.append(f"    {{0x{item.uuid:04X}, btsig_gatt_descriptor_{item.name}}},")
+        entry_lines.append("#endif")
+    includes = "\n".join(include_lines)
+    entries = "\n".join(entry_lines)
     table = (
         f"static const gatt_descriptor_row descriptor_rows[] = {{\n{entries}\n    {{0, NULL}},\n}};"
         if items
         else "static const gatt_descriptor_row descriptor_rows[] = {\n    {0, NULL},\n};"
     )
+    gated_includes = f"\n{includes}\n" if includes else "\n"
     return f"""{_banner(command)}#include "btsig/descriptors/descriptors.h"
 
 #include "btsig/codec/codec.h"
@@ -119,8 +131,10 @@ def _mapping_source(items: tuple[_Characteristic, ...], command: str) -> str:
 #include <stddef.h>
 #include <stdint.h>
 
-{includes}
-
+#if defined(BTSIG_HOST_AUTOCONF) && !defined(__ZEPHYR__)
+#include "autoconf.h"
+#endif
+{gated_includes}
 typedef struct gatt_descriptor_row {{
     uint16_t uuid;
     const btsig_schema_descriptor* (*descriptor)(void);
@@ -247,7 +261,17 @@ def emit_descriptors(
         unit = relative_root / item.name
         files[unit / f"include/btsig/descriptors/{item.name}.h"] = _c_header(item, command)
         files[unit / f"src/{item.name}.c"] = _translation_unit(item, command)
-        files[unit / "CMakeLists.txt"] = _unit_cmake(item.name)
+        files[unit / "Kconfig"] = _descriptor_kconfig(item)
+        files[unit / "CMakeLists.txt"] = _descriptor_cmake(item.name)
+    files[relative_root / "Kconfig"] = _descriptor_kconfig_index([item.name for item in items])
+    index_path = output_root / "btsig/generated/Kconfig"
+    if index_path.is_file():
+        index_text = index_path.read_text(encoding="utf-8")
+        descriptor_source = 'rsource "descriptors/Kconfig"\n'
+        if descriptor_source not in index_text:
+            if index_text and not index_text.endswith("\n"):
+                index_text += "\n"
+            index_path.write_text(index_text + descriptor_source, encoding="utf-8")
     for relative, text in files.items():
         output = output_root / relative
         output.parent.mkdir(parents=True, exist_ok=True)

@@ -47,6 +47,8 @@ foreach(btsig_generated_api IN ITEMS ad assigned_numbers characteristic_uuids de
 endforeach()
 file(GLOB btsig_characteristic_kconfigs CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/generated/*/Kconfig")
+list(FILTER btsig_characteristic_kconfigs EXCLUDE REGEX
+    ".*/generated/(ad|assigned_numbers|characteristic_uuids|descriptors|enumerations|service_data|service_membership)/Kconfig$")
 if(NOT btsig_characteristic_kconfigs)
     message(FATAL_ERROR
         "No generated characteristics in btsig/generated. "
