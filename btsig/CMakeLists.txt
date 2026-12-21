@@ -30,8 +30,13 @@ endif()
 
 add_library(btsig STATIC)
 add_library(btsig::btsig ALIAS btsig)
-target_compile_features(btsig PUBLIC c_std_11)
-set_target_properties(btsig PROPERTIES C_EXTENSIONS OFF)
+# Zephyr replaces CMAKE_C_COMPILE_FEATURES with the selected standard.
+# ARM boards default to C99, so c_std_11 is unknown there. C_STANDARD still
+# requests C11 on the library target (CMake C_STANDARD; Zephyr 4.0 STD_C).
+set_target_properties(btsig PROPERTIES
+    C_STANDARD 11
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF)
 target_link_libraries(btsig PRIVATE btsig::warnings)
 if(NOT WIN32)
     target_link_libraries(btsig PRIVATE m)

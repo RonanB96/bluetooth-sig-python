@@ -313,8 +313,7 @@ def _assert_lines(item: _Characteristic) -> list[str]:
             continue
         lines.append(f'_Static_assert(offsetof({item.c_struct}, {member.name}) == {member.offset}, "member offset");')
         if member.c_enum_type and member.array is None:
-            stored = member.c_enum_type if member.c_enum_is_typedef else f"enum {member.c_enum_type}"
-            lines.append(f'_Static_assert(sizeof({stored}) == {member.size}, "enumeration width");')
+            lines.append(f'_Static_assert(sizeof({member.c_type}) == {member.size}, "enumeration width");')
     return lines
 
 

@@ -477,8 +477,8 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "typedef uint" not in body_sensor
     assert "typedef enum" not in body_sensor
     assert "BTSIG_BODY_SENSOR_LOCATION_VALUE_CHEST = 1" in body_sensor
-    assert "enum btsig_body_sensor_location_value body_sensor_location" in body_sensor
-    assert "sizeof(enum btsig_body_sensor_location_value) == 4" in body_sensor_source
+    assert "int32_t body_sensor_location" in body_sensor
+    assert "sizeof(int32_t) == 4" in body_sensor_source
     glucose = emitted["btsig/generated/glucose_feature/include/btsig/glucose_feature.h"].decode()
     assert "enum btsig_glucose_feature_value {" in glucose
     assert "BTSIG_GLUCOSE_FEATURE_VALUE_LOW_BATTERY_DETECTION_DURING_MEASUREMENT = 1U << 0" in glucose

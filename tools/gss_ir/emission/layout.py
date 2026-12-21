@@ -63,14 +63,14 @@ def _stored_utf8_bytes(capacity: int) -> int:
     return (raw + 1) // 2 * 2
 
 
-def _enum_storage(field: ScalarField) -> tuple[int, int, str]:
-    """Member size, alignment, and codec value kind.
+def _enum_storage(field: ScalarField) -> tuple[str, int, int, str]:
+    """Member C type, size, alignment, and codec value kind.
 
     A flags mask is unsigned so bit 31 stays a positive value. A closed code
-    set stays signed when every code fits in int. The C enumeration is wider
-    than the wire field. C11 gives an enum no underlying type, so the generated
-    source asserts that sizeof the enum is 4. A mask that does not fit in int
-    is a uint32_t or uint64_t typedef.
+    set stays signed when every code fits in int. Named enumerators remain
+    constants. C11 gives an enum no underlying type, and ARM EABI GCC may
+    store a small enum in one octet, so the public member uses a fixed-width
+    integer whose size matches the codec store.
     """
     values = [item.value for item in field.enumerators]
     low = min(values)
@@ -79,9 +79,9 @@ def _enum_storage(field: ScalarField) -> tuple[int, int, str]:
         if low < 0:
             raise EmitError(f"{field.name}: signed enumerators do not fit in int32")
         if high > _UINT32_MAX:
-            return (8, 8, "BTSIG_VALUE_UINT64")
-        return (4, 4, "BTSIG_VALUE_UINT32")
-    return (4, 4, "BTSIG_VALUE_SINT32")
+            return ("uint64_t", 8, 8, "BTSIG_VALUE_UINT64")
+        return ("uint32_t", 4, 4, "BTSIG_VALUE_UINT32")
+    return ("int32_t", 4, 4, "BTSIG_VALUE_SINT32")
 
 
 def _scalar_storage(field: ScalarField) -> tuple[str, int, int, str]:
@@ -200,7 +200,7 @@ def _scalar_member(
     cpp_type = c_type if field.value_set is None else _enum_type(field.name, pascal_name)
     c_enum_is_typedef = False
     if field.value_set is not None and field.array is None:
-        size, align, kind = _enum_storage(field)
+        c_type, size, align, kind = _enum_storage(field)
         # ISO C restricts enumerator values to int. A wider mask is a typedef.
         c_enum_is_typedef = any(item.value > _INT32_MAX for item in field.enumerators)
     transform = field.transform
