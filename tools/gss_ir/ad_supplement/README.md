@@ -124,7 +124,7 @@ The 13 UUID-bearing and payload-carrying documents are:
 
 The Service Data documents keep the UUID and remainder as separate fields.
 A complete remainder layout defined by retained profile text is mapped in
-`tools/gss_ir/service_data/org.bluetooth.service.<slug>.yaml`. A Service Data
+`tools/gss_ir/service_data_supplement/org.bluetooth.service.<slug>.yaml`. A Service Data
 UUID with no such file keeps the remainder opaque. Manufacturer Specific Data keeps the Company
 Identifier Code and remainder separate. UUID-list and UUID-prefix documents
 use the corresponding `uuid16`, `uuid32`, or `uuid128` source type; opaque

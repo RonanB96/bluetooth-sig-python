@@ -9,7 +9,7 @@ from .assigned_number import parse_assigned_number
 from .errors import GssSourceError
 from .structure import GssField, GssStructure, load_gss_yaml, read_structure
 
-_SERVICE_DATA_DIRECTORY = Path("tools/gss_ir/service_data")
+_SERVICE_DATA_DIRECTORY = Path("tools/gss_ir/service_data_supplement")
 _SERVICE_DATA_GLOB = "org.bluetooth.service.*.yaml"
 _SERVICE_PREFIX = "org.bluetooth.service."
 
@@ -34,7 +34,7 @@ def service_data_directory(root: Path) -> Path:
         root: Repository root.
 
     Returns:
-        Path of ``tools/gss_ir/service_data``.
+        Path of ``tools/gss_ir/service_data_supplement``.
     """
     return root / _SERVICE_DATA_DIRECTORY
 
@@ -47,7 +47,7 @@ def iter_service_data_remainder_paths(root: Path) -> tuple[Path, ...]:
 
     Returns:
         Sorted paths of ``org.bluetooth.service.*.yaml`` under
-        ``tools/gss_ir/service_data``. A missing directory returns an empty tuple.
+        ``tools/gss_ir/service_data_supplement``. A missing directory returns an empty tuple.
     """
     directory = service_data_directory(root)
     if not directory.is_dir():
@@ -98,7 +98,7 @@ def read_service_data_remainders(root: Path) -> tuple[ServiceDataRemainder, ...]
     """Read every authored Service Data remainder document.
 
     Args:
-        root: Repository root that contains ``tools/gss_ir/service_data``.
+        root: Repository root that contains ``tools/gss_ir/service_data_supplement``.
 
     Returns:
         Remainder documents in filename order. An empty or missing directory

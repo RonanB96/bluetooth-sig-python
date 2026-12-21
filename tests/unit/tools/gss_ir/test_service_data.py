@@ -21,7 +21,7 @@ from tools.gss_ir.v1 import WireType
 ROOT = Path(__file__).resolve().parents[4]
 ESS_IDENTIFIER = "org.bluetooth.service.environmental_sensing"
 ESS_UUID = 0x181A
-ESS_SOURCE = "tools/gss_ir/service_data/org.bluetooth.service.environmental_sensing.yaml"
+ESS_SOURCE = "tools/gss_ir/service_data_supplement/org.bluetooth.service.environmental_sensing.yaml"
 HEART_RATE_IDENTIFIER = "org.bluetooth.service.heart_rate"
 HEART_RATE_UUID = 0x180D
 
@@ -72,7 +72,7 @@ def _copy_assigned_numbers(root: Path) -> None:
 
 def _fixture_root(tmp_path: Path) -> Path:
     root = tmp_path / "root"
-    remainder_dir = root / "tools" / "gss_ir" / "service_data"
+    remainder_dir = service_data_directory(root)
     remainder_dir.mkdir(parents=True)
     _copy_assigned_numbers(root)
     production = (ROOT / ESS_SOURCE).read_text(encoding="utf-8")
