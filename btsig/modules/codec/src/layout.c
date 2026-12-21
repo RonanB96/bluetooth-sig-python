@@ -5,6 +5,12 @@
 
 #include "internal.h"
 
+// An optional attached row has no wire width until a present operand is resolved.
+static bool optional_attached(const btsig_field_descriptor* field) {
+    return field->wire.type == BTSIG_WIRE_ATTACHED &&
+           (field->wire.presence != BTSIG_PRESENT_ALWAYS || field->presence_codes != 0U);
+}
+
 // A gated row follows the leading field and is a fixed-width scalar the leading word can address.
 static bool gate_valid(const btsig_characteristic_descriptor* descriptor, size_t index,
                        const btsig_field_descriptor* field) {
@@ -195,12 +201,16 @@ static bool measure_one_row(const btsig_characteristic_descriptor* descriptor, c
     if (!codec_field_load(descriptor, index, &field)) {
         return false;
     }
-    if (!codec_resolve_attached(&field, context, &field)) {
+    if (!optional_attached(&field) && !codec_resolve_attached(&field, context, &field)) {
         return false;
     }
     if (field.wire.presence != BTSIG_PRESENT_ALWAYS && field.presence_codes == 0 &&
         !gate_valid(descriptor, index, &field)) {
         return false;
+    }
+    if (optional_attached(&field)) {
+        measured->optional = true;
+        return true;
     }
     if (field.wire.bit_width != 0) {
         return codec_slice_valid(descriptor, index, occupied);

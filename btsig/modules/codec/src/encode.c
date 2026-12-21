@@ -300,8 +300,13 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
     }
     for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
         btsig_field_descriptor field;
-        if (!codec_field_load(descriptor, index, &field) ||
-            !codec_resolve_attached(&field, measured->context, &field)) {
+        if (!codec_field_load(descriptor, index, &field)) {
+            return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, buffer);
+        }
+        if (field.wire.bit_width != 0 || !codec_row_present(&field, cursor.leading)) {
+            continue;
+        }
+        if (!codec_resolve_attached(&field, measured->context, &field)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, buffer);
         }
         const btsig_characteristic_descriptor* owner =
@@ -309,9 +314,6 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
         const FieldRefs refs = codec_field_refs(owner, &field);
         if (!encode_refs_usable(descriptor, &field, &refs)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, refs.name, buffer);
-        }
-        if (field.wire.bit_width != 0 || !codec_row_present(&field, cursor.leading)) {
-            continue;
         }
         const btsig_error step = encode_field(&in, index, &field, &refs, &cursor);
         if (step.status != BTSIG_OK) {

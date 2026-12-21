@@ -109,6 +109,9 @@ def test_required_chunk_descriptors_normalise_complete_layouts() -> None:
     ]
 
     measurement = _schema_by_uuid(schemas, ES_MEASUREMENT_UUID)
+    flags = measurement.document.fields[0]
+    assert flags.name == "flags"
+    assert (flags.minimum, flags.maximum) == (0, 0)
     uncertainty = measurement.document.fields[-1]
     assert uncertainty.name == "measurement_uncertainty"
     assert uncertainty.sentinels[0].raw_value == 0xFF

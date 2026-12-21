@@ -94,6 +94,7 @@ reserved and may be `NULL`.
 | `BTSIG_NOT_CONFIGURED` | The wire value is a recognised not-configured sentinel |
 | `BTSIG_UNKNOWN_AD_TYPE` | No generated AD payload decoder exists |
 | `BTSIG_OR_GREATER` | The wire value is a recognised or-greater sentinel |
+| `BTSIG_NOT_AVAILABLE` | The wire value is a recognised not-available sentinel |
 
 ## Stability
 

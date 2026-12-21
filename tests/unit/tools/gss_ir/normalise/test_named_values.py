@@ -200,3 +200,18 @@ def test_interval_table_leaves_non_partitioning_shapes_unchanged(
     result = apply_named_values(field, GssValueTable(name="State", entries=entries))
 
     assert result == field or isinstance(result, Unsupported)
+
+
+def test_all_rfu_flags_table_allows_only_zero() -> None:
+    field = ScalarField(name="flags", wire_type=WireType.BOOLEAN16, minimum=0, maximum=65535)
+    table = GssValueTable(
+        name="Flags",
+        entries=(GssNamedValue(kind="bit", raw="0-15", description="RFU"),),
+    )
+
+    result = apply_named_values(field, table)
+
+    assert isinstance(result, ScalarField)
+    assert (result.minimum, result.maximum) == (0, 0)
+    assert result.value_set is None
+    assert result.enumerators == ()

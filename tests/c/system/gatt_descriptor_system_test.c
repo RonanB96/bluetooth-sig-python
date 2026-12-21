@@ -123,6 +123,28 @@ static void test_es_measurement_round_trip_and_uncertainty_not_available(void** 
     assert_memory_equal(encoded, unavailable, sizeof unavailable);
 }
 
+static void test_es_measurement_rejects_rfu_flags(void** state) {
+    const uint8_t rfu[] = {0x01, 0x00, 0x01, 0x10, 0x0E, 0x00, 0x84, 0x03, 0x00, 0x01, 0x02};
+    const uint8_t zero_flags[] = {0x00, 0x00, 0x01, 0x10, 0x0E, 0x00, 0x84, 0x03, 0x00, 0x01, 0x02};
+    btsig_es_measurement value = {.flags = 7};
+    uint8_t encoded[sizeof zero_flags] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(btsig_decode_es_measurement((btsig_bytes){rfu, sizeof rfu}, NULL, &value),
+                            BTSIG_OUT_OF_RANGE);
+    assert_int_equal(value.flags, 7);
+    btsig_test_assert_error(btsig_decode_es_measurement((btsig_bytes){zero_flags, sizeof zero_flags}, NULL, &value),
+                            BTSIG_OK);
+    assert_int_equal(value.flags, 0);
+    value.flags = 1;
+    btsig_test_assert_error(btsig_encode_es_measurement(&value, encoded, sizeof encoded, &written), BTSIG_OUT_OF_RANGE);
+    value.flags = 0;
+    btsig_test_assert_error(btsig_encode_es_measurement(&value, encoded, sizeof encoded, &written), BTSIG_OK);
+    assert_int_equal(written, sizeof zero_flags);
+    assert_memory_equal(encoded, zero_flags, sizeof zero_flags);
+}
+
 static void assert_valid_range_round_trip(const btsig_characteristic_descriptor* attached, const uint8_t* wire,
                                           size_t wire_size, double lower, double upper) {
     const btsig_context context = attached_context(attached);
@@ -217,6 +239,47 @@ static void test_es_trigger_setting_operands_follow_condition_and_attached_forma
                                          sizeof pressure_wire, 101325.0);
 }
 
+static void assert_trigger_without_context(const uint8_t* wire, size_t wire_size, enum btsig_condition condition,
+                                           uint32_t interval) {
+    btsig_es_trigger_setting value = {0};
+    uint8_t encoded[8] = {0};
+    size_t written = 0;
+
+    btsig_test_assert_error(btsig_decode_es_trigger_setting((btsig_bytes){wire, wire_size}, NULL, &value), BTSIG_OK);
+    assert_int_equal(value.condition, condition);
+    assert_int_equal(value.time_interval, interval);
+    btsig_test_assert_error(btsig_encode_es_trigger_setting(&value, NULL, encoded, sizeof encoded, &written), BTSIG_OK);
+    assert_int_equal(written, wire_size);
+    assert_memory_equal(encoded, wire, wire_size);
+}
+
+static void test_es_trigger_setting_without_operand_allows_null_context(void** state) {
+    const uint8_t inactive[] = {0x00};
+    const uint8_t interval[] = {0x01, 0x3C, 0x00, 0x00};
+    const uint8_t no_less[] = {0x02, 0x3C, 0x00, 0x00};
+    const uint8_t changed[] = {0x03};
+    const uint8_t comparison[] = {0x04, 0x66, 0x08};
+    btsig_es_trigger_setting value = {
+        .condition = BTSIG_CONDITION_WHILE_LESS_THAN_THE_SPECIFIED_VALUE,
+        .comparison_value = {.kind = BTSIG_VALUE_DOUBLE, .as = {.real = 21.50}},
+    };
+    uint8_t encoded[sizeof comparison] = {0};
+    size_t written = 0;
+    (void)state;
+
+    assert_trigger_without_context(inactive, sizeof inactive, BTSIG_CONDITION_TRIGGER_INACTIVE, 0);
+    assert_trigger_without_context(interval, sizeof interval, BTSIG_CONDITION_FIXED_TIME_INTERVAL,
+                                   time_interval_seconds);
+    assert_trigger_without_context(no_less, sizeof no_less, BTSIG_CONDITION_NO_LESS_THAN_THE_SPECIFIED_TIME,
+                                   time_interval_seconds);
+    assert_trigger_without_context(changed, sizeof changed, BTSIG_CONDITION_VALUE_CHANGED, 0);
+    btsig_test_assert_error(btsig_decode_es_trigger_setting((btsig_bytes){comparison, sizeof comparison}, NULL, &value),
+                            BTSIG_INVALID_ARGUMENT);
+    assert_int_equal(value.condition, BTSIG_CONDITION_WHILE_LESS_THAN_THE_SPECIFIED_VALUE);
+    btsig_test_assert_error(btsig_encode_es_trigger_setting(&value, NULL, encoded, sizeof encoded, &written),
+                            BTSIG_INVALID_ARGUMENT);
+}
+
 static void test_lookup_accepts_32_bit_and_sig_base_128_bit_uuids(void** state) {
     const btsig_uuid uuid_16 = uuid16(client_configuration_uuid);
     const btsig_uuid uuid_32 = uuid32(client_configuration_uuid);
@@ -253,8 +316,10 @@ int main(void) {
         cmocka_unit_test(test_characteristic_user_description_round_trip),
         cmocka_unit_test(test_es_configuration_round_trip),
         cmocka_unit_test(test_es_measurement_round_trip_and_uncertainty_not_available),
+        cmocka_unit_test(test_es_measurement_rejects_rfu_flags),
         cmocka_unit_test(test_valid_range_follows_temperature_humidity_and_pressure),
         cmocka_unit_test(test_es_trigger_setting_operands_follow_condition_and_attached_format),
+        cmocka_unit_test(test_es_trigger_setting_without_operand_allows_null_context),
         cmocka_unit_test(test_lookup_accepts_32_bit_and_sig_base_128_bit_uuids),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);

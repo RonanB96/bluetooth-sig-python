@@ -187,8 +187,13 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
     btsig_error sentinel = codec_accept(input);
     for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
         btsig_field_descriptor field;
-        if (!codec_field_load(descriptor, index, &field) ||
-            !codec_resolve_attached(&field, measured->context, &field)) {
+        if (!codec_field_load(descriptor, index, &field)) {
+            return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, input);
+        }
+        if (!codec_row_present(&field, cursor.leading)) {
+            continue;
+        }
+        if (!codec_resolve_attached(&field, measured->context, &field)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, input);
         }
         const btsig_characteristic_descriptor* owner =
@@ -196,9 +201,6 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
         const FieldRefs refs = codec_field_refs(owner, &field);
         if (!refs_usable(descriptor, &field, &refs)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, refs.name, input);
-        }
-        if (!codec_row_present(&field, cursor.leading)) {
-            continue;
         }
         const btsig_error step = decode_field(&in, index, &field, &refs, &cursor);
         if (codec_is_sentinel_status(step.status) && descriptor->layout.field_count > 1U) {
