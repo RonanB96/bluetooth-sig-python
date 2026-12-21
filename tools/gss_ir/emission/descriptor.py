@@ -332,6 +332,15 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
         "}",
         "",
     ]
+    if not advertising:
+        lines.extend(
+            [
+                f"const btsig_characteristic_descriptor* btsig_characteristic_descriptor_{item.name}(void) {{",
+                f"    return &{item.name}_descriptor;",
+                "}",
+                "",
+            ]
+        )
     if schema_has_sentinels(item):
         if sentinel_encode_needs_value(item):
             lines.extend(

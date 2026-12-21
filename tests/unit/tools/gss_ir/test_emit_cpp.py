@@ -154,12 +154,23 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
         '"${CMAKE_CURRENT_SOURCE_DIR}/include")\n'
     )
     assert stale.exists() is False
-    assert generated == {
+    expected = {
         "btsig/generated/example/include/btsig/example.h": b"header",
         "btsig/generated/example/src/example.c": b"source",
         "btsig/generated/example/Kconfig": kconfig.encode(),
         "btsig/generated/example/CMakeLists.txt": cmake_lists.encode(),
         "btsig/generated/Kconfig": b'source "btsig/generated/example/Kconfig"\n',
+    }
+    for path, payload in expected.items():
+        assert generated[path] == payload
+    registry = generated["btsig/generated/characteristic_uuids/src/characteristic_uuids.c"].decode()
+    assert "0x0001" in registry
+    assert "btsig_characteristic_descriptor_example" in registry
+    assert "org.bluetooth.characteristic.example" in registry
+    assert set(generated) == set(expected) | {
+        "btsig/generated/characteristic_uuids/include/btsig/characteristic_uuids/characteristic_uuids.h",
+        "btsig/generated/characteristic_uuids/src/characteristic_uuids.c",
+        "btsig/generated/characteristic_uuids/CMakeLists.txt",
     }
     prompt = generated["btsig/generated/example/Kconfig"].decode()
     assert "0x0001" in prompt

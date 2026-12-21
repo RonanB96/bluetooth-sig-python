@@ -3,3 +3,4 @@ btsig_add_system_test(
 btsig_add_system_test(btsig_sentinel_codec_system sentinel_codec_system_test.c)
 btsig_add_system_test(btsig_co2_voc_codec_system co2_voc_codec_system_test.c)
 btsig_add_system_test(btsig_service_membership_system service_membership_system_test.c)
+btsig_add_system_test(btsig_uuid_dispatch_system uuid_dispatch_system_test.c)

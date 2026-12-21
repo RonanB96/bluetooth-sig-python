@@ -62,6 +62,12 @@ generically; the generated functions provide the type-checked boundary.
 
 ## UUID dispatch
 
-Characteristic assigned UUIDs are read by the generator and emitted into descriptors. The public
-C API does not currently provide a UUID-to-codec lookup or a generic decode-by-UUID entry point.
-Consumers must select the generated API by their application contract.
+```c
+const btsig_characteristic_descriptor* descriptor = NULL;
+btsig_uuid uuid = {.kind = BTSIG_UUID_KIND_16, .as = {.u16 = 0x2A6E}};
+btsig_error error = btsig_characteristic_descriptor_by_uuid(&uuid, &descriptor);
+```
+
+The lookup accepts an assigned 16-bit UUID and its SIG-base 128-bit form. The returned descriptor
+is the same object the named decode and encode functions use. An unknown or non-SIG UUID returns
+`BTSIG_UNKNOWN_UUID`. Named decode and encode functions stay available.

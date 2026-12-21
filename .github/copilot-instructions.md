@@ -7,8 +7,8 @@ alwaysApply: true
 
 C11 characteristic and Advertising Data schema codec. A selected generated characteristic plus
 bytes returns the value the schema defines. Encode is the reverse. Public characteristic lookup
-by UUID is not implemented. Do not add fields the schema does not define. Generate from source
-documents; do not edit generated C.
+by UUID returns the generated descriptor, or `BTSIG_UNKNOWN_UUID`. Do not add fields the schema
+does not define. Generate from source documents; do not edit generated C.
 
 ## Project Layout
 

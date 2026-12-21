@@ -17,8 +17,8 @@ parser.
 
 ## 2. Select the schema explicitly
 
-The current public C API has no characteristic UUID dispatcher. Map the application's selected
-UUID or characteristic contract to one generated API:
+Look up the generated descriptor with `btsig_characteristic_descriptor_by_uuid`, or map the
+application's selected UUID to one named generated API:
 
 ```c
 btsig_battery_level value = {0};

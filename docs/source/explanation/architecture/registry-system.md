@@ -43,6 +43,8 @@ existence of an assigned UUID alone.
 ## Assigned names versus service schemas
 
 `btsig/assigned_numbers/assigned_numbers.h` exposes name lookup from generated tables.
+`btsig/characteristic_uuids/characteristic_uuids.h` returns the generated characteristic
+descriptor for an assigned UUID.
 `btsig/service_membership/service_membership.h` checks a service UUID and characteristic UUID
 against generated membership tables. Those tables contain only identifiers present in the source
 lists. They do not add mandatory or optional flags.

@@ -22,7 +22,7 @@ without an explicit confirmation from the maintainer.
 | Advertising APIs | Implemented: LTV iterator, parsed payload, and allocation-free builder |
 | Assigned-number names | Implemented for company identifiers, service UUIDs and Appearance values |
 | Service membership schemas | Generated service UUID rows, permitted-characteristic tables, and a membership helper |
-| Public characteristic UUID dispatch | Not implemented |
+| Public characteristic UUID dispatch | Generated lookup from a 16-bit or SIG-base 128-bit UUID to the characteristic descriptor |
 | Former Python package | Archived under `archived/python-lib/` |
 
 Current counts are generated from

@@ -14,6 +14,7 @@ The public API is C11. The main integration target is `btsig::btsig`.
 | `btsig/advertising/builder.h` | Allocation-free AD builder |
 | `btsig/assigned_numbers/assigned_numbers.h` | Company, service and Appearance names |
 | `btsig/service_membership/service_membership.h` | Service UUID membership helper |
+| `btsig/characteristic_uuids/characteristic_uuids.h` | Characteristic UUID to descriptor lookup |
 | `btsig/types/status.h` | Byte spans, context, errors and statuses |
 | `btsig/types/uuid.h` | 16/32/128-bit Bluetooth UUID values |
 
@@ -84,7 +85,7 @@ reserved and may be `NULL`.
 | `BTSIG_OK` | Operation completed |
 | `BTSIG_INSUFFICIENT_DATA` | Input ended before the schema or present field |
 | `BTSIG_LENGTH_MISMATCH` | Input has trailing octets for the selected schema |
-| `BTSIG_UNKNOWN_UUID` | Reserved status for UUID lookup paths; public characteristic UUID dispatch is not implemented |
+| `BTSIG_UNKNOWN_UUID` | UUID is not a generated characteristic codec |
 | `BTSIG_OUT_OF_RANGE` | Wire or value is outside the represented domain |
 | `BTSIG_BUFFER_TOO_SMALL` | Output or caller storage is too small |
 | `BTSIG_INVALID_ARGUMENT` | One or more API arguments are invalid |

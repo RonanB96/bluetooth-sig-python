@@ -13,6 +13,7 @@ from pathlib import Path
 
 from tools.gss_ir.emission.advertising import _ad_registry_header, _ad_registry_source, _ad_root_cmake, _ad_unit_cmake
 from tools.gss_ir.emission.assigned_numbers import emit_assigned_numbers
+from tools.gss_ir.emission.characteristic_uuids import emit_characteristic_uuids
 from tools.gss_ir.emission.cmake import _characteristic_cmake
 from tools.gss_ir.emission.descriptor import _translation_unit, concern_data_octets, wire_domain
 from tools.gss_ir.emission.enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
@@ -29,7 +30,7 @@ __all__ = ["EmitError", "concern_data_octets", "emit_characteristics", "main", "
 
 _FORMATTED_SUFFIXES = {".c", ".h"}
 # Generated trees owned by emit_advertising, emit_assigned_numbers, and emit_service_membership.
-_SEPARATELY_EMITTED = frozenset({"ad", "assigned_numbers", "service_membership"})
+_SEPARATELY_EMITTED = frozenset({"ad", "assigned_numbers", "characteristic_uuids", "service_membership"})
 
 
 def repository_root() -> Path:
@@ -147,6 +148,7 @@ def emit_characteristics(
             'target_sources(btsig PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/enumerations.c")\n'
             'target_include_directories(btsig PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")\n'
         )
+    files.update(emit_characteristic_uuids(layouts, command=command))
     encoded = {path: text.encode("utf-8") for path, text in files.items()}
     generated_root = destination / "btsig/generated"
     if generated_root.is_dir():

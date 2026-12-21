@@ -384,9 +384,17 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     generated = generate_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
     emitted = emit_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
     ir_paths = [path for path in generated if path.startswith("generated/ir/1/org.bluetooth.characteristic.")]
-    c_paths = [path for path in emitted if path.endswith(".c") and not path.endswith("/enumerations.c")]
+    c_paths = [
+        path
+        for path in emitted
+        if path.endswith(".c") and not path.endswith("/enumerations.c") and "characteristic_uuids" not in path
+    ]
     assert len(ir_paths) >= 30
     assert len(c_paths) == len(ir_paths)
+    registry = emitted["btsig/generated/characteristic_uuids/src/characteristic_uuids.c"].decode()
+    assert "0x2A6E" in registry
+    assert "btsig_characteristic_descriptor_temperature" in registry
+    assert all(len(line) <= 120 for line in registry.splitlines())
     assert "btsig/generated/enumerations/include/btsig/enumerations.h" in emitted
     assert not any(path.endswith((".cpp", ".hpp")) for path in emitted)
     for path in c_paths:
@@ -416,6 +424,7 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert ", 32767)" in source
     assert "_Static_assert" in source
     assert "btsig_decode_temperature" in header
+    assert "btsig_characteristic_descriptor_temperature" in header
     assert "btsig_encode_temperature" in header
     assert "btsig_encode_sentinel_temperature" in header
     assert "@file temperature.h" in header

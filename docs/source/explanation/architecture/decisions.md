@@ -9,7 +9,8 @@ As of 2026-12-15:
 
 - ADR-012 to ADR-014 are implemented as the C11 build and generation architecture.
 - ADR-015 is accepted as the product contract. Service membership tables and the membership
-  helper are generated. Full characteristic coverage and public UUID dispatch remain incomplete.
+  helper are generated. Public UUID lookup returns the generated descriptor. Full characteristic
+  coverage remains incomplete.
 - ADR-016 remains proposed. Significant parts are implemented, but the decision has not been
   reviewed to accepted status.
 - ADR-017 is accepted. Its iterator, parser, builder and selected generated AD payload codecs are
@@ -150,7 +151,7 @@ Transport, connection, profile and application service behaviour remain outside 
 
 - Named characteristic functions are generated for supported documents.
 - Descriptors carry assigned UUIDs.
-- Public characteristic UUID-to-codec dispatch is not implemented.
+- Public characteristic UUID lookup returns the generated descriptor.
 - Service UUID name lookup is generated.
 - Service UUID rows and permitted-characteristic membership tables are generated.
 - A public helper accepts a service UUID and characteristic UUID when the membership
@@ -158,8 +159,8 @@ Transport, connection, profile and application service behaviour remain outside 
 
 ### Consequence
 
-Assigned-number presence does not imply characteristic codec coverage. Callers must select a
-generated named API until UUID dispatch is implemented.
+Assigned-number presence does not imply characteristic codec coverage. Callers may select a
+generated named API or look up the generated descriptor by UUID.
 
 ### Rejected alternatives
 

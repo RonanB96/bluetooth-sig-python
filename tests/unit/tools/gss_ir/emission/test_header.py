@@ -43,6 +43,7 @@ def test_header_describes_optional_and_counted_members() -> None:
     assert "uint8_t data[3];" in header
     assert "member that the leading flags field marks absent is zero after decode" in header
     assert "btsig_decode_sample(" in header
+    assert "btsig_characteristic_descriptor_sample(" in header
     assert "btsig_encode_sample(" in header
     assert "btsig_encode_sentinel_sample(" not in header
     assert "btsig_status status" not in header
