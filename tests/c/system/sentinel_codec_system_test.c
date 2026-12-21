@@ -1,5 +1,7 @@
 #include "btsig/battery_level.h"
 #include "btsig/humidity.h"
+#include "btsig/latitude.h"
+#include "btsig/longitude.h"
 #include "btsig/pressure.h"
 #include "btsig/temperature.h"
 
@@ -85,6 +87,41 @@ static void test_undeclared_sentinel_status_fails(void** state) {
     assert_int_equal(encoded[0], 0xAA);
 }
 
+static void test_latitude_not_configured_round_trip(void** state) {
+    const uint8_t not_configured[] = {0x00, 0x00, 0x00, 0x80};
+    btsig_latitude value = {.latitude = 1};
+    uint8_t encoded[4] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(btsig_decode_latitude((btsig_bytes){not_configured, sizeof not_configured}, NULL, &value),
+                            BTSIG_NOT_CONFIGURED);
+    assert_int_equal(value.latitude, 1);
+    btsig_test_assert_error(btsig_encode_latitude(BTSIG_NOT_CONFIGURED, NULL, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
+    assert_int_equal(written, sizeof not_configured);
+    assert_memory_equal(encoded, not_configured, sizeof not_configured);
+    btsig_test_assert_error(btsig_decode_latitude((btsig_bytes){encoded, written}, NULL, &value), BTSIG_NOT_CONFIGURED);
+}
+
+static void test_longitude_not_configured_round_trip(void** state) {
+    const uint8_t not_configured[] = {0x00, 0x00, 0x00, 0x80};
+    btsig_longitude value = {.longitude = 1};
+    uint8_t encoded[4] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(btsig_decode_longitude((btsig_bytes){not_configured, sizeof not_configured}, NULL, &value),
+                            BTSIG_NOT_CONFIGURED);
+    assert_int_equal(value.longitude, 1);
+    btsig_test_assert_error(btsig_encode_longitude(BTSIG_NOT_CONFIGURED, NULL, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
+    assert_int_equal(written, sizeof not_configured);
+    assert_memory_equal(encoded, not_configured, sizeof not_configured);
+    btsig_test_assert_error(btsig_decode_longitude((btsig_bytes){encoded, written}, NULL, &value),
+                            BTSIG_NOT_CONFIGURED);
+}
+
 static void test_numeric_measurement_encode_matches_wire(void** state) {
     const uint8_t pressure_wire[] = {0x10, 0x27, 0x00, 0x00};
     const uint8_t battery_wire[] = {0x57};
@@ -115,6 +152,8 @@ int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_temperature_not_known_round_trip),
         cmocka_unit_test(test_humidity_not_known_round_trip),
+        cmocka_unit_test(test_latitude_not_configured_round_trip),
+        cmocka_unit_test(test_longitude_not_configured_round_trip),
         cmocka_unit_test(test_undeclared_sentinel_status_fails),
         cmocka_unit_test(test_numeric_measurement_encode_matches_wire),
     };

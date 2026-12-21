@@ -101,7 +101,7 @@ static btsig_error encode_uint128(const EncodeInput* in, const btsig_field_descr
 }
 
 static btsig_error write_scalar_raw(const EncodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
-                                    EncodeCursor* cursor, size_t index, int64_t raw) {
+                                    EncodeCursor* cursor, size_t index, int64_t raw, bool wire_pattern) {
     const btsig_bytes buffer = codec_sink_bytes(in->sink);
     const size_t bits = btsig_wire_bit_width(field->wire.type);
     const size_t width = bits == 0 ? btsig_wire_width(field->wire.type) : 0;
@@ -112,8 +112,10 @@ static btsig_error write_scalar_raw(const EncodeInput* in, const btsig_field_des
     if (bits == 0 && (cursor->octet > in->sink->size || width > in->sink->size - cursor->octet)) {
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, refs->name, buffer);
     }
+    // A declared sentinel is a wire pattern. Numeric signed-magnitude encode still uses the measurement writer,
+    // which rejects 0x80000000.
     const btsig_error written =
-        field->wire.type == BTSIG_WIRE_SIGNED_MAGNITUDE32 && in->sink->write
+        !wire_pattern && field->wire.type == BTSIG_WIRE_SIGNED_MAGNITUDE32 && in->sink->write
             ? btsig_wire_write_signed_magnitude32(in->sink->out == NULL ? NULL : in->sink->out + cursor->octet,
                                                   in->sink->size - cursor->octet, raw)
             : write_raw(in, cursor, bits, width, raw);
@@ -147,7 +149,7 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
         if (in->wrote_sentinel != NULL) {
             *in->wrote_sentinel = true;
         }
-        return write_scalar_raw(in, field, refs, cursor, index, sentinel->raw_value);
+        return write_scalar_raw(in, field, refs, cursor, index, sentinel->raw_value, true);
     }
     if (field->wire.type == BTSIG_WIRE_UINT128) {
         if (in->base == NULL) {
@@ -171,7 +173,7 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
     if (merged.status != BTSIG_OK) {
         return merged;
     }
-    return write_scalar_raw(in, field, refs, cursor, index, raw);
+    return write_scalar_raw(in, field, refs, cursor, index, raw, false);
 }
 
 static btsig_error schema_declares_status(const btsig_characteristic_descriptor* descriptor, btsig_status status,
