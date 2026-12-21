@@ -87,7 +87,7 @@ static void test_latitude_not_configured_round_trip(void** state) {
     btsig_test_assert_error(btsig_decode_latitude((btsig_bytes){not_configured, sizeof not_configured}, NULL, &value),
                             BTSIG_NOT_CONFIGURED);
     assert_int_equal(value.latitude, 1);
-    btsig_test_assert_error(btsig_encode_latitude(BTSIG_NOT_CONFIGURED, NULL, encoded, sizeof encoded, &written),
+    btsig_test_assert_error(btsig_encode_sentinel_latitude(BTSIG_NOT_CONFIGURED, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_int_equal(written, sizeof not_configured);
     assert_memory_equal(encoded, not_configured, sizeof not_configured);
@@ -104,7 +104,7 @@ static void test_longitude_not_configured_round_trip(void** state) {
     btsig_test_assert_error(btsig_decode_longitude((btsig_bytes){not_configured, sizeof not_configured}, NULL, &value),
                             BTSIG_NOT_CONFIGURED);
     assert_int_equal(value.longitude, 1);
-    btsig_test_assert_error(btsig_encode_longitude(BTSIG_NOT_CONFIGURED, NULL, encoded, sizeof encoded, &written),
+    btsig_test_assert_error(btsig_encode_sentinel_longitude(BTSIG_NOT_CONFIGURED, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_int_equal(written, sizeof not_configured);
     assert_memory_equal(encoded, not_configured, sizeof not_configured);
