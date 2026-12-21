@@ -18,7 +18,6 @@ SPECIAL_CASES = ROOT / "tools/gss_ir/special_cases.json"
 _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.active_preset_index": "sentinel",
     "org.bluetooth.characteristic.altitude": "sentinel",
-    "org.bluetooth.characteristic.battery_level_status": "presence",
     "org.bluetooth.characteristic.battery_time_status": "sentinel",
     "org.bluetooth.characteristic.blood_pressure_record": "wire_type",
     "org.bluetooth.characteristic.body_composition_measurement": "named_values",
@@ -40,7 +39,6 @@ _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list": "struct_ref",
     "org.bluetooth.characteristic.physical_activity_monitor_features": "wire_type",
     "org.bluetooth.characteristic.physical_activity_session_descriptor": "presence",
-    "org.bluetooth.characteristic.plx_features": "presence",
     "org.bluetooth.characteristic.rc_feature": "sentinel",
     "org.bluetooth.characteristic.rc_settings": "named_values",
     "org.bluetooth.characteristic.record_access_control_point": "named_values",
@@ -57,14 +55,11 @@ _SPECIAL_CASE_RULES = {
 # These share a signature with another characteristic, so they are not one-offs, and they stay unsupported.
 _SHARED_UNSUPPORTED = {
     "org.bluetooth.characteristic.acs_control_point": "struct_ref",
-    "org.bluetooth.characteristic.battery_information": "format_ref",
     "org.bluetooth.characteristic.bss_response": "struct_ref",
     "org.bluetooth.characteristic.cgm_measurement": "struct_ref",
     "org.bluetooth.characteristic.cooking_zone_actual_cooking_conditions": "struct_ref",
     "org.bluetooth.characteristic.cooking_zone_capabilities": "struct_ref",
     "org.bluetooth.characteristic.cooking_zone_desired_cooking_conditions": "struct_ref",
-    "org.bluetooth.characteristic.enhanced_intermediate_cuff_pressure": "presence",
-    "org.bluetooth.characteristic.estimated_service_date": "format_ref",
     "org.bluetooth.characteristic.esl_sensor_information": "struct_ref",
     "org.bluetooth.characteristic.hid_iso_properties": "struct_ref",
     "org.bluetooth.characteristic.idd_annunciation_status": "presence",
@@ -72,14 +67,12 @@ _SHARED_UNSUPPORTED = {
     "org.bluetooth.characteristic.live_health_observations": "struct_ref",
     "org.bluetooth.characteristic.new_alert": "utf8",
     "org.bluetooth.characteristic.registered_user": "struct_ref",
-    "org.bluetooth.characteristic.relative_runtime_in_a_correlated_color_temperature_range": "format_ref",
     "org.bluetooth.characteristic.tds_control_point": "struct_ref",
     "org.bluetooth.characteristic.temperature_measurement": "format_ref",
     "org.bluetooth.characteristic.tire_pressure": "struct_ref",
     "org.bluetooth.characteristic.udi_for_medical_devices": "presence",
 }
 _PACKED_REMAINDERS = {
-    "battery_level_status": ("presence", "Additional Status expands to more than one member"),
     "blood_pressure_record": ("wire_type", "unsupported wire type 'Determined by UUID'"),
     "cycling_power_vector": ("struct_ref", "struct reference does not name a characteristic"),
 }

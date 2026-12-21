@@ -21,6 +21,15 @@ def test_object_type_is_a_gatt_uuid_field() -> None:
     assert [field.wire_type for field in result.fields] == [WireType.GATT_UUID]
 
 
+def test_descriptor_value_changed_keeps_a_trailing_gatt_uuid() -> None:
+    result = normalise_identifier("org.bluetooth.characteristic.descriptor_value_changed")
+
+    assert not isinstance(result, Unsupported)
+    assert result.uuid == 0x2A7D
+    assert result.fields[-1].wire_type is WireType.GATT_UUID
+    assert result.fields[-1].name == "characteristic_uuid"
+
+
 def test_generated_uuid_codec_round_trips_both_sizes(tmp_path: Path) -> None:
     generate_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
     emitted = emit_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)

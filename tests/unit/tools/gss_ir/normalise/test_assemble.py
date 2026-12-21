@@ -53,8 +53,16 @@ def test_assembly_rejects_tail_values_with_siblings(unit_files: FakeFileTree) ->
         GssField(field="Tail", type_text="uint8", size="1", description=""),
     )
 
+    trailing_uuid = _build(
+        unit_files,
+        GssField(field="Flags", type_text="uint16", size="2", description=""),
+        GssField(field="Characteristic UUID", type_text="gatt_uuid", size="2 or 16", description=""),
+    )
+
     assert isinstance(utf8, Unsupported) and utf8.rule == "utf8"
     assert isinstance(uuid, Unsupported) and uuid.rule == "gatt_uuid"
+    assert not isinstance(trailing_uuid, Unsupported)
+    assert [field.wire_type.value for field in trailing_uuid] == ["uint16", "gatt_uuid"]
 
 
 @pytest.mark.parametrize("failure", ["reader", "missing_uuid", "cycle"])

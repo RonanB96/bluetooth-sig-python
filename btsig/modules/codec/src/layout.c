@@ -19,7 +19,8 @@ static bool gate_valid(const btsig_characteristic_descriptor* descriptor, size_t
         return false;
     }
     const btsig_wire_type type = field->wire.type;
-    if (field->wire.bit_width != 0 || btsig_wire_bit_width(type) != 0 || type == BTSIG_WIRE_UTF8 ||
+    // A packed slice may carry the same gate as its parent word. Sub-byte scalars stay ungated.
+    if ((field->wire.bit_width == 0 && btsig_wire_bit_width(type) != 0) || type == BTSIG_WIRE_UTF8 ||
         type == BTSIG_WIRE_GATT_UUID || leader.wire.bit_width != 0 || btsig_wire_bit_width(leader.wire.type) != 0) {
         return false;
     }

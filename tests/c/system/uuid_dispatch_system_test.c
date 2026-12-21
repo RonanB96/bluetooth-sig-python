@@ -15,7 +15,7 @@ enum {
     humidity_uuid = 0x2A6F,
     pressure_uuid = 0x2A6D,
     battery_level_uuid = 0x2A19,
-    battery_level_status_uuid = 0x2BED,
+    battery_time_status_uuid = 0x2BEE,
     co2_concentration_uuid = 0x2B8C,
     voc_concentration_uuid = 0x2BE7,
 };
@@ -112,7 +112,7 @@ static void test_lookup_decodes_the_thingy_sig_characteristics(void** state) {
 }
 
 static void test_lookup_rejects_unknown_and_invalid_uuids(void** state) {
-    const btsig_uuid unknown = uuid16(battery_level_status_uuid);
+    const btsig_uuid unknown = uuid16(battery_time_status_uuid);
     const btsig_uuid temperature = uuid16(temperature_uuid);
     const btsig_uuid wide32 = uuid32(0x00010000U);
     const btsig_characteristic_descriptor* kept = btsig_characteristic_descriptor_temperature();

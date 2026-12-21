@@ -23,6 +23,8 @@ def test_prohibited_rejects_a_hole_inside_the_range() -> None:
 
 def test_prohibited_accepts_a_reserved_slot_and_a_hamming_remainder() -> None:
     assert parse_prohibited("Reserved for Future Use (RFU)") is None
+    assert parse_prohibited("Reserved bits shall be set to zero.") is None
+    assert parse_prohibited("Reserved for Future Use (RFU) bits in the Flags fields shall be set to 0.") is None
     assert (
         parse_prohibited(
             "Constant. This byte is reserved for OEM use. Returning zero is recommended when the field is not used."

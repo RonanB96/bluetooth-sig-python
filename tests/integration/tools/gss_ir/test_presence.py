@@ -57,6 +57,18 @@ def test_optional_size_needs_a_condition_and_a_condition_needs_optional_size() -
     assert plain_size.rule == "presence"
 
 
+def test_gated_packed_word_shares_presence_with_its_slices() -> None:
+    built = normalise_identifier("org.bluetooth.characteristic.battery_level_status")
+
+    assert not isinstance(built, Unsupported)
+    additional = [field for field in built.fields if field.name.startswith(("additional_status", "service_required"))]
+    assert additional
+    assert all(field.presence == Presence(bit=2, when_set=True) for field in additional)
+    battery_level = next(field for field in built.fields if field.name == "battery_level")
+    assert (battery_level.minimum, battery_level.maximum) == (0, 100)
+    assert battery_level.unit is not None and battery_level.unit.identifier == "org.bluetooth.unit.percentage"
+
+
 def test_leading_field_cannot_be_optional() -> None:
     built = _build(_gated("Flags", "0 or 1", "Present if bit 0 of Flags field is set to 1", "uint8"))
 
