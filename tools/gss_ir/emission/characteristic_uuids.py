@@ -7,6 +7,11 @@ from .model import _Characteristic
 from .text import _banner, _guard
 
 
+def _config_guard(name: str) -> str:
+    """Return the preprocessor guard that matches ``btsig_sources_ifdef``."""
+    return f"#if defined(CONFIG_{_kconfig_symbol(name)})"
+
+
 def _sorted_characteristics(items: tuple[_Characteristic, ...]) -> tuple[_Characteristic, ...]:
     rows = []
     for item in items:
@@ -64,7 +69,7 @@ def _source(items: tuple[_Characteristic, ...], command: str) -> str:
         "",
     ]
     for item in rows:
-        lines.append(f"#if !defined(BTSIG_HOST_AUTOCONF) || defined(CONFIG_{_kconfig_symbol(item.name)})")
+        lines.append(_config_guard(item.name))
         lines.append(f'#include "btsig/{item.name}.h"')
         lines.append("#endif")
     lines.extend(
@@ -79,7 +84,7 @@ def _source(items: tuple[_Characteristic, ...], command: str) -> str:
         ]
     )
     for item in rows:
-        lines.append(f"#if !defined(BTSIG_HOST_AUTOCONF) || defined(CONFIG_{_kconfig_symbol(item.name)})")
+        lines.append(_config_guard(item.name))
         lines.append(f"    /* {item.identifier} */")
         lines.append(f"    {{0x{item.uuid:04X}, btsig_characteristic_descriptor_{item.name}}},")
         lines.append("#endif")
