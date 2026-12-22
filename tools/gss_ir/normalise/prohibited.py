@@ -21,10 +21,15 @@ _KNOWN = (
     ),
 )
 # The field is the reserved slot, or the byte is reserved for the OEM. Neither sentence is a hole
-# in some other field's declared range.
+# in some other field's declared range. RFU send-side zeroing stays under KC-002.
 _BENIGN = (
     re.compile(r"(?:^|\.\s+|\n)Reserved for Future Use(?:\s*\(RFU\))?\.?", re.IGNORECASE | re.MULTILINE),
     re.compile(r"This byte is reserved for OEM use\.", re.IGNORECASE),
+    re.compile(r"Reserved bits shall be set to zero\.?", re.IGNORECASE),
+    re.compile(
+        r"Reserved for Future Use(?:\s*\(RFU\))? bits(?: in the .+?)? shall be set to 0\.?",
+        re.IGNORECASE,
+    ),
 )
 _MENTION = re.compile(r"\b(?:prohibited|reserved)\b", re.IGNORECASE)
 

@@ -35,7 +35,7 @@ is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
 
 - **Status:** Deferred validation; permissive behaviour retained.
 - **Affected:** Alert Category ID Bit Mask, Alert Status, Battery Critical Status, Blood Pressure
-  Feature, CSC Feature, Glucose Feature, LN Feature and RSC Feature.
+  Feature, CSC Feature, Descriptor Value Changed Flags, Glucose Feature, LN Feature and RSC Feature.
 - **Current behaviour:** Reserved span members preserve non-zero bits through decode and encode.
 - **Source conflict:** Core Specification 6.3, Volume 1, Part E, Section 2.4.1 requires zero on
   transmission. Running Speed and Cadence Service 1.0.1, Section 3.2 states this explicitly for
@@ -149,6 +149,18 @@ is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
   similarity would be a guess.
 - **Resolution evidence:** A corrected reference in the SIG YAML, or an approved explicit
   source-grounded mapping rule.
+
+### KC-011: Descriptor Value Changed Flags bit 5
+
+- **Status:** Unresolved source conflict; Table 3.16 retained.
+- **Affected:** Descriptor Value Changed.
+- **Current behaviour:** Flags bits 5–15 are a reserved span. Bits 1–4 are the change indicators.
+- **Sources:** Environmental Sensing Service 1.0.1, Table 3.16 marks bits 5–15 Reserved for Future
+  Use (`.tmp/sig-specs/txt/environmental-sensing-service-1-0-1_spec.txt`, lines 865-866). Section
+  3.2.1.1 states that bits 1 to 5 identify the changed descriptors and gives bit 5 no assignment
+  (same file, line 871).
+- **Resolution evidence:** An erratum or later adopted text that assigns bit 5 or corrects the
+  prose range, plus matching encode and decode vectors.
 
 ## Verification gaps
 

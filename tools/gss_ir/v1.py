@@ -407,6 +407,26 @@ def with_name(field: ScalarField, name: str) -> ScalarField:
     return msgspec.structs.replace(field, name=name)
 
 
+def with_cited_format(field: ScalarField, cited: ScalarField) -> ScalarField:
+    """Copy cited value constraints. Name, description and presence stay local."""
+    return msgspec.structs.replace(
+        field,
+        wire_type=cited.wire_type,
+        minimum=cited.minimum,
+        maximum=cited.maximum,
+        transform=cited.transform,
+        unit=cited.unit,
+        sentinels=cited.sentinels,
+        enumerators=cited.enumerators,
+        value_set=cited.value_set,
+        bit_offset=cited.bit_offset,
+        bit_width=cited.bit_width,
+        array=cited.array,
+        utf8_capacity=cited.utf8_capacity,
+        uuid_kind=cited.uuid_kind,
+    )
+
+
 def are_variants(first: ScalarField, second: ScalarField) -> bool:
     """True when two same-named fields are the two variants one flag bit selects between."""
     one, other = first.presence, second.presence
@@ -440,7 +460,7 @@ def _check_presence(field: ScalarField, leader: ScalarField, *, gated: bool) -> 
     name = field.name
     if not gated:
         raise _semantic_error(f"{name}: the leading field is always present")
-    if field.bit_width != 0 or field.wire_type in (WireType.UTF8, WireType.GATT_UUID):
+    if field.wire_type in (WireType.UTF8, WireType.GATT_UUID):
         raise _semantic_error(f"{name}: presence applies to a fixed-width scalar")
     if leader.bit_width != 0 or not leader.wire_type.value.startswith(("uint", "boolean")):
         raise _semantic_error(f"{name}: presence needs an unsigned leading flags field")
@@ -536,6 +556,8 @@ def validate_ir(document: IrDocument) -> None:
             continue
         if parent is None or parent.value_set is not ValueSet.FLAGS:
             raise _semantic_error(f"{field.name}: bit slice requires a preceding flags word")
+        if field.presence != parent.presence:
+            raise _semantic_error(f"{field.name}: bit slice presence must match its packed word")
         if not parent.wire_type.value.startswith(("uint", "boolean")):
             raise _semantic_error(f"{field.name}: packed word requires an unsigned wire")
         width = WIRE_SIZE_BYTES.get(parent.wire_type, 0) * BITS_PER_OCTET

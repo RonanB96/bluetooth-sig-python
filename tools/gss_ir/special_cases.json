@@ -10,11 +10,6 @@
     "detail": "unsupported sentinel meaning 'Altitude is less than or equal to -1000 decimeters'"
   },
   {
-    "identifier": "org.bluetooth.characteristic.battery_level_status",
-    "rule": "presence",
-    "detail": "Additional Status expands to more than one member"
-  },
-  {
     "identifier": "org.bluetooth.characteristic.battery_time_status",
     "rule": "sentinel",
     "detail": "unsupported sentinel meaning 'Greater than 0xFFFFFD'"
@@ -118,11 +113,6 @@
     "identifier": "org.bluetooth.characteristic.physical_activity_session_descriptor",
     "rule": "presence",
     "detail": "presence is gated on 'Flags field is set to 1 and bit 1 of Flags', not the leading field"
-  },
-  {
-    "identifier": "org.bluetooth.characteristic.plx_features",
-    "rule": "presence",
-    "detail": "Measurement Status Support expands to more than one member"
   },
   {
     "identifier": "org.bluetooth.characteristic.rc_feature",

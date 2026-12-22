@@ -18,6 +18,7 @@ from tools.gss_ir.v1 import (
     WireType,
     are_variants,
     validate_ir,
+    with_cited_format,
     with_name,
     with_presence,
 )
@@ -204,6 +205,11 @@ def _format_constraints(field: ScalarField) -> tuple[object, ...]:
     )
 
 
+def _apply_cited_format(built: ScalarField, cited: ScalarField) -> ScalarField:
+    """Copy cited value constraints. Name, description and presence stay local."""
+    return with_cited_format(built, cited)
+
+
 def _require_cited_format(
     raw: GssField,
     built: ScalarField,
@@ -212,7 +218,7 @@ def _require_cited_format(
     stack: frozenset[str],
     identifier: str,
 ) -> ScalarField | Unsupported:
-    """Reject a scalar that names a characteristic but does not use its format."""
+    """Apply the format of a cited characteristic scalar, then require that it matches."""
     cited = list(
         dict.fromkeys(
             target.identifier
@@ -235,9 +241,13 @@ def _require_cited_format(
         return Unsupported(rule="format_ref", detail=f"{referenced} {resolved.rule}: {resolved.detail}")
     if len(resolved.fields) != 1:
         return Unsupported(rule="format_ref", detail=f"{referenced} does not resolve to one scalar")
-    if _format_constraints(built) != _format_constraints(resolved.fields[0]):
+    cited_field = resolved.fields[0]
+    if built.wire_type != cited_field.wire_type:
         return Unsupported(rule="format_ref", detail=f"{referenced} format was not applied")
-    return built
+    applied = _apply_cited_format(built, cited_field)
+    if _format_constraints(applied) != _format_constraints(cited_field):
+        return Unsupported(rule="format_ref", detail=f"{referenced} format was not applied")
+    return applied
 
 
 def _field_variants(
@@ -344,8 +354,19 @@ def _build_fields(
             cited = _require_cited_format(entry, expanded[0], root=root, stack=stack, identifier=identifier)
             if isinstance(cited, Unsupported):
                 gaps.append(cited)
+            else:
+                expanded = (cited,)
         if gate is not None:
-            if len(expanded) != 1 and any(item.bit_width != 0 or item.array is not None for item in expanded):
+            # A copied Date Time layout is several whole-word members. A packed flags word is
+            # one parent plus its slices. Both keep one presence gate on every member.
+            whole = all(item.bit_width == 0 and item.array is None for item in expanded)
+            packed = (
+                len(expanded) > 1
+                and expanded[0].bit_width == 0
+                and expanded[0].array is None
+                and all(item.bit_width != 0 and item.array is None for item in expanded[1:])
+            )
+            if len(expanded) != 1 and not whole and not packed:
                 return Unsupported(rule="presence", detail=f"{raw.field} expands to more than one member")
             expanded = tuple(with_presence(item, gate) for item in expanded)
         for item in expanded:
@@ -367,8 +388,9 @@ def _build_fields(
             fields.append(fitted)
     if any(field.wire_type is WireType.UTF8 for field in fields) and len(fields) != 1:
         return Unsupported(rule="utf8", detail="utf8 length is the whole value")
-    if any(field.wire_type is WireType.GATT_UUID for field in fields) and len(fields) != 1:
-        return Unsupported(rule="gatt_uuid", detail="gatt_uuid length is the whole value")
+    uuid_indexes = [index for index, field in enumerate(fields) if field.wire_type is WireType.GATT_UUID]
+    if uuid_indexes and uuid_indexes != [len(fields) - 1]:
+        return Unsupported(rule="gatt_uuid", detail="gatt_uuid must be the last field")
     return gaps[0] if gaps else tuple(fields)
 
 

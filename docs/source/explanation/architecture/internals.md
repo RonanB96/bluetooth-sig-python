@@ -29,8 +29,9 @@ types include:
 - UTF-8 capacity and bit slice;
 - array bounds and count-prefix mode.
 
-Presence is stored in the row and gates a field on a leading flags word. The codec walks the wire
-cursor dynamically.
+Presence is stored in the row and gates a field on a leading flags word. A gated packed word
+and its slices share that gate. A ``gatt_uuid`` field is the remaining 2 or 16 octets and must
+be last. The codec walks the wire cursor dynamically.
 
 The build-time source and emission stages are documented in
 [Build-time source registries](registry-system.md). The generation commands belong to the
