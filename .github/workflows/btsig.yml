@@ -93,6 +93,15 @@ jobs:
           cmake -S btsig -B btsig/build -G Ninja
           cmake --build btsig/build
 
+      - name: Run generated library clang-tidy
+        run: |
+          mapfile -t generated_files < <(python -c 'import json; print("\n".join(entry["file"] for entry in json.load(open("btsig/build/compile_commands.json")) if "/btsig/generated/" in entry["file"]))')
+          if [[ ${#generated_files[@]} -eq 0 ]]; then
+            echo "No generated library translation units found"
+            exit 1
+          fi
+          clang-tidy-18 -p btsig/build "${generated_files[@]}"
+
       - name: Configure and build the samples
         run: |
           cmake -S examples/characteristic_api -B examples/characteristic_api/build -G Ninja
