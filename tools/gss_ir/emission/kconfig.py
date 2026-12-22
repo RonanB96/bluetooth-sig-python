@@ -83,13 +83,16 @@ def _kconfig_entry(symbol: str, item: _Characteristic) -> str:
 
     Returns:
         Kconfig text whose prompt contains the short description and ``0xUUID``.
+        The default is on only when ``BTSIG_HOST_CATALOGUE`` is set, so the
+        host library keeps the full catalogue and a Zephyr application selects
+        each codec.
     """
     sentence = _short_sentence(item.description, item.pascal_name)
     uuid = f"0x{item.uuid:04X}"
     return (
         f"config {symbol}\n"
         f'\tbool "{sentence} ({uuid})"\n'
-        f"\tdefault y\n"
+        f"\tdefault y if BTSIG_HOST_CATALOGUE\n"
         f"\thelp\n"
         f"\t  {item.identifier}\n"
         f"\t  UUID {uuid}. {sentence}\n"

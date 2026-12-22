@@ -43,7 +43,24 @@ def test_kconfig_index_uses_rsource_relative_to_generated() -> None:
     assert text == 'rsource "humidity/Kconfig"\nrsource "temperature/Kconfig"\n'
 
 
-def test_descriptor_kconfig_defaults_enabled() -> None:
+def test_characteristic_kconfig_defaults_on_for_host_catalogue() -> None:
+    item = SimpleNamespace(
+        name="temperature",
+        description="The Temperature characteristic is used to represent a temperature.",
+        pascal_name="Temperature",
+        identifier="org.bluetooth.characteristic.temperature",
+        uuid=0x2A6E,
+    )
+
+    text = _characteristic_kconfig(item)
+
+    assert "config BTSIG_CHAR_TEMPERATURE" in text
+    assert "\tdefault y if BTSIG_HOST_CATALOGUE\n" in text
+    assert "\tdefault y\n" not in text
+    assert "(0x2A6E)" in text
+
+
+def test_descriptor_kconfig_defaults_on_for_host_catalogue() -> None:
     item = SimpleNamespace(
         name="client_characteristic_configuration",
         description="Client Characteristic Configuration.",
@@ -55,5 +72,6 @@ def test_descriptor_kconfig_defaults_enabled() -> None:
     text = _descriptor_kconfig(item)
 
     assert "config BTSIG_DESC_CLIENT_CHARACTERISTIC_CONFIGURATION" in text
-    assert "default y" in text
+    assert "\tdefault y if BTSIG_HOST_CATALOGUE\n" in text
+    assert "\tdefault y\n" not in text
     assert "(0x2902)" in text

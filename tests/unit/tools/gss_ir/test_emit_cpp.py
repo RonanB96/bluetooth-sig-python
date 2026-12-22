@@ -182,7 +182,7 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
     kconfig = (
         "config BTSIG_CHAR_EXAMPLE\n"
         '\tbool "Example level. (0x0001)"\n'
-        "\tdefault y\n"
+        "\tdefault y if BTSIG_HOST_CATALOGUE\n"
         "\thelp\n"
         "\t  org.bluetooth.characteristic.example\n"
         "\t  UUID 0x0001. Example level.\n"

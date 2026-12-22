@@ -1,5 +1,12 @@
 mainmenu "Bluetooth SIG characteristic codecs"
 
+# Host builds compile the generated catalogue unless a fragment disables a
+# codec. The Zephyr module omits this symbol, so the same generated files
+# leave each codec off until the application selects it.
+config BTSIG_HOST_CATALOGUE
+	bool
+	default y
+
 menuconfig BTSIG
 	bool "Bluetooth SIG characteristic codecs"
 	default y
