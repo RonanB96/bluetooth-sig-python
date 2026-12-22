@@ -215,6 +215,69 @@ is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
 - **Resolution evidence:** Distinct IR member names that keep the parenthetical discriminator,
   without guessing a unit or zone count.
 
+### KC-016: Appearance AD characteristic reuse
+
+- **Status:** Unresolved source gap; Appearance AD keeps its standalone layout.
+- **Affected:** Appearance advertising data type `0x19`.
+- **Current behaviour:** The generated Appearance AD codec uses the authored AD enumeration.
+- **Sources:** Core Specification Supplement 15 Part A 1.12.1 states that the Appearance AD
+  value shall be the same as the Appearance characteristic. The retained GSS tree has no
+  Appearance characteristic document to reuse.
+- **Resolution evidence:** An Appearance characteristic source whose descriptor matches the
+  AD value, plus encode and decode vectors that use that shared layout.
+
+### KC-017: Advertising Interval - long width selection
+
+- **Status:** Codec gap; the type stays untranslated.
+- **Affected:** Advertising Interval - long `0x2F`.
+- **Current behaviour:** No generated AD codec. The payload stays raw.
+- **Sources:** Core Specification Supplement 15 Part A 1.15 Table 1.16 defines the value as
+  `uint24` or `uint32`.
+- **Resolution evidence:** A schema rule that selects the wire width from the AD value length,
+  with vectors for both widths.
+
+### KC-018: Broadcast_Code AD representation
+
+- **Status:** Unresolved source conflict; the type stays untranslated.
+- **Affected:** Broadcast_Code `0x2D`.
+- **Current behaviour:** No generated AD codec. The payload stays raw.
+- **Sources:** Core Specification Supplement 15 Part A 1.22 says the value contains the string
+  format of Broadcast_Code. Core Specification 6.3 Volume 3 Part C 3.2.6 represents
+  Broadcast_Code as a UI string of 4 to 16 UTF-8 octets or as a 128-bit value on other levels.
+- **Resolution evidence:** One authoritative AD wire representation and matching vectors.
+
+### KC-019: BIGInfo packed figure
+
+- **Status:** Incomplete retained layout; the type stays untranslated.
+- **Affected:** BIGInfo `0x2C`.
+- **Current behaviour:** No generated AD codec. The payload stays raw.
+- **Sources:** Core Specification Supplement 15 Part A 1.21 defers to Core Specification 6.3
+  Volume 6 Part B 4.4.6.11 Figure 4.40. The retained text gives the 33-octet and 57-octet
+  lengths and field meanings, and does not extract the figure bit packing.
+- **Resolution evidence:** A complete field table with bit offsets taken from the figure,
+  including encrypted and unencrypted lengths.
+
+### KC-020: Broadcast_Name length bounds
+
+- **Status:** Deferred validation; the UTF-8 wire layout is generated.
+- **Affected:** Broadcast_Name `0x30`.
+- **Current behaviour:** The generated codec accepts any AD-length UTF-8 value.
+- **Sources:** Public Broadcast Profile 1.0.2 section 5.1.1 Table 5.1 defines a UTF-8 string
+  of 4 to 32 octets for transmission and requires a scanner to accept up to 128 octets.
+- **Resolution evidence:** Transmit and receive length checks that keep those two bounds
+  distinct, with vectors at 3, 4, 32, 33 and 128 octets.
+
+### KC-021: Channel Map Update Indication RFU bits
+
+- **Status:** Deferred validation; the five-octet ChM layout is generated.
+- **Affected:** Channel Map Update Indication `0x28`.
+- **Current behaviour:** Each ChM octet accepts `0` through `255`.
+- **Sources:** Core Specification 6.3 Volume 6 Part B 2.3.3.1 states that ChM bits 37, 38
+  and 39 are reserved for future use. Core Specification Supplement 15 Part A 1.20 Table
+  1.21 sizes ChM as octets 0-4.
+- **Resolution evidence:** An opt-in check that those three bits are zero on transmit,
+  with receive vectors that preserve non-zero RFU bits.
+
 ## Verification gaps
 
 The assessment has no matching characteristic definitions in the retained GATT Specification

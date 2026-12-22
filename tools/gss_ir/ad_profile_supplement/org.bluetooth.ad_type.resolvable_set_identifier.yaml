@@ -1,0 +1,13 @@
+# Source: Coordinated Set Identification Service 1.1, 3.1.2 RSI AD Type (Table 3.1).
+ad_type:
+  identifier: org.bluetooth.ad_type.resolvable_set_identifier
+  name: Resolvable Set Identifier
+  value: 0x2E
+  description: Six-octet Resolvable Set Identifier. Generation and resolution stay outside this layout.
+  structure:
+    - field: Resolvable Set Identifier
+      type: uint48
+      size: "6"
+      description: |-
+        Six-octet RSI value.
+        Allowed range is 0 to 281474976710655.

@@ -122,6 +122,23 @@ def test_normalised_ess_remainder_is_one_uint16_change_index() -> None:
     assert schema.document.fields[0].enumerators == ()
 
 
+def test_complete_profile_remainders_are_mapped_from_retained_text() -> None:
+    schemas = {schema.uuid: schema for schema in normalise_service_data(ROOT)}
+
+    weight = schemas[0x181D]
+    pressure = schemas[0x1810]
+    audio = schemas[0x1853]
+    assert weight.document.fields[0].name == "user_id_list"
+    assert weight.document.fields[0].array is not None
+    assert weight.document.fields[0].array.minimum == 1
+    assert pressure.document.fields[0].array is not None
+    assert pressure.document.fields[0].array.minimum == 1
+    assert [(field.name, field.wire_type) for field in audio.document.fields] == [
+        ("announcement_type", WireType.UINT8),
+    ]
+    assert [item.value for item in audio.document.fields[0].enumerators] == [0, 1]
+
+
 def test_empty_service_data_directory_has_no_typed_remainders(tmp_path: Path) -> None:
     root = tmp_path / "root"
     service_data_directory(root).mkdir(parents=True)

@@ -47,6 +47,7 @@ static btsig_error decode_uint128_array(btsig_bytes input, uint8_t* output, cons
 static btsig_error decode_scalar_array(btsig_bytes input, uint8_t* output, const btsig_field_descriptor* field,
                                        const FieldRefs* refs, uint16_t length, size_t width, size_t* octet) {
     const size_t data_offset = codec_array_data_offset(field);
+    const size_t stride = codec_array_element_size(field);
     for (size_t i = 0; i < length; ++i) {
         int64_t raw;
         btsig_error status = btsig_wire_read(input.data + *octet, width, field->wire.type, &raw);
@@ -56,7 +57,7 @@ static btsig_error decode_scalar_array(btsig_bytes input, uint8_t* output, const
         if (!codec_value_accepted(raw, field, refs->allowed)) {
             return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, input);
         }
-        if (output && !codec_store_member(output + data_offset + i * width, field, raw)) {
+        if (output && !codec_store_member(output + data_offset + i * stride, field, raw)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, refs->name, input);
         }
         *octet += width;
@@ -118,9 +119,10 @@ static btsig_error encode_scalar_array(const CodecSink* sink, const btsig_field_
                                        const FieldRefs* refs, const uint8_t* data, uint16_t count, size_t width,
                                        size_t* octet) {
     const btsig_bytes bytes = codec_sink_bytes(sink);
+    const size_t stride = codec_array_element_size(field);
     for (size_t i = 0; i < count; ++i) {
         int64_t raw;
-        btsig_error status = codec_load_integer(data + i * width, field->member.kind, &raw);
+        btsig_error status = codec_load_integer(data + i * stride, field->member.kind, &raw);
         if (status.status != BTSIG_OK) {
             return codec_annotate(status, refs->name, bytes);
         }

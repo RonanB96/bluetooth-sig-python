@@ -1,0 +1,39 @@
+# Source: 3D Synchronization Profile 1.0.3, 5.1.2.1 3D Information (Table 5.2).
+ad_type:
+  identifier: org.bluetooth.ad_type.3d_information_data
+  name: 3D Information Data
+  value: 0x3D
+  description: |-
+    One flags octet and one path-loss threshold, followed by any additional
+    octets that a later profile revision may append.
+  structure:
+    - field: Information Flags
+      type: boolean[8]
+      size: "1"
+      description: |-
+        Named 3D Information flag bits.
+        Allowed range is 0 to 255.
+    - field: Path Loss Threshold
+      type: uint8
+      size: "1"
+      description: |-
+        Maximum allowable path attenuation in dB.
+        Allowed range is 0 to 255.
+    - field: Additional 3D Information
+      type: uint8[n]
+      size: variable
+      description: Zero or more additional octets after the current profile fields.
+  fields:
+    - name: Information Flags
+      description: Named 3D Information flag bits.
+      values:
+        - bit: "0"
+          description: Association Notification supported when set
+        - bit: "1"
+          description: Battery Level Reporting supported when set
+        - bit: "2"
+          description: Send Battery Level Report on Start-up Synchronization when set
+        - bit: 3-6
+          description: Reserved for Future Use
+        - bit: "7"
+          description: Factory Test Mode when set

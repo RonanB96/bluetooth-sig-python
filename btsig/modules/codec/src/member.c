@@ -68,6 +68,11 @@ size_t codec_array_data_offset(const btsig_field_descriptor* field) {
     return align == 0 ? 0 : (sizeof(uint16_t) + align - 1) / align * align;
 }
 
+size_t codec_array_element_size(const btsig_field_descriptor* field) {
+    // C storage can be wider than the wire element, as with uint48 stored in uint64_t.
+    return member_size(field->member.kind);
+}
+
 static size_t member_bytes(const btsig_field_descriptor* field) {
     if (field->wire.array_capacity) {
         return codec_array_data_offset(field) + member_size(field->member.kind) * (size_t)field->wire.array_capacity;

@@ -241,10 +241,10 @@ Any other Service Data UUID leaves the remainder as opaque octets.
 
 ### Remaining scope
 
-- generated schemas for all assigned AD types;
-- profile-defined AD payloads;
-- characteristic-schema reuse inside AD layouts;
-- typed Service Data remainders for every retained complete mapping;
+- generated schemas for assigned AD types that still lack a complete schema-version-1 layout;
+- remaining profile-defined AD payloads whose retained text is incomplete or Mesh;
+- characteristic-schema reuse inside AD layouts, including Appearance;
+- typed Service Data remainders whose retained mapping needs count-selected lists or Mesh;
 - broader assigned-number and user documentation coverage.
 
 ### Rejected alternatives

@@ -4,7 +4,9 @@ This directory contains the standalone payload layouts currently supported for
 Core Specification Supplement 15 Advertising Data (AD) types. Assigned
 `value` and `name` identity comes from
 `bluetooth_sig/assigned_numbers/core/ad_types.yaml`. Do not put assigned
-numbers, packet headers, scanning state, or characteristic sources here.
+numbers, packet headers, scanning state, characteristic sources, or
+profile-defined AD layouts here. Profile-defined layouts live in
+`tools/gss_ir/ad_profile_supplement/`.
 
 ## Document identity
 
@@ -48,6 +50,7 @@ unsupported until the relevant normaliser or C-emitter stage lands:
 - fixed homogeneous integer arrays when the element count is exact;
 - variable counted Boolean-octet arrays using `boolean[]`;
 - homogeneous UUID arrays using `uuid16[]`, `uuid32[]`, or `uuid128[]`;
+- homogeneous `uint48[]` arrays of 6-octet addresses;
 - `utf8s` only when the entire AD value is UTF-8 and its size rule is known;
 - a trailing `uint8[n]` remainder after a fixed-width prefix, with `size: variable`;
 - ordered scalar fields for a composite fixed-length value.
@@ -130,6 +133,16 @@ Identifier Code and remainder separate. UUID-list and UUID-prefix documents
 use the corresponding `uuid16`, `uuid32`, or `uuid128` source type; opaque
 remainders use `uint8[n]`.
 
+## Address, URI, feature and ACAD inventory
+
+The remaining Core Supplement documents with complete layouts in this directory are:
+
+- `0x17` Public Target Address
+- `0x18` Random Target Address
+- `0x24` URI
+- `0x27` LE Supported Features
+- `0x28` Channel Map Update Indication
+
 ## Tail and flag inventory
 
 The remaining three generated source documents are:
@@ -157,19 +170,16 @@ bits are public constants while present extension bits remain raw. Local Names
 (1.2) use `utf8s` and are capped by the one-structure AD value bound. Generated
 Local Name codecs reject malformed UTF-8.
 
-URI (1.18) and LE Supported Features (1.19) remain excluded until a complete
-bounded source form is defined. Target addresses (1.13 and 1.14) repeat an
-address rather than defining one fixed value.
-
-`Advertising Interval - long` (1.15) selects `uint24` or `uint32`, while
-Channel Map Update Indication (1.20) uses `boolean[37]`; schema version 1 has no
-exact alternative-width selector or Boolean word wider than 32 bits. BIGInfo
-(1.21) and Broadcast_Code (1.22) defer their formats to other specifications.
-Encrypted Data (1.23) has a variable encrypted payload and is excluded from
-translation of cryptography. Device ID at value `0x10` and values `0x25`,
-`0x26`, `0x29`, `0x2A`, `0x2B`, `0x2E`, `0x30`, `0x33`, `0x34`, and `0x3D`
-are profile-defined; value `0x10` in this directory is specifically the Core
-Supplement `Security Manager TK Value`.
+`Advertising Interval - long` (1.15) selects `uint24` or `uint32`; schema
+version 1 has no exact alternative-width selector. BIGInfo (1.21) is a packed
+controller structure whose retained Core text is a figure rather than a field
+table. Broadcast_Code (1.22) has conflicting string and 128-bit
+representations. Encrypted Data (1.23) has a variable encrypted payload and is
+excluded from translation of cryptography. Device ID shares value `0x10` with
+`Security Manager TK Value`; dispatch is by assigned value, so this directory
+keeps the Core Supplement TK layout. Values `0x25`, `0x26`, `0x33`, and `0x34`
+remain without a complete schema-version-1 layout. Mesh values `0x29`, `0x2A`,
+and `0x2B` stay out of scope.
 
 ## Validation and generation
 

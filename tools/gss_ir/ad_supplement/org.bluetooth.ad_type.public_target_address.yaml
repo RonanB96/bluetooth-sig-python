@@ -1,0 +1,14 @@
+# Source: Core Specification Supplement 15, Part A, 1.13 Public Target Address (Table 1.14).
+ad_type:
+  identifier: org.bluetooth.ad_type.public_target_address
+  name: Public Target Address
+  value: 0x17
+  description: One or more Public Device Address values of intended advertisement recipients.
+  structure:
+    - field: Public Target Address
+      type: uint48[]
+      size: 6-252
+      description: |-
+        One or more 6-octet Public Device Address values, in transmission order.
+        Every 48-bit pattern is carried unchanged.
+        Allowed range is 0 to 281474976710655.
