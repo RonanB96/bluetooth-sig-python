@@ -29,6 +29,7 @@ enum {
     hour_4 = 4,
     minute_3 = 3,
     second_1 = 1,
+    date_part_unknown = 0,
     fraction_128 = 128,
     cgm_octets = 6,
     csc_wheel_octets = 7,
@@ -202,9 +203,10 @@ static void test_day_date_time_and_exact_time_vectors(void** state) {
     assert_memory_equal(encoded, day_date, sizeof day_date);
     btsig_test_assert_error(btsig_decode_day_date_time((btsig_bytes){unknown_year, sizeof unknown_year}, NULL, &day),
                             BTSIG_NOT_KNOWN);
-    day.date_time_year = year_2024;
-    day.date_time_month = month_december;
-    day.date_time_day = day_22;
+    /* Shared not-known meanings stamp only fields that already hold the sentinel raw. */
+    day.date_time_year = date_part_unknown;
+    day.date_time_month = date_part_unknown;
+    day.date_time_day = date_part_unknown;
     day.date_time_hours = hour_4;
     day.date_time_minutes = minute_3;
     day.date_time_seconds = second_1;
