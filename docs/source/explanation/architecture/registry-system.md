@@ -15,13 +15,15 @@ The C runtime does not read YAML. `bluetooth_sig/` is a read-only build-time sub
 | Battery Service 1.1 Table 3.1 | Generated Battery Service membership list; Battery Service has no permitted-characteristics YAML |
 | `assigned_numbers/uuids/service_class.yaml` | SDP class IDs; not a GATT service table |
 
-`tools/gss_ir/sources/` is the only production source-reader boundary. Normalisation writes
-canonical IR, a manifest, a classification and an error list. Emission reads IR; it does not inspect
-SIG YAML.
+`tools/gss_ir/sources/` is the only production source-reader boundary. Characteristic
+normalisation writes canonical IR, a manifest, a classification and an error list.
+Characteristic emission reads that IR and does not inspect SIG YAML. Assigned-numbers and
+service-membership emission call their own normalisers, which read YAML through
+`tools/gss_ir/sources/`.
 
 | Area | Owner |
 | --- | --- |
-| Source parsing and normalisation | `tools/gss_ir/sources/` and `tools/gss_ir/normalise/` |
+| Source parsing and normalisation | `tools/gss_ir/sources/`, `tools/gss_ir/normalise/`, `tools/gss_ir/assigned_numbers/`, and `tools/gss_ir/service_membership/` |
 | Canonical IR contract | `tools/gss_ir/v1.py` and `tools/gss_ir/README.md` |
 | C/CMake/Kconfig emission | `tools/gss_ir/emission/` |
 | Generated C | `btsig/generated/`, never hand-edited |

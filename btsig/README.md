@@ -28,7 +28,9 @@ Generated files must not be hand-edited.
 - `btsig::warnings` is an optional compiler-warning interface used by repository targets.
 - Runtime code under `modules/` does not import Bluetooth stack headers.
 - `generated/` is emitter output and must not be hand-edited.
-- C APIs and build configuration belong in the owning module, not in generated wrappers.
+- Handwritten C APIs and build configuration belong in `modules/`.
+- Assigned-number name lookup and the service-membership helper are public APIs emitted into
+  `generated/`; they are not handwritten wrappers.
 
 See the [C API reference](../docs/source/api/index.md) for signatures, the
 [build tutorial](../docs/source/tutorials/installation.md) for consumer setup, and the

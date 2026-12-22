@@ -43,7 +43,7 @@ def test_membership_tables_cover_yaml_rows_and_battery_table_3_1() -> None:
     for path in iter_permitted_characteristics_paths(ROOT):
         for row in read_permitted_characteristics(path):
             emitted = {item.identifier for item in memberships[row.service].characteristics}
-            assert set(row.characteristics) <= emitted
+            assert set(row.characteristics) == emitted
     assert memberships["org.bluetooth.service.cooking_zone"].service_uuid is None
 
     battery_names = read_battery_service_table_3_1_names(battery_service_table_path(ROOT))
@@ -52,6 +52,9 @@ def test_membership_tables_cover_yaml_rows_and_battery_table_3_1() -> None:
     assert "org.bluetooth.characteristic.battery_level" in battery
     ess = {item.identifier for item in memberships["org.bluetooth.service.environmental_sensing"].characteristics}
     assert "org.bluetooth.characteristic.temperature" in ess
+    assert "org.bluetooth.characteristic.humidity" in ess
+    assert "org.bluetooth.characteristic.pressure" in ess
+    assert "org.bluetooth.characteristic.battery_level_status" in battery
     assert "org.bluetooth.characteristic.co2_concentration" not in ess
     assert "org.bluetooth.characteristic.voc_concentration" not in ess
 

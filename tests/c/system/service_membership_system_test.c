@@ -8,6 +8,9 @@ enum {
     battery_service_uuid = 0x180F,
     temperature_uuid = 0x2A6E,
     battery_level_uuid = 0x2A19,
+    humidity_uuid = 0x2A6F,
+    pressure_uuid = 0x2A6D,
+    battery_level_status_uuid = 0x2BED,
     co2_concentration_uuid = 0x2B8C,
     voc_concentration_uuid = 0x2BE7,
 };
@@ -27,6 +30,9 @@ static void test_helper_accepts_temperature_on_ess_and_battery_level_on_battery_
     const btsig_uuid temperature = uuid16(temperature_uuid);
     const btsig_uuid battery_service = uuid16(battery_service_uuid);
     const btsig_uuid battery_level = uuid16(battery_level_uuid);
+    const btsig_uuid humidity = uuid16(humidity_uuid);
+    const btsig_uuid pressure = uuid16(pressure_uuid);
+    const btsig_uuid battery_level_status = uuid16(battery_level_status_uuid);
     btsig_uuid ess_128 = {.kind = BTSIG_UUID_KIND_128};
     btsig_uuid temperature_128 = {.kind = BTSIG_UUID_KIND_128};
     (void)state;
@@ -36,6 +42,9 @@ static void test_helper_accepts_temperature_on_ess_and_battery_level_on_battery_
     btsig_test_assert_error(btsig_service_permits_characteristic(&ess, &temperature), BTSIG_OK);
     btsig_test_assert_error(btsig_service_permits_characteristic(&ess_128, &temperature_128), BTSIG_OK);
     btsig_test_assert_error(btsig_service_permits_characteristic(&battery_service, &battery_level), BTSIG_OK);
+    btsig_test_assert_error(btsig_service_permits_characteristic(&ess, &humidity), BTSIG_OK);
+    btsig_test_assert_error(btsig_service_permits_characteristic(&ess, &pressure), BTSIG_OK);
+    btsig_test_assert_error(btsig_service_permits_characteristic(&battery_service, &battery_level_status), BTSIG_OK);
 }
 
 static void test_helper_accepts_32_bit_alias_on_the_base_uuid(void** state) {
