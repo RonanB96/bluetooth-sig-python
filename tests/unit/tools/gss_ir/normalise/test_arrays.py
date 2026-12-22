@@ -7,6 +7,7 @@ import pytest
 from tools.gss_ir.normalise.arrays import array_field
 from tools.gss_ir.normalise.result import Unsupported
 from tools.gss_ir.sources.gss import GssField
+from tools.gss_ir.v1 import WireType
 
 
 @pytest.mark.parametrize(
@@ -49,6 +50,10 @@ def test_array_resolves_octet_bounds(
             "unsupported element type or bit size",
         ),
         (
+            GssField(field="Values", type_text="uint24[0-2]", size="0-6", description=""),
+            "unsupported element type or bit size",
+        ),
+        (
             GssField(field="Values", type_text="uint16[1-3]", size="4-6", description=""),
             "bounds disagree",
         ),
@@ -68,6 +73,24 @@ def test_array_rejects_unrepresentable_source_shapes(field: GssField, detail: st
     assert isinstance(result, Unsupported)
     assert result.rule == "array"
     assert detail in result.detail
+
+
+def test_uint48_array_keeps_six_octet_elements() -> None:
+    result = array_field(
+        GssField(
+            field="Addresses",
+            type_text="uint48[]",
+            size="6-252",
+            description="Allowed range is 0 to 281474976710655.",
+        ),
+        {},
+    )
+
+    assert not isinstance(result, Unsupported)
+    assert result is not None
+    assert result.wire_type is WireType.UINT48
+    assert result.array is not None
+    assert (result.array.minimum, result.array.capacity) == (1, 42)
 
 
 @pytest.mark.parametrize(

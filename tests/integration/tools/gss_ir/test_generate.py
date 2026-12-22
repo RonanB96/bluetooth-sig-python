@@ -543,7 +543,7 @@ def test_emitted_ad_code_stays_in_its_own_output_tree(tmp_path: Path) -> None:
         and path.endswith(".c")
         and path != "btsig/generated/ad/src/ad_types.c"
     ]
-    assert len(codec_sources) == 32
+    assert len(codec_sources) == 40
     assert "btsig/generated/ad/include/btsig/ad/ad_types.h" in emitted
     assert all(path.startswith("btsig/generated/ad/") for path in emitted)
     registry = emitted["btsig/generated/ad/src/ad_types.c"].decode()

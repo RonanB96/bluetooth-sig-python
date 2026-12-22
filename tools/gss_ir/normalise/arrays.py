@@ -31,9 +31,7 @@ def array_field(raw: GssField, units: dict[str, int]) -> ScalarField | Unsupport
     if not match:
         return None
     element, bound = match.groups()
-    if (element == "boolean" and bound is not None) or (
-        bound is None and element != "boolean" and not element.startswith("uuid")
-    ):
+    if element == "boolean" and bound is not None:
         return None
     uuid_spec = fixed_uuid(element)
     wire = uuid_spec[0] if uuid_spec is not None else WireType.BOOLEAN8 if element == "boolean" else WireType(element)
@@ -43,6 +41,7 @@ def array_field(raw: GssField, units: dict[str, int]) -> ScalarField | Unsupport
     low, high = 0, ATT_MAX_VALUE_OCTETS // width
     counted = bound == "Count"
     fixed = bound is not None and bound.isdigit()
+    span = None
     if bound is not None and (span := _SPAN.fullmatch(bound)):
         low, high = map(int, span.groups())
     elif fixed:

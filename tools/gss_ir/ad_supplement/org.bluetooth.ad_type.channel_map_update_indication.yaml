@@ -1,0 +1,21 @@
+# Source: Core Specification Supplement 15, Part A, 1.20 Channel Map Update Indication (Table 1.21).
+# Source channel map: Core Specification 6.3, Volume 6, Part B, 2.3.3.1.
+ad_type:
+  identifier: org.bluetooth.ad_type.channel_map_update_indication
+  name: Channel Map Update Indication
+  value: 0x28
+  description: Five-octet channel map followed by the periodic-advertising instant.
+  structure:
+    - field: ChM
+      type: uint8[5]
+      size: "5"
+      description: |-
+        Five channel-map octets. Bit n of the 40-bit little-endian word is data channel n
+        for n from 0 through 36. Bits 37 through 39 occupy the remaining bits of the last octet.
+        Allowed range is 0 to 255.
+    - field: Instant
+      type: uint16
+      size: "2"
+      description: |-
+        Periodic advertising event counter at which the new channel map applies.
+        Allowed range is 0 to 65535.

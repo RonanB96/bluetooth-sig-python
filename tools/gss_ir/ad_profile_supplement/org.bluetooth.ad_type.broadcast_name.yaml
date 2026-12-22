@@ -1,0 +1,13 @@
+# Source: Public Broadcast Profile 1.0.2, 5.1.1 Broadcast_Name Data AD Type (Table 5.1).
+ad_type:
+  identifier: org.bluetooth.ad_type.broadcast_name
+  name: Broadcast_Name
+  value: 0x30
+  description: UTF-8 Broadcast_Name occupying the complete AD value.
+  structure:
+    - field: Broadcast_Name
+      type: utf8s
+      size: variable
+      description: |-
+        UTF-8 Broadcast_Name octets. Transmitters use 4 to 32 octets.
+        Receivers accept up to 128 octets.

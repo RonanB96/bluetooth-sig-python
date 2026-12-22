@@ -29,6 +29,7 @@ AD_TYPE_ASSIGNED_RULE = "ad_type_assigned"
 AD_VALUE_MAX_OCTETS = 254
 
 _AD_DIRECTORY = Path("tools/gss_ir/ad_supplement")
+_AD_PROFILE_DIRECTORY = Path("tools/gss_ir/ad_profile_supplement")
 
 _AD_TYPES = Path("bluetooth_sig/assigned_numbers/core/ad_types.yaml")
 
@@ -40,11 +41,15 @@ def iter_ad_type_paths(root: Path | None = None) -> tuple[Path, ...]:
         root: Repository root.
 
     Returns:
-        Sorted paths of ``org.bluetooth.ad_type.*.yaml`` under ``tools/gss_ir/ad_supplement``.
-        A missing directory returns an empty tuple.
+        Sorted paths of ``org.bluetooth.ad_type.*.yaml`` under ``tools/gss_ir/ad_supplement``
+        and ``tools/gss_ir/ad_profile_supplement``. A missing directory is ignored.
     """
     repo = repository_root() if root is None else root
-    return tuple(sorted((repo / _AD_DIRECTORY).glob("org.bluetooth.ad_type.*.yaml")))
+    paths = [
+        *(repo / _AD_DIRECTORY).glob("org.bluetooth.ad_type.*.yaml"),
+        *(repo / _AD_PROFILE_DIRECTORY).glob("org.bluetooth.ad_type.*.yaml"),
+    ]
+    return tuple(sorted(paths))
 
 
 def _limit_ad_arrays(fields: tuple[ScalarField, ...]) -> tuple[ScalarField, ...] | Unsupported:

@@ -1,0 +1,11 @@
+# Source: Core Specification Supplement 15, Part A, 1.18 Uniform Resource Identifier (Table 1.19).
+ad_type:
+  identifier: org.bluetooth.ad_type.uri
+  name: URI
+  value: 0x24
+  description: URI occupying the complete AD value as UTF-8 octets, including the leading scheme code point.
+  structure:
+    - field: URI
+      type: utf8s
+      size: variable
+      description: UTF-8 URI octets occupying the complete AD value.

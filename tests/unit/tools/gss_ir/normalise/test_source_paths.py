@@ -65,7 +65,12 @@ def test_ad_type_paths_return_only_advertising_documents(unit_files: FakeFileTre
     )
     unit_files.write("tools/gss_ir/ad_supplement/org.bluetooth.ad_type.notes.txt", "notes\n")
 
-    assert iter_ad_type_paths(unit_files.root) == (second, first)
+    profile = unit_files.write(
+        "tools/gss_ir/ad_profile_supplement/org.bluetooth.ad_type.profile_signal.yaml",
+        "ad_type: {}\n",
+    )
+
+    assert iter_ad_type_paths(unit_files.root) == (profile, second, first)
 
 
 def test_ad_type_paths_are_empty_when_the_directory_is_absent(unit_files: FakeFileTree) -> None:

@@ -1,0 +1,25 @@
+# Source: Common Audio Profile 1.0.1, Table 8.1.
+# Core Specification Supplement 15 Part A 1.11 leaves the Service Data remainder
+# undefined. A UUID alone does not define a remainder.
+service_data:
+  identifier: org.bluetooth.service.common_audio
+  name: Common Audio
+  uuid: 0x1853
+  description: Common Audio Profile Service Data remainder.
+  structure:
+    - field: Announcement Type
+      type: uint8
+      size: "1"
+      description: |-
+        CAP Announcement Type code.
+        Allowed range is 0 to 1.
+  fields:
+    - name: Announcement Type
+      description: The complete CAP Announcement Type code set.
+      values:
+        - value: 0x00
+          description: General Announcement
+        - value: 0x01
+          description: Targeted Announcement
+        - value: 0x02-0xFF
+          description: Reserved for future use

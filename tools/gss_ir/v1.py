@@ -206,6 +206,7 @@ ARRAY_ELEMENTS = frozenset(
         WireType.SINT16,
         WireType.UINT32,
         WireType.SINT32,
+        WireType.UINT48,
         WireType.UINT128,
     }
 )
@@ -594,7 +595,7 @@ def _check_array(fields: tuple[ScalarField, ...], index: int) -> None:
             or prefix.sentinels
         ):
             raise _semantic_error(f"{field.name}: invalid count prefix")
-    elif index != len(fields) - 1:
+    elif array.minimum != array.capacity and index != len(fields) - 1:
         raise _semantic_error(f"{field.name}: remaining-length array must be last")
 
 

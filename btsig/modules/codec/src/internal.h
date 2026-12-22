@@ -98,6 +98,7 @@ bool codec_present(uint8_t presence, int64_t leading_raw);
 bool codec_member_fits(const btsig_field_descriptor* field, size_t struct_size);
 bool codec_member_storable(const btsig_field_descriptor* field);
 size_t codec_array_data_offset(const btsig_field_descriptor* field);
+size_t codec_array_element_size(const btsig_field_descriptor* field);
 bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int64_t raw);
 btsig_error codec_store_uint128(uint8_t* base, const btsig_field_descriptor* field, const btsig_uint128 value);
 btsig_error codec_load_uint128(const uint8_t* base, const btsig_field_descriptor* field, btsig_uint128 value);

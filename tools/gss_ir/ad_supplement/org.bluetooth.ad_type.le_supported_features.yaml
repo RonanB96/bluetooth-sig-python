@@ -1,0 +1,12 @@
+# Source: Core Specification Supplement 15, Part A, 1.19 LE Supported Features (Table 1.20).
+ad_type:
+  identifier: org.bluetooth.ad_type.le_supported_features
+  name: LE Supported Features
+  value: 0x27
+  description: Counted FeatureSet octets. Trailing all-zero octets are omitted on transmit and remain acceptable on receive.
+  structure:
+    - field: LE Supported Features
+      type: boolean[]
+      size: variable
+      description: |-
+        Counted sequence of FeatureSet octets. Bit n of the sequence is FeatureSet bit n.

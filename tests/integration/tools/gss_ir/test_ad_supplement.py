@@ -413,3 +413,59 @@ def test_flags_and_local_names_use_core_supplement_layouts() -> None:
         assert name.fields[0].name == field_name
         assert name.fields[0].wire_type is WireType.UTF8
         assert name.fields[0].utf8_capacity == 254
+
+
+def test_remaining_complete_core_ad_layouts_are_normalised() -> None:
+    results = _results()
+
+    public_target = results["org.bluetooth.ad_type.public_target_address"]
+    random_target = results["org.bluetooth.ad_type.random_target_address"]
+    uri = results["org.bluetooth.ad_type.uri"]
+    features = results["org.bluetooth.ad_type.le_supported_features"]
+    channel_map = results["org.bluetooth.ad_type.channel_map_update_indication"]
+
+    assert not isinstance(public_target, Unsupported)
+    assert public_target.ad_type == 0x17
+    assert public_target.fields[0].wire_type is WireType.UINT48
+    assert public_target.fields[0].array == ArraySpec(minimum=1, capacity=42)
+    assert not isinstance(random_target, Unsupported)
+    assert random_target.ad_type == 0x18
+    assert random_target.fields[0].array == ArraySpec(minimum=1, capacity=42)
+    assert not isinstance(uri, Unsupported)
+    assert uri.ad_type == 0x24
+    assert uri.fields[0].wire_type is WireType.UTF8
+    assert uri.fields[0].utf8_capacity == 254
+    assert not isinstance(features, Unsupported)
+    assert features.ad_type == 0x27
+    assert features.fields[0].wire_type is WireType.BOOLEAN8
+    assert features.fields[0].array == ArraySpec(minimum=0, capacity=254)
+    assert not isinstance(channel_map, Unsupported)
+    assert channel_map.ad_type == 0x28
+    assert [(field.name, field.wire_type) for field in channel_map.fields] == [
+        ("chm", WireType.UINT8),
+        ("instant", WireType.UINT16),
+    ]
+    assert channel_map.fields[0].array == ArraySpec(minimum=5, capacity=5)
+
+
+def test_profile_ad_layouts_are_normalised_from_the_profile_directory() -> None:
+    results = _results()
+
+    rsi = results["org.bluetooth.ad_type.resolvable_set_identifier"]
+    name = results["org.bluetooth.ad_type.broadcast_name"]
+    three_d = results["org.bluetooth.ad_type.3d_information_data"]
+
+    assert not isinstance(rsi, Unsupported)
+    assert rsi.ad_type == 0x2E
+    assert rsi.fields[0].wire_type is WireType.UINT48
+    assert not isinstance(name, Unsupported)
+    assert name.ad_type == 0x30
+    assert name.fields[0].wire_type is WireType.UTF8
+    assert not isinstance(three_d, Unsupported)
+    assert three_d.ad_type == 0x3D
+    assert [field.name for field in three_d.fields] == [
+        "information_flags",
+        "information_flags_reserved",
+        "path_loss_threshold",
+        "additional_3d_information",
+    ]
