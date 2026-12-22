@@ -131,9 +131,8 @@ static void test_es_measurement_rejects_rfu_flags(void** state) {
     size_t written = 0;
     (void)state;
 
-    btsig_test_assert_error(btsig_decode_es_measurement((btsig_bytes){rfu, sizeof rfu}, NULL, &value),
-                            BTSIG_OUT_OF_RANGE);
-    assert_int_equal(value.flags, 7);
+    btsig_test_assert_error(btsig_decode_es_measurement((btsig_bytes){rfu, sizeof rfu}, NULL, &value), BTSIG_OK);
+    assert_int_equal(value.flags, 1);
     btsig_test_assert_error(btsig_decode_es_measurement((btsig_bytes){zero_flags, sizeof zero_flags}, NULL, &value),
                             BTSIG_OK);
     assert_int_equal(value.flags, 0);
@@ -179,6 +178,21 @@ static void test_valid_range_follows_temperature_humidity_and_pressure(void** st
         btsig_decode_valid_range((btsig_bytes){temperature_wire, sizeof temperature_wire}, NULL, &value),
         BTSIG_INVALID_ARGUMENT);
     assert_true(value.lower_inclusive_value.as.real == 1.0);
+}
+
+static void test_attached_operand_does_not_use_characteristic_sentinels(void** state) {
+    const uint8_t range_wire[] = {0x00, 0x80, 0x00, 0x80};
+    const uint8_t trigger_wire[] = {0x04, 0x00, 0x80};
+    const btsig_context context = attached_context(btsig_characteristic_descriptor_temperature());
+    btsig_valid_range range = {0};
+    btsig_es_trigger_setting trigger = {0};
+    (void)state;
+
+    btsig_test_assert_error(btsig_decode_valid_range((btsig_bytes){range_wire, sizeof range_wire}, &context, &range),
+                            BTSIG_OUT_OF_RANGE);
+    btsig_test_assert_error(
+        btsig_decode_es_trigger_setting((btsig_bytes){trigger_wire, sizeof trigger_wire}, &context, &trigger),
+        BTSIG_OUT_OF_RANGE);
 }
 
 static void assert_trigger_comparison_round_trip(const btsig_characteristic_descriptor* attached, const uint8_t* wire,
@@ -318,6 +332,7 @@ int main(void) {
         cmocka_unit_test(test_es_measurement_round_trip_and_uncertainty_not_available),
         cmocka_unit_test(test_es_measurement_rejects_rfu_flags),
         cmocka_unit_test(test_valid_range_follows_temperature_humidity_and_pressure),
+        cmocka_unit_test(test_attached_operand_does_not_use_characteristic_sentinels),
         cmocka_unit_test(test_es_trigger_setting_operands_follow_condition_and_attached_format),
         cmocka_unit_test(test_es_trigger_setting_without_operand_allows_null_context),
         cmocka_unit_test(test_lookup_accepts_32_bit_and_sig_base_128_bit_uuids),

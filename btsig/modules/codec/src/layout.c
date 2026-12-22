@@ -192,6 +192,9 @@ bool codec_resolve_attached(const btsig_field_descriptor* field, const btsig_con
     resolved->presence_codes = presence_codes;
     resolved->scalar_kind = attached.member.kind;
     resolved->from_attached = 1;
+    // GSS 4.1 and ESS Table 3.11 give type, units, and M/d/b, not characteristic sentinels.
+    resolved->limits.sentinels.offset = 0;
+    resolved->limits.sentinels.count = 0;
     return btsig_wire_width(resolved->wire.type) != 0 || resolved->wire.type == BTSIG_WIRE_UINT128;
 }
 

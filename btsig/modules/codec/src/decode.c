@@ -49,6 +49,13 @@ static btsig_error decode_slice(const DecodeInput* in, const btsig_field_descrip
     return codec_accept(in->bytes);
 }
 
+// All-RFU flags generate a closed [0, 0] domain so encode rejects non-zero bits.
+// Core 6.3 Vol 1 Part E 2.4.1: RFU bits are ignored on receive and must not fail decode.
+static bool rfu_bits_ignored_on_receive(const btsig_field_descriptor* field) {
+    return field->limits.raw_minimum == 0 && field->limits.raw_maximum == 0 && field->limits.flag_mask == 0 &&
+           field->limits.allowed.count == 0;
+}
+
 // The value a sentinel or an out-of-domain raw reading stands for, or OK when the raw value is usable.
 static btsig_error classify_raw(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
                                 int64_t stored_raw) {
@@ -56,10 +63,10 @@ static btsig_error classify_raw(const DecodeInput* in, const btsig_field_descrip
     if (sentinel != NULL) {
         return codec_make_error(codec_sentinel_status(sentinel->meaning), refs->name, in->bytes);
     }
-    if (!codec_value_accepted(stored_raw, field, refs->allowed)) {
-        return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, in->bytes);
+    if (codec_value_accepted(stored_raw, field, refs->allowed) || rfu_bits_ignored_on_receive(field)) {
+        return codec_accept(in->bytes);
     }
-    return codec_accept(in->bytes);
+    return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, in->bytes);
 }
 
 static btsig_error store_raw(const DecodeInput* in, const btsig_field_descriptor* field, const FieldRefs* refs,
