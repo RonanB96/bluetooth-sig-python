@@ -19,6 +19,8 @@ from tools.gss_ir.normalise import (
     normalise_ad_path,
     normalise_path,
 )
+from tools.gss_ir.service_data import normalise_service_data
+from tools.gss_ir.sources import GssSourceError
 from tools.gss_ir.sources.overrides import warn_handwritten_gss_overlaps
 from tools.gss_ir.v1 import IR_VERSION, IrDocument, encode_ir
 
@@ -73,6 +75,43 @@ def _sig_commit(root: Path) -> str:
     if not commit:
         raise GenerateError("SIG submodule commit is empty")
     return commit
+
+
+def _add_service_data_documents(
+    repo: Path,
+    documents: list[IrDocument],
+    errors: list[dict[str, str]],
+    seen_identifiers: dict[str, str],
+) -> None:
+    """Append validated Service Data remainder IR, recording join failures."""
+    try:
+        remainders = normalise_service_data(repo)
+    except (GssSourceError, OSError) as error:
+        detail = error.detail if isinstance(error, GssSourceError) else str(error)
+        errors.append(
+            {
+                "identifier": "service_data",
+                "source_path": "tools/gss_ir/service_data_supplement",
+                "rule": "service_data",
+                "detail": detail,
+            }
+        )
+        return
+    for schema in remainders:
+        document = schema.document
+        previous = seen_identifiers.get(document.identifier)
+        if previous is not None:
+            errors.append(
+                {
+                    "identifier": document.identifier,
+                    "source_path": document.provenance.source_path,
+                    "rule": "identifier",
+                    "detail": f"duplicate identifier {document.identifier} also read from {previous}",
+                }
+            )
+            continue
+        seen_identifiers[document.identifier] = document.identifier
+        documents.append(document)
 
 
 def _error_record(path: Path, root: Path, result: Unsupported) -> dict[str, str]:
@@ -223,6 +262,7 @@ def generate_characteristics(
         seen_identifiers[result.identifier] = path.stem
         seen_ad_values[ad_value] = result.identifier
         documents.append(result)
+    _add_service_data_documents(repo, documents, errors, seen_identifiers)
     error_payload = _write_errors(destination, errors)
     files: dict[str, bytes] = {"generated/errors.json": error_payload}
     manifest_files: list[dict[str, str]] = []

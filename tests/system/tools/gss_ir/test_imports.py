@@ -13,7 +13,19 @@ _SOURCES = ("tools.gss_ir.sources",)
 _NORMALISER = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.normalise")
 _ASSIGNED_NUMBERS = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.assigned_numbers")
 _SERVICE_MEMBERSHIP = ("tools.gss_ir.v1", "tools.gss_ir.sources", "tools.gss_ir.service_membership")
-_GENERATOR = ("tools.gss_ir", "tools.gss_ir.v1", "tools.gss_ir.normalise", "tools.gss_ir.sources")
+_SERVICE_DATA = (
+    "tools.gss_ir.v1",
+    "tools.gss_ir.sources",
+    "tools.gss_ir.normalise",
+    "tools.gss_ir.service_data",
+)
+_GENERATOR = (
+    "tools.gss_ir",
+    "tools.gss_ir.v1",
+    "tools.gss_ir.normalise",
+    "tools.gss_ir.sources",
+    "tools.gss_ir.service_data",
+)
 _EMITTER = (
     "tools.gss_ir",
     "tools.gss_ir.v1",
@@ -26,6 +38,7 @@ _ROLE_PREFIXES = {
     "normaliser": _NORMALISER,
     "assigned_numbers": _ASSIGNED_NUMBERS,
     "service_membership": _SERVICE_MEMBERSHIP,
+    "service_data": _SERVICE_DATA,
     "generator": _GENERATOR,
     "emitter": _EMITTER,
     "kconfig": _KCONFIG,
@@ -35,6 +48,7 @@ _ROLE_EXTERNAL = {
     "contract": ("msgspec",),
     "assigned_numbers": ("msgspec",),
     "service_membership": ("msgspec",),
+    "service_data": ("msgspec",),
 }
 
 
@@ -49,24 +63,26 @@ def _module_name(path: Path) -> tuple[str, bool]:
 
 def _role(path: Path) -> str:
     relative = path.relative_to(ROOT).as_posix()
+    prefixes = (
+        ("/sources/", "sources"),
+        ("/normalise/", "normaliser"),
+        ("tools/gss_ir/assigned_numbers/", "assigned_numbers"),
+        ("tools/gss_ir/service_membership/", "service_membership"),
+        ("tools/gss_ir/service_data/", "service_data"),
+        ("tools/gss_ir/emission/", "emitter"),
+        ("tools/kconfig/", "kconfig"),
+    )
     if relative in {"tools/gss_ir/v1.py", "tools/gss_ir/__init__.py"}:
         return "contract"
-    if "/sources/" in relative:
-        return "sources"
-    if "/normalise/" in relative:
-        return "normaliser"
-    if relative.startswith("tools/gss_ir/assigned_numbers/"):
-        return "assigned_numbers"
-    if relative.startswith("tools/gss_ir/service_membership/"):
-        return "service_membership"
     if relative.endswith("/generate.py") or relative.endswith("/enum_types.py"):
         return "generator"
-    if relative.endswith("/emit_cpp.py") or relative.startswith("tools/gss_ir/emission/"):
+    if relative.endswith("/emit_cpp.py"):
         return "emitter"
-    if relative.startswith("tools/kconfig/"):
-        return "kconfig"
     if relative == "tools/__init__.py":
         return "tools"
+    for marker, role in prefixes:
+        if marker in relative or relative.startswith(marker):
+            return role
     return "unknown"
 
 

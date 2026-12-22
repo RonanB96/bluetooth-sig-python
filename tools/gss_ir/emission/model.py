@@ -57,6 +57,7 @@ class _Characteristic:
     description: str
     uuid: int | None
     ad_type: int | None = None
+    remainder: bool = False
     c_struct: str
     size: int
     unit: str | None

@@ -265,7 +265,7 @@ def _descriptor_lines(item: _Characteristic, layout: _TableLayout, concern_data_
     advertising = item.ad_type is not None
     assigned = item.ad_type if advertising else item.uuid
     assert assigned is not None
-    descriptor_type = "btsig_schema_descriptor" if advertising else "btsig_characteristic_descriptor"
+    descriptor_type = "btsig_schema_descriptor" if advertising or item.remainder else "btsig_characteristic_descriptor"
     linkage = "static "
     return [
         f"{linkage}const {descriptor_type} {item.name}_descriptor = {{",
@@ -332,7 +332,16 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
         "}",
         "",
     ]
-    if not advertising:
+    if item.remainder:
+        lines.extend(
+            [
+                f"const btsig_schema_descriptor* btsig_service_data_remainder_descriptor_{item.name}(void) {{",
+                f"    return &{item.name}_descriptor;",
+                "}",
+                "",
+            ]
+        )
+    elif not advertising:
         lines.extend(
             [
                 f"const btsig_characteristic_descriptor* btsig_characteristic_descriptor_{item.name}(void) {{",
@@ -384,7 +393,12 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
 
 
 def _translation_unit(item: _Characteristic, command: str) -> str:
-    include_root = "btsig/ad/" if item.ad_type is not None else "btsig/"
+    if item.ad_type is not None:
+        include_root = "btsig/ad/"
+    elif item.remainder:
+        include_root = "btsig/service_data/"
+    else:
+        include_root = "btsig/"
     body = [
         _banner(command).rstrip("\n"),
         "",

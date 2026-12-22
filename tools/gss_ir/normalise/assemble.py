@@ -304,6 +304,20 @@ def _build_fields(
     identifier: str,
     defined: frozenset[str],
 ) -> tuple[ScalarField, ...] | Unsupported:
+    """Build IR scalar fields from GSS field rows and resolved value tables.
+
+    Args:
+        raw_fields: Ordered GSS field rows from the source document.
+        tables: Named value tables cited by those fields.
+        root: Repository root used to resolve referenced characteristics.
+        units: Assigned unit identifier to UUID map.
+        stack: Characteristic identifiers already on the struct-ref path.
+        identifier: Document identifier used in diagnostics.
+        defined: Local names defined by this document's value tables.
+
+    Returns:
+        Ordered scalar fields, or the first unsupported rule.
+    """
     fields: list[ScalarField] = []
     gaps: list[Unsupported] = []
     leader = parse_field_name(raw_fields[0].field)

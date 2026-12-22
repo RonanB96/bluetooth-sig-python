@@ -2,9 +2,9 @@ name: Documentation
 
 on:
   push:
-    branches: [main, v2_dev]
+    branches: [main, v2_dev, 'chunk/*']
   pull_request:
-    branches: [main, v2_dev, chunk/**]
+    branches: [main, v2_dev, 'chunk/*']
   workflow_dispatch:
 
 concurrency:

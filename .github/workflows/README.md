@@ -6,12 +6,12 @@ This directory contains GitHub Actions workflows for automated testing, code qua
 
 ### Documentation (`test-coverage.yml`)
 
-- **Triggers**: Pushes and pull requests to `main` and `v2_dev`
+- **Triggers**: Pushes and pull requests to `main`, `v2_dev`, and `chunk/*`
 - **Purpose**: Generate current schema outputs, build Sphinx documentation with warnings as errors, and deploy `main` to GitHub Pages
 
 ### btsig (`btsig.yml`)
 
-- **Triggers**: Push and pull requests to `main` and `v2_dev`
+- **Triggers**: Push and pull requests to `main`, `v2_dev`, and `chunk/*`
 - **Purpose**: Build and test the `btsig` library, samples, and C runtime
 - **Checks**:
   - GCC and Clang CMake builds of the library and characteristic sample, plus a GCC run of the
@@ -24,7 +24,7 @@ This directory contains GitHub Actions workflows for automated testing, code qua
 
 ### Pre-commit (`lint-check.yml`)
 
-- **Triggers**: Push and pull requests to `main` and `v2_dev`
+- **Triggers**: Push and pull requests to `main`, `v2_dev`, and `chunk/*`
 - **Python**: 3.12 (latest supported)
 - **Purpose**: Run every hook in `.pre-commit-config.yaml`, including lizard
 - **Tools**: the configured pre-commit hooks (file hygiene, Ruff, clang-format, clang-tidy on

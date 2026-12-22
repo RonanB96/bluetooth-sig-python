@@ -19,6 +19,13 @@ from .permitted_characteristics import (
     iter_permitted_characteristics_paths,
     read_permitted_characteristics,
 )
+from .service_data import (
+    ServiceDataRemainder,
+    iter_service_data_remainder_paths,
+    read_service_data,
+    read_service_data_remainders,
+    service_data_directory,
+)
 from .unit_uuids import read_unit_uuids
 
 __all__ = [
@@ -33,8 +40,10 @@ __all__ = [
     "GssValueTable",
     "PermittedCharacteristics",
     "STRUCT_TYPE",
+    "ServiceDataRemainder",
     "battery_service_table_path",
     "iter_permitted_characteristics_paths",
+    "iter_service_data_remainder_paths",
     "read_ad_type",
     "read_ad_types",
     "read_appearance_values",
@@ -46,5 +55,8 @@ __all__ = [
     "read_company_identifiers",
     "read_device_properties",
     "read_permitted_characteristics",
+    "read_service_data",
+    "read_service_data_remainders",
     "read_unit_uuids",
+    "service_data_directory",
 ]

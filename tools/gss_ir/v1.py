@@ -10,6 +10,7 @@ import msgspec
 IR_VERSION = 1
 IDENTIFIER_PREFIX = "org.bluetooth.characteristic."
 AD_TYPE_PREFIX = "org.bluetooth.ad_type."
+SERVICE_DATA_PREFIX = "org.bluetooth.service_data."
 UNIT_PREFIX = "org.bluetooth.unit."
 UUID16_MAX = 0xFFFF
 AD_TYPE_MAX = 0xFF
@@ -243,17 +244,19 @@ class Provenance(ContractStruct, frozen=True):
 
 
 class DocumentKind(str, Enum):
-    """Whether the document translates a characteristic or one advertising-data type."""
+    """Whether the document translates a characteristic, AD type, or Service Data remainder."""
 
     CHARACTERISTIC = "characteristic"
     AD_TYPE = "ad_type"
+    SERVICE_DATA_REMAINDER = "service_data_remainder"
 
 
 class IrDocument(ContractStruct, frozen=True, kw_only=True):
-    """One characteristic or advertising-data document, including its source description.
+    """One characteristic, advertising-data, or Service Data remainder document.
 
     ``kind`` and ``ad_type`` default so a characteristic document encodes without them.
     A characteristic identity is ``uuid``. An advertising-data identity is ``ad_type``.
+    A Service Data remainder identity is the service ``uuid`` plus ``kind``.
     """
 
     schema_version: int
@@ -450,8 +453,16 @@ def validate_ir(document: IrDocument) -> None:
             raise _semantic_error("ad_type must be an 8-bit value")
         if not document.identifier.startswith(AD_TYPE_PREFIX):
             raise _semantic_error("identifier must use the Bluetooth SIG AD type prefix")
+    elif document.kind is DocumentKind.SERVICE_DATA_REMAINDER:
+        if document.ad_type is not None:
+            raise _semantic_error("Service Data remainder document has an AD type")
+        if not document.identifier.startswith(SERVICE_DATA_PREFIX):
+            raise _semantic_error("identifier must use the Bluetooth SIG Service Data remainder prefix")
+        if document.uuid is None:
+            raise _semantic_error("uuid must be a 16-bit UUID")
+        _check_uuid16(document.uuid, "uuid")
     else:
-        raise _semantic_error("document kind is not characteristic or ad_type")
+        raise _semantic_error("document kind is not characteristic, ad_type, or service_data_remainder")
     if not document.provenance.source_path:
         raise _semantic_error("provenance source_path must not be empty")
     if document.provenance.source_identifier != document.identifier:

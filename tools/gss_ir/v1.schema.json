@@ -3,7 +3,7 @@
   "$defs": {
     "IrDocument": {
       "title": "IrDocument",
-      "description": "One characteristic or advertising-data document, including its source description.\n\n    ``kind`` and ``ad_type`` default so a characteristic document encodes without them.\n    A characteristic identity is ``uuid``. An advertising-data identity is ``ad_type``.",
+      "description": "One characteristic, advertising-data, or Service Data remainder document.\n\n    ``kind`` and ``ad_type`` default so a characteristic document encodes without them.\n    A characteristic identity is ``uuid``. An advertising-data identity is ``ad_type``.\n    A Service Data remainder identity is the service ``uuid`` plus ``kind``.",
       "type": "object",
       "properties": {
         "schema_version": {
@@ -385,10 +385,11 @@
     },
     "DocumentKind": {
       "title": "DocumentKind",
-      "description": "Whether the document translates a characteristic or one advertising-data type.",
+      "description": "Whether the document translates a characteristic, AD type, or Service Data remainder.",
       "enum": [
         "ad_type",
-        "characteristic"
+        "characteristic",
+        "service_data_remainder"
       ]
     }
   }

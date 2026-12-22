@@ -53,9 +53,11 @@ def _uuid_include(item: _Characteristic) -> str:
 
 
 def _shared_enum_include(item: _Characteristic) -> str:
-    if any(member.enum_shared for member in item.members):
-        return '#include "btsig/enumerations.h"\n\n'
-    return ""
+    if not any(member.enum_shared for member in item.members):
+        return ""
+    if item.remainder:
+        return '#include "btsig/service_data/enumerations.h"\n\n'
+    return '#include "btsig/enumerations.h"\n\n'
 
 
 def _ad_named_bit_api(item: _Characteristic) -> str:
@@ -98,6 +100,7 @@ def _ad_named_bit_api(item: _Characteristic) -> str:
 
 def _c_header(item: _Characteristic, command: str) -> str:
     advertising = item.ad_type is not None
+    remainder = item.remainder
     prefix = "btsig_ad_" if advertising else "btsig_"
     decode = f"{prefix}decode_{item.name}"
     encode = f"{prefix}encode_{item.name}"
@@ -106,8 +109,15 @@ def _c_header(item: _Characteristic, command: str) -> str:
     display_name = item.name.replace("_", " ")
     members = "\n".join(_c_struct_member(member) for member in item.members if not member.shares_member)
     file_comment = _doxygen_comment(item.description, file_name=f"{item.name}.h")
-    subject = "advertising data type" if advertising else "characteristic"
-    api_subject = "Advertising data" if advertising else "Characteristic data"
+    if advertising:
+        subject = "advertising data type"
+        api_subject = "Advertising data"
+    elif remainder:
+        subject = "Service Data remainder"
+        api_subject = "Service Data remainder"
+    else:
+        subject = "characteristic"
+        api_subject = "Characteristic data"
     struct_text = f"Value fields for the {display_name} {subject}."
     if any(member.presence is not None for member in item.members):
         struct_text += (
@@ -169,16 +179,21 @@ def _c_header(item: _Characteristic, command: str) -> str:
             f"const btsig_schema_descriptor* {descriptor}(void);\n\n"
         )
     descriptor_include = '#include "btsig/schema/descriptor.h"\n'
-    characteristic_descriptor = (
-        ""
-        if advertising
-        else (
+    if advertising:
+        characteristic_descriptor = ""
+    elif remainder:
+        characteristic_descriptor = (
+            "/** @brief Return the schema descriptor for this Service Data remainder. */\n"
+            f"const btsig_schema_descriptor* btsig_service_data_remainder_descriptor_{item.name}(void);\n\n"
+        )
+    else:
+        characteristic_descriptor = (
             "/** @brief Return the schema descriptor for this characteristic. */\n"
             f"const btsig_characteristic_descriptor* btsig_characteristic_descriptor_{item.name}(void);\n\n"
         )
-    )
     named_bit_api = _ad_named_bit_api(item)
     bool_include = "#include <stdbool.h>\n" if named_bit_api else ""
+    uuid_include = '#include "btsig/types/uuid.h"\n' if remainder else _uuid_include(item)
     return (
         f"{_banner(command)}"
         f"{file_comment}\n"
@@ -186,7 +201,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"#define {guard}\n\n"
         '#include "btsig/types/status.h"\n'
         f"{descriptor_include}"
-        f"{_uuid_include(item)}{_uint128_include(item)}\n"
+        f"{uuid_include}{_uint128_include(item)}\n"
         f"{bool_include}"
         "#include <stddef.h>\n"
         "#include <stdint.h>\n\n"
