@@ -133,6 +133,7 @@ bool codec_field_load(const btsig_characteristic_descriptor* descriptor, size_t 
     view->text.name_offset = row->name_offset;
     view->wire.type = row->wire_type;
     view->wire.presence = row->presence;
+    view->rfu = row->rfu;
     view->scale = (btsig_scale_spec){1, 0, 0};
     if (concerns != 0U) {
         const uint8_t* run = tables->concern_data + row->concern_data_offset;

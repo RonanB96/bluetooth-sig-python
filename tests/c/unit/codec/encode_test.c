@@ -219,6 +219,29 @@ static void test_sentinel_encode_needs_value_for_pure_mixed_and_date_of_birth(vo
     assert_true(codec_sentinel_encode_needs_value(&descriptor));
 }
 
+static void test_schema_rfu_word_still_rejects_nonzero_on_send(void** state) {
+    static const uint8_t concerns[] = {BTSIG_CONCERN_DATA_RANGE(0, 0)};
+    btsig_characteristic_descriptor descriptor;
+    btsig_field_row row;
+    MeasuredWire measured = {.fixed_octets = 1};
+    uint8_t value = 1;
+    uint8_t output = 99;
+    CodecSink sink = {&output, 1, true};
+    size_t produced = 0;
+    (void)state;
+    prepare_descriptor(&descriptor, &row);
+    row.concerns = BTSIG_CONCERN_RANGE;
+    row.rfu = 1;
+    descriptor.tables.concern_data = concerns;
+    descriptor.layout.concern_data_size = sizeof concerns;
+    btsig_test_assert_error(codec_encode_fields(&descriptor, BTSIG_OK, &value, &sink, &measured, &produced),
+                            BTSIG_OUT_OF_RANGE);
+    assert_int_equal(output, 99);
+    value = 0;
+    btsig_test_assert_error(codec_encode_fields(&descriptor, BTSIG_OK, &value, &sink, &measured, &produced), BTSIG_OK);
+    assert_int_equal(output, 0);
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_encodes_scalar),
@@ -229,6 +252,7 @@ int main(void) {
         cmocka_unit_test(test_encode_stamps_only_matching_sentinel_fields),
         cmocka_unit_test(test_sentinel_encode_needs_value_when_any_field_omits_schema_meaning),
         cmocka_unit_test(test_sentinel_encode_needs_value_for_pure_mixed_and_date_of_birth),
+        cmocka_unit_test(test_schema_rfu_word_still_rejects_nonzero_on_send),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

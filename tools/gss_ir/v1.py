@@ -240,6 +240,8 @@ class ScalarField(ContractStruct, frozen=True):
     # Absent means the field is always on the wire. A gated field that is absent decodes to zero.
     presence: Presence | None = None
     array: ArraySpec | None = None
+    # True when the schema describes this field as Reserved for Future Use.
+    rfu: bool = False
 
 
 class Provenance(ContractStruct, frozen=True):
@@ -390,6 +392,11 @@ def with_uuid_kind(field: ScalarField, uuid_kind: UuidKind) -> ScalarField:
 def with_range(field: ScalarField, minimum: int, maximum: int) -> ScalarField:
     """Replace the field's raw range."""
     return msgspec.structs.replace(field, minimum=minimum, maximum=maximum)
+
+
+def with_rfu(field: ScalarField, rfu: bool = True) -> ScalarField:
+    """Mark whether the field is described as Reserved for Future Use."""
+    return msgspec.structs.replace(field, rfu=rfu)
 
 
 def with_name(field: ScalarField, name: str) -> ScalarField:

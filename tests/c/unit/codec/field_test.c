@@ -43,6 +43,10 @@ static void test_loads_concerns(void** state) {
     assert_int_equal(field.scale.coefficient, 3);
     assert_int_equal(field.wire.bit_offset, 2);
     assert_int_equal(field.wire.bit_width, 4);
+    assert_int_equal(field.rfu, 0);
+    row.rfu = 1;
+    assert_true(codec_field_load(&descriptor, 0, &field));
+    assert_int_equal(field.rfu, 1);
 }
 
 static void test_rejects_malformed_rows(void** state) {

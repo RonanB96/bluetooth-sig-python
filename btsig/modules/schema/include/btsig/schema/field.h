@@ -134,6 +134,8 @@ typedef struct btsig_field_descriptor {
     // Attached characteristic member kind when this row stores a scalar value.
     btsig_value_kind scalar_kind;
     uint8_t from_attached;
+    // Copied from the stored row: the field is described as Reserved for Future Use.
+    uint8_t rfu;
 } btsig_field_descriptor;
 
 #endif

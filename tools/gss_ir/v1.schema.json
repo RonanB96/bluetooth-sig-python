@@ -197,6 +197,10 @@
             }
           ],
           "default": null
+        },
+        "rfu": {
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [

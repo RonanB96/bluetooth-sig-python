@@ -215,3 +215,4 @@ def test_all_rfu_flags_table_allows_only_zero() -> None:
     assert (result.minimum, result.maximum) == (0, 0)
     assert result.value_set is None
     assert result.enumerators == ()
+    assert result.rfu is True

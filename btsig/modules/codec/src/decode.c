@@ -49,15 +49,13 @@ static btsig_error decode_slice(const DecodeInput* in, const btsig_field_descrip
     return codec_accept(in->bytes);
 }
 
-// All-RFU Flags words generate a closed [0, 0] domain so encode rejects non-zero bits.
-// Core 6.3 Vol 1 Part E 2.4.1: those bits are ignored on receive. Packed RFU scalars
-// (for example ESL Address uint1) keep their closed domain on both paths.
+// Core 6.3 Vol 1 Part E 2.4.1: a field described as RFU is ignored on receive.
+// Packed RFU scalars (for example ESL Address uint1) keep their closed domain on both paths.
 static bool rfu_bits_ignored_on_receive(const btsig_field_descriptor* field) {
-    if (field->wire.bit_width != 0 || btsig_wire_bit_width(field->wire.type) != 0) {
+    if (field->rfu == 0) {
         return false;
     }
-    return field->limits.raw_minimum == 0 && field->limits.raw_maximum == 0 && field->limits.flag_mask == 0 &&
-           field->limits.allowed.count == 0;
+    return field->wire.bit_width == 0 && btsig_wire_bit_width(field->wire.type) == 0;
 }
 
 // The value a sentinel or an out-of-domain raw reading stands for, or OK when the raw value is usable.

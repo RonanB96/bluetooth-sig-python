@@ -48,6 +48,7 @@ class _Member:
     presence_codes: tuple[int, ...] = ()
     # The second variant of a pair stores into the first variant's member.
     shares_member: bool = False
+    rfu: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

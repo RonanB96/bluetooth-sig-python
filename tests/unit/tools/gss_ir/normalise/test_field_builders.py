@@ -101,5 +101,7 @@ def test_subbyte_defaults_plain_and_reserved_domains() -> None:
 
     assert not isinstance(plain, Unsupported)
     assert (plain.minimum, plain.maximum) == (0, 7)
+    assert plain.rfu is False
     assert not isinstance(reserved, Unsupported)
     assert (reserved.minimum, reserved.maximum) == (0, 0)
+    assert reserved.rfu is True

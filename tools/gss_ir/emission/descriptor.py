@@ -241,6 +241,7 @@ def _concern_data_and_rows(item: _Characteristic, layout: _TableLayout) -> tuple
                 f"        .member_kind = {member.value_kind},",
                 f"        .wire_type = {_wire_token(member.wire)},",
                 f"        .presence = {_presence_literal(member.presence)},",
+                *(() if not member.rfu else ("        .rfu = 1,",)),
                 "    },",
             ]
         )

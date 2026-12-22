@@ -5,7 +5,7 @@ from __future__ import annotations
 from itertools import pairwise
 
 from tools.gss_ir.sources.gss import GssNamedValue, GssValueTable
-from tools.gss_ir.v1 import SUBBYTE_WIDTHS, Enumerator, ScalarField, ValueSet, WireType, with_range
+from tools.gss_ir.v1 import SUBBYTE_WIDTHS, Enumerator, ScalarField, ValueSet, WireType, with_range, with_rfu
 
 from .result import Unsupported
 from .value_names import _RULE, _bit_bounds, _identifier, _integer, _label, _reserved, _smallest_unsigned, _wire_bits
@@ -192,8 +192,8 @@ def _apply_codes(
         reserved_runs = _reserved_fields(field, table, width)
         if isinstance(reserved_runs, Unsupported):
             return reserved_runs
-        # No named bits: the flags word has no permitted non-zero value.
-        return with_range(field, 0, 0)
+        # No named bits: the flags word is entirely RFU, so encode may only send zero.
+        return with_rfu(with_range(field, 0, 0))
     named = ScalarField(
         name=field.name,
         wire_type=field.wire_type,
@@ -211,6 +211,7 @@ def _apply_codes(
         bit_width=field.bit_width,
         presence=field.presence,
         array=field.array,
+        rfu=field.rfu,
     )
     return _attach_reserved(named, field, table, width, flags=flags)
 

@@ -153,6 +153,7 @@ def _attached_member(field: ScalarField, offset: int) -> _Member:
         presence=field.presence,
         presence_codes=() if field.presence is None else field.presence.codes,
         cpp_type="btsig_scalar_value",
+        rfu=field.rfu,
     )
 
 
@@ -181,6 +182,7 @@ def _tail_member(field: ScalarField, offset: int) -> _Member:
         sentinels=field.sentinels,
         utf8_capacity=capacity,
         cpp_type=c_type,
+        rfu=field.rfu,
     )
 
 
@@ -231,6 +233,7 @@ def _scalar_member(
         shares_member=first is not None,
         array=field.array,
         uuid_kind=field.uuid_kind,
+        rfu=field.rfu,
     )
 
 

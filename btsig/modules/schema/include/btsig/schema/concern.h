@@ -67,7 +67,8 @@ typedef struct btsig_field_row {
     uint8_t member_kind;
     uint8_t wire_type;
     uint8_t presence;
-    uint8_t reserved;
+    // 1 when the schema describes this field as Reserved for Future Use. Not inferred from a closed range.
+    uint8_t rfu;
 } btsig_field_row;
 
 #endif

@@ -18,8 +18,13 @@ from .subbyte import parse_subbyte_size, subbyte_domain
 from .transform import parse_transform
 from .unit import parse_unit
 from .utf8 import Utf8Type, parse_utf8_size
+from .value_names import _reserved
 from .value_range import parse_range
 from .wire_type import implicit_raw_domain, integer_domain, parse_wire_type
+
+
+def _field_rfu(description: str) -> bool:
+    return bool(description.strip()) and _reserved(description)
 
 
 def _factors(transform: Transform | None) -> tuple[int, int, int]:
@@ -138,6 +143,7 @@ def _subbyte_field(raw: GssField, wire: WireType, units: dict[str, int]) -> Scal
         decimal_exponent=decimal_exponent,
         binary_exponent=binary_exponent,
     )
+    rfu = _field_rfu(raw.description)
     if isinstance(endpoints, Unsupported) and endpoints.detail == "range is absent":
         endpoints = (
             (0, 0)
@@ -162,6 +168,7 @@ def _subbyte_field(raw: GssField, wire: WireType, units: dict[str, int]) -> Scal
         transform=transform,
         unit=unit,
         sentinels=sentinels,
+        rfu=rfu,
     )
 
 
@@ -222,4 +229,5 @@ def _scalar(
         transform=transform,
         unit=unit,
         sentinels=sentinels,
+        rfu=_field_rfu(raw.description),
     )

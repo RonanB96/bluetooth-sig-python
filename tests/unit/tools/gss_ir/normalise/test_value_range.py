@@ -44,6 +44,18 @@ def test_range_sentences_convert_with_integer_arithmetic() -> None:
         decimal_exponent=0,
         binary_exponent=0,
     )
+    esl_time = parse_range(
+        "Allowed range is 0 to 0xFFFFFFFF.",
+        coefficient=1,
+        decimal_exponent=0,
+        binary_exponent=0,
+    )
+    object_id = parse_range(
+        "Allowed range is: 0x000000000100 to 0xFFFFFFFFFFFF.",
+        coefficient=1,
+        decimal_exponent=0,
+        binary_exponent=0,
+    )
 
     assert temperature == (-27315, 32767)
     assert battery == (0, 100)
@@ -51,6 +63,8 @@ def test_range_sentences_convert_with_integer_arithmetic() -> None:
     assert lines == (0, 65534)
     assert month == (1, 12)
     assert zone == (-48, 56)
+    assert esl_time == (0, 0xFFFFFFFF)
+    assert object_id == (0x100, 0xFFFFFFFFFFFF)
 
 
 def test_raw_step_count_with_a_displayed_gloss_is_not_scaled() -> None:
