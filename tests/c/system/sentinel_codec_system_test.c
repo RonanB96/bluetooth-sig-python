@@ -1,4 +1,5 @@
 #include "btsig/battery_level.h"
+#include "btsig/date_of_birth.h"
 #include "btsig/humidity.h"
 #include "btsig/latitude.h"
 #include "btsig/longitude.h"
@@ -122,6 +123,29 @@ static void test_longitude_not_configured_round_trip(void** state) {
                             BTSIG_NOT_CONFIGURED);
 }
 
+static void test_date_of_birth_unknown_year_known_day(void** state) {
+    const uint8_t wire[] = {0x00, 0x00, 0x01, 0x0F};
+    btsig_date_of_birth value = {
+        .year = 0,
+        .month = BTSIG_MONTH_JANUARY,
+        .day = 15,
+    };
+    uint8_t encoded[4] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_OK, &value, encoded, sizeof encoded, &written), BTSIG_OK);
+    assert_int_equal(written, sizeof wire);
+    assert_memory_equal(encoded, wire, sizeof wire);
+
+    memset(encoded, 0, sizeof encoded);
+    written = 0;
+    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_NOT_KNOWN, &value, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
+    assert_int_equal(written, sizeof wire);
+    assert_memory_equal(encoded, wire, sizeof wire);
+}
+
 static void test_numeric_measurement_encode_matches_wire(void** state) {
     const uint8_t pressure_wire[] = {0x10, 0x27, 0x00, 0x00};
     const uint8_t battery_wire[] = {0x57};
@@ -155,6 +179,7 @@ int main(void) {
         cmocka_unit_test(test_latitude_not_configured_round_trip),
         cmocka_unit_test(test_longitude_not_configured_round_trip),
         cmocka_unit_test(test_undeclared_sentinel_status_fails),
+        cmocka_unit_test(test_date_of_birth_unknown_year_known_day),
         cmocka_unit_test(test_numeric_measurement_encode_matches_wire),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);

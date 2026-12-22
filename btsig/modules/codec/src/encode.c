@@ -141,11 +141,22 @@ static const btsig_sentinel* declared_sentinel(const EncodeInput* in, const btsi
     return codec_find_sentinel_by_meaning(refs->sentinels, field->limits.sentinels.count, meaning);
 }
 
+static bool member_is_sentinel_raw(const uint8_t* base, const btsig_field_descriptor* field, int64_t sentinel_raw) {
+    int64_t raw = 0;
+    const btsig_error loaded = load_raw(base, field, &raw);
+    return loaded.status == BTSIG_OK && raw == sentinel_raw;
+}
+
+static bool stamp_declared_sentinel(const EncodeInput* in, const btsig_field_descriptor* field,
+                                    const btsig_sentinel* sentinel) {
+    return sentinel != NULL && (in->base == NULL || member_is_sentinel_raw(in->base, field, sentinel->raw_value));
+}
+
 static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsig_field_descriptor* field,
                                  const FieldRefs* refs, EncodeCursor* cursor) {
     const btsig_bytes buffer = codec_sink_bytes(in->sink);
     const btsig_sentinel* sentinel = declared_sentinel(in, field, refs);
-    if (sentinel != NULL) {
+    if (stamp_declared_sentinel(in, field, sentinel)) {
         if (in->wrote_sentinel != NULL) {
             *in->wrote_sentinel = true;
         }
@@ -165,15 +176,15 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
     if (loaded.status != BTSIG_OK) {
         return codec_annotate(loaded, refs->name, buffer);
     }
-    if (codec_find_sentinel(refs->sentinels, field->limits.sentinels.count, raw) != NULL ||
-        !codec_value_accepted(raw, field, refs->allowed)) {
+    const bool own_sentinel = codec_find_sentinel(refs->sentinels, field->limits.sentinels.count, raw) != NULL;
+    if (!own_sentinel && !codec_value_accepted(raw, field, refs->allowed)) {
         return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, buffer);
     }
     const btsig_error merged = merge_slices(in, index, &raw);
     if (merged.status != BTSIG_OK) {
         return merged;
     }
-    return write_scalar_raw(in, field, refs, cursor, index, raw, false);
+    return write_scalar_raw(in, field, refs, cursor, index, raw, own_sentinel);
 }
 
 static btsig_error schema_declares_status(const btsig_characteristic_descriptor* descriptor, btsig_status status,
