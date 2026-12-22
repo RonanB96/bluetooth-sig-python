@@ -100,6 +100,25 @@ static inline bool btsig_uuid128_on_base(const btsig_uuid128 uuid) {
     return memcmp(uuid, btsig_uuid_base(), BTSIG_BASE_UUID_16_OFFSET) == 0 && (alias >> upper_shift) == 0;
 }
 
+// True when `uuid` is an assigned 16-bit UUID, a 32-bit alias that zero-extends that 16-bit value,
+// or the SIG-base 128-bit form. A 32-bit alias with a non-zero upper half is not a 16-bit UUID.
+// (Core Specification 6.3, Volume 3, Part B, Section 2.5.1).
+static inline bool btsig_uuid_as_uuid16(const btsig_uuid* uuid, uint16_t* value) {
+    if (uuid->kind == BTSIG_UUID_KIND_16) {
+        *value = uuid->as.u16;
+        return true;
+    }
+    if (uuid->kind == BTSIG_UUID_KIND_32 && uuid->as.u32 <= UINT16_MAX) {
+        *value = (uint16_t)uuid->as.u32;
+        return true;
+    }
+    if (uuid->kind == BTSIG_UUID_KIND_128 && btsig_uuid128_on_base(uuid->as.u128)) {
+        *value = btsig_uuid16_read(uuid->as.u128 + BTSIG_BASE_UUID_16_OFFSET);
+        return true;
+    }
+    return false;
+}
+
 // Same-kind UUIDs compare directly. Different kinds compare as Bluetooth_Base_UUID expansions: a 16-bit
 // UUID is the 32-bit value with the upper 16 bits zero, and either equals a 128-bit UUID only when that
 // UUID is the base plus the alias. A 128-bit UUID with a non-zero upper half is not a 16-bit UUID.

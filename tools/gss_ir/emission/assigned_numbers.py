@@ -89,16 +89,7 @@ const char* btsig_company_name(uint16_t company_identifier) {{
 
 const char* btsig_service_uuid_name(const btsig_uuid* uuid) {{
     uint16_t value;
-    if (uuid == NULL) {{
-        return NULL;
-    }}
-    if (uuid->kind == BTSIG_UUID_KIND_16) {{
-        value = uuid->as.u16;
-    }} else if (uuid->kind == BTSIG_UUID_KIND_32 && uuid->as.u32 <= UINT16_MAX) {{
-        value = (uint16_t)uuid->as.u32;
-    }} else if (uuid->kind == BTSIG_UUID_KIND_128 && btsig_uuid128_on_base(uuid->as.u128)) {{
-        value = btsig_uuid16_read(uuid->as.u128 + BTSIG_BASE_UUID_16_OFFSET);
-    }} else {{
+    if (uuid == NULL || !btsig_uuid_as_uuid16(uuid, &value)) {{
         return NULL;
     }}
     return lookup_name(service_rows, sizeof(service_rows) / sizeof(service_rows[0]), value);

@@ -33,6 +33,11 @@ static btsig_uuid uuid16(uint16_t value) {
     return uuid;
 }
 
+static btsig_uuid uuid32(uint32_t value) {
+    const btsig_uuid uuid = {.kind = BTSIG_UUID_KIND_32, .as = {.u32 = value}};
+    return uuid;
+}
+
 static void test_lookup_decodes_the_thingy_sig_characteristics(void** state) {
     const btsig_uuid temperature = uuid16(temperature_uuid);
     const btsig_uuid humidity = uuid16(humidity_uuid);
@@ -54,10 +59,13 @@ static void test_lookup_decodes_the_thingy_sig_characteristics(void** state) {
     btsig_co2_concentration co2_value = {0};
     btsig_voc_concentration voc_value = {0};
     btsig_uuid temperature_128 = {.kind = BTSIG_UUID_KIND_128};
+    const btsig_uuid temperature_32 = uuid32(temperature_uuid);
     (void)state;
 
     btsig_uuid_expand(&temperature, temperature_128.as.u128);
     btsig_test_assert_error(btsig_characteristic_descriptor_by_uuid(&temperature, &descriptor), BTSIG_OK);
+    assert_int_equal(descriptor->identity.uuid, temperature_uuid);
+    btsig_test_assert_error(btsig_characteristic_descriptor_by_uuid(&temperature_32, &descriptor), BTSIG_OK);
     assert_int_equal(descriptor->identity.uuid, temperature_uuid);
     btsig_test_assert_error(btsig_codec_decode(descriptor, (btsig_bytes){temperature_wire, sizeof temperature_wire},
                                                NULL, &temperature_value, sizeof temperature_value),
@@ -106,6 +114,7 @@ static void test_lookup_decodes_the_thingy_sig_characteristics(void** state) {
 static void test_lookup_rejects_unknown_and_invalid_uuids(void** state) {
     const btsig_uuid unknown = uuid16(battery_level_status_uuid);
     const btsig_uuid temperature = uuid16(temperature_uuid);
+    const btsig_uuid wide32 = uuid32(0x00010000U);
     const btsig_characteristic_descriptor* kept = btsig_characteristic_descriptor_temperature();
     const btsig_characteristic_descriptor* descriptor = kept;
     btsig_uuid vendor = {.kind = BTSIG_UUID_KIND_128};
@@ -113,6 +122,8 @@ static void test_lookup_rejects_unknown_and_invalid_uuids(void** state) {
 
     vendor.as.u128[0] = 0x01;
     btsig_test_assert_error(btsig_characteristic_descriptor_by_uuid(&unknown, &descriptor), BTSIG_UNKNOWN_UUID);
+    assert_ptr_equal(descriptor, kept);
+    btsig_test_assert_error(btsig_characteristic_descriptor_by_uuid(&wide32, &descriptor), BTSIG_UNKNOWN_UUID);
     assert_ptr_equal(descriptor, kept);
     btsig_test_assert_error(btsig_characteristic_descriptor_by_uuid(&vendor, &descriptor), BTSIG_UNKNOWN_UUID);
     assert_ptr_equal(descriptor, kept);

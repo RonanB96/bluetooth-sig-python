@@ -166,6 +166,8 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
     registry = generated["btsig/generated/characteristic_uuids/src/characteristic_uuids.c"].decode()
     assert "0x0001" in registry
     assert "btsig_characteristic_descriptor_example" in registry
+    assert "btsig_uuid_as_uuid16" in registry
+    assert "static bool uuid_as_uuid16" not in registry
     assert "org.bluetooth.characteristic.example" in registry
     assert set(generated) == set(expected) | {
         "btsig/generated/characteristic_uuids/include/btsig/characteristic_uuids/characteristic_uuids.h",
