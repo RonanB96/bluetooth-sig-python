@@ -1,4 +1,4 @@
-"""Read GATT descriptor layouts that retained text defines completely."""
+"""Read authored GATT descriptor YAML layouts that retained text defines completely."""
 
 from __future__ import annotations
 

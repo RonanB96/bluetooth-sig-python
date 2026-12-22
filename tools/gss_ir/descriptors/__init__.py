@@ -1,4 +1,4 @@
-"""Normalised GATT descriptor mappings."""
+"""Normalise authored GATT descriptor layouts into IR documents."""
 
 from tools.gss_ir.v1 import DESCRIPTOR_PREFIX
 

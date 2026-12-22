@@ -1,4 +1,8 @@
-"""Emit generated GATT descriptor codecs and the UUID mapping table."""
+"""Emit generated GATT descriptor codecs and the UUID mapping table.
+
+This module owns the generated tree under ``btsig/generated/descriptors``.
+Each translation unit is rendered by ``schema_tables``.
+"""
 
 from __future__ import annotations
 
@@ -8,13 +12,13 @@ from pathlib import Path
 
 from tools.gss_ir.v1 import DocumentKind, IrDocument
 
-from .descriptor import _translation_unit
 from .enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
 from .formatting import format_c_sources
 from .header import _c_header
 from .layout import _layout
 from .model import EmitError, _Characteristic, _Member
 from .names import _enum_names
+from .schema_tables import _translation_unit
 from .text import _banner, _guard
 
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tools.gss_ir.descriptors import GattDescriptorSchema, normalise_descriptors
-from tools.gss_ir.emission.descriptors import emit_descriptors
+from tools.gss_ir.emission.gatt_descriptors import emit_descriptors
 from tools.gss_ir.generate import generate_characteristics
 from tools.gss_ir.sources import (
     GattDescriptor,

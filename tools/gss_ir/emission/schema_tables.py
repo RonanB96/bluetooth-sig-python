@@ -1,4 +1,4 @@
-"""Render compact descriptor tables and characteristic C translation units."""
+"""Render compact schema tables and one C translation unit for an IR document."""
 
 from __future__ import annotations
 

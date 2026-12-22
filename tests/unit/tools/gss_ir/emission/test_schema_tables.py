@@ -1,10 +1,10 @@
-"""Unit tests for emitted descriptor choices."""
+"""Unit tests for emitted schema-table choices."""
 
 from __future__ import annotations
 
 from tests.unit.support.test_fakes import make_ir_document
-from tools.gss_ir.emission.descriptor import _field_concerns, _table_layout, wire_domain
 from tools.gss_ir.emission.layout import _layout
+from tools.gss_ir.emission.schema_tables import _field_concerns, _table_layout, wire_domain
 from tools.gss_ir.v1 import Enumerator, ScalarField, Sentinel, SentinelMeaning, ValueSet, WireType
 
 
