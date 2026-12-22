@@ -234,7 +234,7 @@ static btsig_error schema_declares_status(const btsig_characteristic_descriptor*
             return codec_accept(buffer);
         }
     }
-    return codec_make_error(BTSIG_OUT_OF_RANGE, NULL, buffer);
+    return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, buffer);
 }
 
 static bool encode_refs_usable(const btsig_characteristic_descriptor* descriptor, const btsig_field_descriptor* field,

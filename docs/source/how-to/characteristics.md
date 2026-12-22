@@ -50,7 +50,8 @@ Normal encode writes the typed measurement. A schema that declares a sentinel al
 `BTSIG_OR_GREATER` to write that sentinel. Temperature sentinel encode does not take a value.
 A compound schema whose other fields stay measurements takes the typed value as well. A mixed
 compound keeps known members and puts the schema special in each unknown field, for example Date
-of Birth year `0` with day `15`. A status the schema does not declare fails.
+of Birth year `0` with day `15`. A status the schema does not declare fails with
+`BTSIG_INVALID_ARGUMENT`.
 Discard the output on failure. `written` is meaningful only after success.
 
 ## Descriptor API

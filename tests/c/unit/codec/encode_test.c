@@ -87,12 +87,12 @@ static void test_encode_rejects_undeclared_status(void** state) {
     (void)state;
     prepare_sentinel_descriptor(&descriptor, &row, sentinels, concerns, sizeof concerns);
     btsig_test_assert_error(codec_encode_fields(&descriptor, BTSIG_NOT_VALID, &value, &sink, &measured, &produced),
-                            BTSIG_OUT_OF_RANGE);
+                            BTSIG_INVALID_ARGUMENT);
     assert_int_equal(output, 99);
     prepare_descriptor(&descriptor, &row);
     value = 9;
     btsig_test_assert_error(codec_encode_fields(&descriptor, BTSIG_NOT_KNOWN, &value, &sink, &measured, &produced),
-                            BTSIG_OUT_OF_RANGE);
+                            BTSIG_INVALID_ARGUMENT);
 }
 
 static void test_encode_rejects_own_sentinel_raw_on_measurement_encode(void** state) {

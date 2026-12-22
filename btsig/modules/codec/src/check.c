@@ -44,13 +44,16 @@ btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
     if (meaning == BTSIG_SENTINEL_NOT_KNOWN) {
         return BTSIG_NOT_KNOWN;
     }
+    if (meaning == BTSIG_SENTINEL_NOT_VALID) {
+        return BTSIG_NOT_VALID;
+    }
     if (meaning == BTSIG_SENTINEL_NOT_CONFIGURED) {
         return BTSIG_NOT_CONFIGURED;
     }
     if (meaning == BTSIG_SENTINEL_OR_GREATER) {
         return BTSIG_OR_GREATER;
     }
-    return BTSIG_NOT_VALID;
+    return BTSIG_INVALID_ARGUMENT;
 }
 
 bool codec_is_sentinel_status(btsig_status status) {

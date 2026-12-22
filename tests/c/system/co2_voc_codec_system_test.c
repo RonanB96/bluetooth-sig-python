@@ -102,7 +102,7 @@ static void test_or_greater_is_rejected_when_undeclared_or_numeric(void** state)
     (void)state;
 
     btsig_test_assert_error(btsig_encode_sentinel_temperature(BTSIG_OR_GREATER, encoded, sizeof encoded, &written),
-                            BTSIG_OUT_OF_RANGE);
+                            BTSIG_INVALID_ARGUMENT);
     assert_int_equal(written, 19);
     assert_memory_equal(encoded, unchanged, sizeof encoded);
 

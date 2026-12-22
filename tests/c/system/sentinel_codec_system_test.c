@@ -72,7 +72,7 @@ static void test_undeclared_sentinel_status_fails(void** state) {
     (void)state;
 
     btsig_test_assert_error(btsig_encode_sentinel_temperature(BTSIG_NOT_VALID, encoded, sizeof encoded, &written),
-                            BTSIG_OUT_OF_RANGE);
+                            BTSIG_INVALID_ARGUMENT);
     assert_int_equal(written, 19);
     assert_memory_equal(encoded, unchanged, sizeof encoded);
 }
