@@ -155,6 +155,34 @@ static void test_encode_stamps_only_matching_sentinel_fields(void** state) {
                             BTSIG_OUT_OF_RANGE);
 }
 
+static void test_encode_stamps_unique_meaning_when_value_is_not_sentinel_raw(void** state) {
+    static const btsig_sentinel sentinels[] = {{255, BTSIG_SENTINEL_NOT_AVAILABLE}};
+    static const uint8_t concerns[] = {BTSIG_CONCERN_DATA_SENTINELS(0, 1)};
+    btsig_field_row rows[] = {
+        {.member_kind = BTSIG_VALUE_UINT8, .wire_type = BTSIG_WIRE_UINT8},
+        {.member_kind = BTSIG_VALUE_UINT8,
+         .member_offset = 1,
+         .wire_type = BTSIG_WIRE_UINT8,
+         .concerns = BTSIG_CONCERN_SENTINELS},
+    };
+    btsig_characteristic_descriptor descriptor;
+    MeasuredWire measured = {.fixed_octets = 2};
+    uint8_t value[] = {1, 10};
+    uint8_t output[] = {0, 0};
+    CodecSink sink = {output, sizeof output, true};
+    size_t produced = 0;
+    (void)state;
+    btsig_test_init_descriptor(&descriptor, rows, 2, sizeof value);
+    descriptor.tables.sentinels = sentinels;
+    descriptor.tables.concern_data = concerns;
+    descriptor.layout.concern_data_size = sizeof concerns;
+    btsig_test_assert_error(codec_encode_fields(&descriptor, BTSIG_NOT_AVAILABLE, value, &sink, &measured, &produced),
+                            BTSIG_OK);
+    assert_int_equal(produced, 2);
+    assert_int_equal(output[0], 1);
+    assert_int_equal(output[1], 255);
+}
+
 static void test_sentinel_encode_needs_value_when_any_field_omits_schema_meaning(void** state) {
     static const btsig_sentinel sentinels[] = {{0, BTSIG_SENTINEL_NOT_KNOWN}, {0, BTSIG_SENTINEL_NOT_KNOWN}};
     static const uint8_t concerns[] = {BTSIG_CONCERN_DATA_SENTINELS(0, 1), BTSIG_CONCERN_DATA_SENTINELS(1, 1)};
@@ -250,6 +278,7 @@ int main(void) {
         cmocka_unit_test(test_encode_rejects_undeclared_status),
         cmocka_unit_test(test_encode_rejects_own_sentinel_raw_on_measurement_encode),
         cmocka_unit_test(test_encode_stamps_only_matching_sentinel_fields),
+        cmocka_unit_test(test_encode_stamps_unique_meaning_when_value_is_not_sentinel_raw),
         cmocka_unit_test(test_sentinel_encode_needs_value_when_any_field_omits_schema_meaning),
         cmocka_unit_test(test_sentinel_encode_needs_value_for_pure_mixed_and_date_of_birth),
         cmocka_unit_test(test_schema_rfu_word_still_rejects_nonzero_on_send),

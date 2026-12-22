@@ -129,5 +129,8 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
                                 const uint8_t* base, const CodecSink* sink, const MeasuredWire* measured,
                                 size_t* produced);
 bool codec_sentinel_encode_needs_value(const btsig_characteristic_descriptor* descriptor);
+// True when exactly one field declares `meaning`, so encode_sentinel may stamp that
+// field even if the caller's value is not already the sentinel raw.
+bool codec_sentinel_meaning_unique(const btsig_characteristic_descriptor* descriptor, btsig_sentinel_meaning meaning);
 
 #endif

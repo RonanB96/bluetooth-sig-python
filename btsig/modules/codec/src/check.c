@@ -151,6 +151,28 @@ static uint8_t sentinel_meaning_mask(const btsig_sentinel* sentinels, uint16_t c
     return mask;
 }
 
+bool codec_sentinel_meaning_unique(const btsig_characteristic_descriptor* descriptor, btsig_sentinel_meaning meaning) {
+    if (descriptor == NULL || descriptor->tables.fields == NULL) {
+        return false;
+    }
+    size_t matches = 0;
+    for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
+        btsig_field_descriptor field;
+        if (!codec_field_load(descriptor, index, &field)) {
+            continue;
+        }
+        const FieldRefs refs = codec_field_refs(descriptor, &field);
+        if (codec_find_sentinel_by_meaning(refs.sentinels, field.limits.sentinels.count, meaning) == NULL) {
+            continue;
+        }
+        matches++;
+        if (matches > 1) {
+            return false;
+        }
+    }
+    return matches == 1;
+}
+
 bool codec_sentinel_encode_needs_value(const btsig_characteristic_descriptor* descriptor) {
     if (descriptor == NULL || descriptor->tables.fields == NULL) {
         return false;

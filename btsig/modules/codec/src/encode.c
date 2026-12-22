@@ -153,7 +153,15 @@ static bool member_is_sentinel_raw(const uint8_t* base, const btsig_field_descri
 
 static bool stamp_declared_sentinel(const EncodeInput* in, const btsig_field_descriptor* field,
                                     const btsig_sentinel* sentinel) {
-    return sentinel != NULL && (in->base == NULL || member_is_sentinel_raw(in->base, field, sentinel->raw_value));
+    btsig_sentinel_meaning meaning = BTSIG_SENTINEL_NOT_KNOWN;
+    if (sentinel == NULL) {
+        return false;
+    }
+    if (in->base == NULL || member_is_sentinel_raw(in->base, field, sentinel->raw_value)) {
+        return true;
+    }
+    return codec_status_to_sentinel_meaning(in->status, &meaning) &&
+           codec_sentinel_meaning_unique(in->descriptor, meaning);
 }
 
 static bool codec_has_multiple_encoded_fields(const btsig_characteristic_descriptor* descriptor) {
