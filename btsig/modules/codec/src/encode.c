@@ -177,6 +177,11 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
         return codec_annotate(loaded, refs->name, buffer);
     }
     const bool own_sentinel = codec_find_sentinel(refs->sentinels, field->limits.sentinels.count, raw) != NULL;
+    /* Pure-sentinel schemas must use encode_sentinel; mixed-field schemas may carry
+     * per-field sentinel raws through measurement encode (needs_value). */
+    if (own_sentinel && in->status == BTSIG_OK && !codec_sentinel_encode_needs_value(in->descriptor)) {
+        return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, buffer);
+    }
     if (!own_sentinel && !codec_value_accepted(raw, field, refs->allowed)) {
         return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, buffer);
     }
