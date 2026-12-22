@@ -166,7 +166,8 @@ static void test_date_of_birth_unknown_year_known_day(void** state) {
 
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_OK, &decoded, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_OK, &decoded, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
     assert_memory_equal(encoded, wire, sizeof wire);
     written = 0;
     btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_NOT_KNOWN, &decoded, encoded, sizeof encoded, &written),
@@ -208,8 +209,8 @@ static void test_temperature_range_unknown_minimum_known_maximum(void** state) {
 
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(btsig_encode_temperature_range(BTSIG_NOT_KNOWN, &decoded, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(
+        btsig_encode_temperature_range(BTSIG_NOT_KNOWN, &decoded, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_memory_equal(encoded, wire, sizeof wire);
 
     written = 0;
