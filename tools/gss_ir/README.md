@@ -53,7 +53,7 @@ bit width. Packed-word encode validates the complete value before writing output
 before populating members. Source conflicts and deferred validation remain in the
 [codec conflict register](../../docs/source/explanation/architecture/codec-conflicts.md).
 An absent transform means coefficient 1, decimal exponent 0, and binary exponent 0. A sentinel
-meaning is `not_known`, `not_valid`, or `not_configured`. Referenced characteristics are resolved
+meaning is `not_known`, `not_valid`, `not_configured`, or `or_greater`. Referenced characteristics are resolved
 during normalisation when the complete source structure can be copied without an unresolved layout.
 
 `v1.schema.json` is the frozen JSON Schema. Typed decode plus `validate_ir` remains authoritative for

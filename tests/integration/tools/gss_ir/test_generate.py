@@ -202,6 +202,24 @@ def test_packed_word_remainders_stop_on_later_capabilities() -> None:
         assert result.detail == detail
 
 
+def test_concentration_sentinels_keep_or_greater_and_not_known() -> None:
+    for identifier, field_name, unit in (
+        ("org.bluetooth.characteristic.co2_concentration", "co2_concentration", "org.bluetooth.unit.ppm"),
+        ("org.bluetooth.characteristic.voc_concentration", "voc_concentration", "org.bluetooth.unit.ppb"),
+    ):
+        result = normalise_identifier(identifier)
+        assert not isinstance(result, Unsupported)
+        field = result.fields[0]
+        assert field.name == field_name
+        assert field.wire_type is WireType.UINT16
+        assert (field.minimum, field.maximum) == (0, 65533)
+        assert field.unit is not None and field.unit.identifier == unit
+        assert [(item.raw_value, item.meaning) for item in field.sentinels] == [
+            (0xFFFE, SentinelMeaning.OR_GREATER),
+            (0xFFFF, SentinelMeaning.NOT_KNOWN),
+        ]
+
+
 def test_time_zone_keeps_the_unknown_offset_outside_the_stated_range() -> None:
     result = normalise_identifier("org.bluetooth.characteristic.time_zone")
 

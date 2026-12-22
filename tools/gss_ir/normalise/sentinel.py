@@ -1,4 +1,4 @@
-"""Sentinel raw values whose meaning is ``not_known`` or ``not_valid``."""
+"""Sentinel raw values whose meaning is a supported library status."""
 
 from __future__ import annotations
 
@@ -25,6 +25,8 @@ _MEANS = re.compile(
     re.IGNORECASE,
 )
 _BLOCKED = ("nan", "nres", "overflow", "underflow", "greater", "unknown user")
+# GSS bound sentinel: "value is N or greater". Substring "or greater" is not enough.
+_OR_GREATER = re.compile(r"^value is -?(?:0x[0-9a-f]+|\d+) or greater$")
 
 
 def interpret_raw(value: int, wire: WireType) -> int:
@@ -49,6 +51,8 @@ def interpret_raw(value: int, wire: WireType) -> int:
 
 def _meaning(text: str) -> SentinelMeaning | None:
     lowered = " ".join(text.strip().lower().split())
+    if _OR_GREATER.fullmatch(lowered):
+        return SentinelMeaning.OR_GREATER
     if any(token in lowered for token in _BLOCKED):
         return None
     if "not configured" in lowered:
@@ -75,8 +79,7 @@ def parse_sentinels(description: str, wire: WireType) -> tuple[Sentinel, ...] | 
 
     Returns:
         Sentinels in phrase order. No sentinel phrase is an empty tuple.
-        A recognised phrase whose meaning is outside ``not_known`` and
-        ``not_valid`` is unsupported.
+        A recognised phrase whose meaning has no library status is unsupported.
     """
     found: list[tuple[int, str]] = []
     for match in _REPRESENTS.finditer(description):

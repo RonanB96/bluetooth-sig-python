@@ -24,13 +24,17 @@ static void test_table_refs_and_sentinels(void** state) {
     assert_null(codec_find_sentinel_by_meaning(sentinels, 1, BTSIG_SENTINEL_NOT_VALID));
     assert_int_equal(codec_sentinel_status(BTSIG_SENTINEL_NOT_KNOWN), BTSIG_NOT_KNOWN);
     assert_int_equal(codec_sentinel_status(BTSIG_SENTINEL_NOT_VALID), BTSIG_NOT_VALID);
+    assert_int_equal(codec_sentinel_status(BTSIG_SENTINEL_OR_GREATER), BTSIG_OR_GREATER);
     assert_true(codec_is_sentinel_status(BTSIG_NOT_KNOWN));
     assert_true(codec_is_sentinel_status(BTSIG_NOT_CONFIGURED));
+    assert_true(codec_is_sentinel_status(BTSIG_OR_GREATER));
     assert_false(codec_is_sentinel_status(BTSIG_OK));
     assert_false(codec_is_sentinel_status(BTSIG_OUT_OF_RANGE));
     btsig_sentinel_meaning meaning = BTSIG_SENTINEL_NOT_VALID;
     assert_true(codec_status_to_sentinel_meaning(BTSIG_NOT_KNOWN, &meaning));
     assert_int_equal(meaning, BTSIG_SENTINEL_NOT_KNOWN);
+    assert_true(codec_status_to_sentinel_meaning(BTSIG_OR_GREATER, &meaning));
+    assert_int_equal(meaning, BTSIG_SENTINEL_OR_GREATER);
     assert_false(codec_status_to_sentinel_meaning(BTSIG_OK, &meaning));
 }
 

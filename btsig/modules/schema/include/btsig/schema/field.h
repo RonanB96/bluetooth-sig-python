@@ -55,6 +55,7 @@ typedef enum btsig_sentinel_meaning {
     BTSIG_SENTINEL_NOT_KNOWN = 0,
     BTSIG_SENTINEL_NOT_VALID = 1,
     BTSIG_SENTINEL_NOT_CONFIGURED = 2,
+    BTSIG_SENTINEL_OR_GREATER = 3,
 } btsig_sentinel_meaning;
 
 typedef struct btsig_sentinel {

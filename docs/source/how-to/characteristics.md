@@ -47,7 +47,7 @@ btsig_error error = btsig_encode_temperature(
 ```
 
 Pass `BTSIG_OK` to encode the typed measurement. Pass a sentinel status that the schema declares,
-such as `BTSIG_NOT_KNOWN`, to write that sentinel.
+such as `BTSIG_NOT_KNOWN` or `BTSIG_OR_GREATER`, to write that sentinel.
 
 `value` may be `NULL` only when that status is declared and every field declares the same meaning.
 A mixed compound keeps known members and puts the schema special in each unknown field, for
