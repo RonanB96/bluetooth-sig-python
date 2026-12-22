@@ -30,6 +30,7 @@ enum {
     minute_3 = 3,
     second_1 = 1,
     date_part_unknown = 0,
+    time_zone_unknown = -128,
     fraction_128 = 128,
     cgm_octets = 6,
     csc_wheel_octets = 7,
@@ -104,7 +105,8 @@ static void test_dst_offset_and_local_time_vectors(void** state) {
     btsig_test_assert_error(
         btsig_decode_local_time_information((btsig_bytes){unknown_zone, sizeof unknown_zone}, NULL, &local),
         BTSIG_NOT_KNOWN);
-    assert_int_equal(local.time_zone, 4);
+    assert_int_equal(local.time_zone, time_zone_unknown);
+    assert_int_equal(local.dst_offset, BTSIG_DST_OFFSET_DST_OFFSET_DST_OFFSET_UNKNOWN);
     btsig_test_assert_error(
         btsig_decode_local_time_information((btsig_bytes){utc_standard, sizeof utc_standard}, NULL, &local), BTSIG_OK);
     assert_int_equal(local.time_zone, 0);
