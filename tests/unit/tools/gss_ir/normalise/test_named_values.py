@@ -106,6 +106,35 @@ def test_ir_rejects_overlap_extent_and_domain(offset: int, width: int, maximum: 
         )
 
 
+def test_packed_integer_range_on_a_later_or_parenthetical_line() -> None:
+    later = _fields(
+        make_packed_value_table(
+            "Rolling Segment Counter\nThese bits represent an unsigned integer value between 0 to 6 and count segments."
+        )
+    )
+    parenthetical = _fields(make_packed_value_table("Rolling Segment Number (0 to 6)"))
+
+    assert not isinstance(later, Unsupported)
+    assert later[1].minimum == 0
+    assert later[1].maximum == 6
+    assert not isinstance(parenthetical, Unsupported)
+    assert parenthetical[1].minimum == 0
+    assert parenthetical[1].maximum == 6
+
+
+def test_packed_group_allows_intro_prose_before_codes() -> None:
+    fields = _fields(
+        make_packed_value_table(
+            "Advertisement Mode\nThese two bits describe the configuration of advertising:\n"
+            "0 = Connectable\n1 = Scannable"
+        )
+    )
+
+    assert not isinstance(fields, Unsupported)
+    assert fields[1].value_set is ValueSet.ENUMERATION
+    assert [item.value for item in fields[1].enumerators] == [0, 1]
+
+
 @pytest.mark.parametrize("separator", [":", "="])
 def test_integer_group_and_explicit_bit_group_keep_local_domains(separator: str) -> None:
     integer = _fields(make_packed_value_table("Counter: 1 to 6\nThe counter rolls over."))

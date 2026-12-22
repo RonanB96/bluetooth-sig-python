@@ -10,6 +10,7 @@ from .structure import (
     STRUCT_TYPE,
     GssField,
     GssNamedValue,
+    GssNestedStructure,
     GssStructure,
     GssValueTable,
     load_gss_yaml,
@@ -21,6 +22,7 @@ __all__ = [
     "GssCharacteristic",
     "GssField",
     "GssNamedValue",
+    "GssNestedStructure",
     "GssValueTable",
     "read_characteristic",
 ]
@@ -38,6 +40,7 @@ class GssCharacteristic:
     value_tables: tuple[GssValueTable, ...] = ()
     # Every name under ``fields``, including definitions that carry prose and no values.
     defined_names: tuple[str, ...] = ()
+    nested_structures: tuple[GssNestedStructure, ...] = ()
 
 
 def _characteristic(parsed: GssStructure) -> GssCharacteristic:
@@ -49,6 +52,7 @@ def _characteristic(parsed: GssStructure) -> GssCharacteristic:
         source_path=parsed.source_path,
         value_tables=parsed.value_tables,
         defined_names=parsed.defined_names,
+        nested_structures=parsed.nested_structures,
     )
 
 

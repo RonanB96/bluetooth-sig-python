@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[4]
 CHARACTERISTICS = ROOT / "tools/gss_ir/characteristics.json"
 SPECIAL_CASES = ROOT / "tools/gss_ir/special_cases.json"
 _SPECIAL_CASE_RULES = {
+    "org.bluetooth.characteristic.acs_data_out_indicate": "struct_ref",
     "org.bluetooth.characteristic.active_preset_index": "sentinel",
     "org.bluetooth.characteristic.altitude": "sentinel",
     "org.bluetooth.characteristic.battery_time_status": "sentinel",
@@ -23,58 +24,61 @@ _SPECIAL_CASE_RULES = {
     "org.bluetooth.characteristic.body_composition_measurement": "named_values",
     "org.bluetooth.characteristic.boot_keyboard_output_report": "named_values",
     "org.bluetooth.characteristic.boot_mouse_input_report": "named_values",
-    "org.bluetooth.characteristic.bss_control_point": "struct_ref",
-    "org.bluetooth.characteristic.cardiorespiratory_activity_summary_data": "named_values",
+    "org.bluetooth.characteristic.cgm_measurement": "wire_type",
     "org.bluetooth.characteristic.chromaticity_coordinate": "range",
     "org.bluetooth.characteristic.cooking_conditions": "characteristic_uuid",
     "org.bluetooth.characteristic.cooking_zone_perceived_power": "characteristic_uuid",
     "org.bluetooth.characteristic.cosine_of_the_angle": "range",
+    "org.bluetooth.characteristic.cycling_power_vector": "array",
     "org.bluetooth.characteristic.device_time_feature": "sentinel",
-    "org.bluetooth.characteristic.first_use_date": "sentinel",
+    "org.bluetooth.characteristic.enhanced_blood_pressure_measurement": "struct_ref",
+    "org.bluetooth.characteristic.fitness_machine_control_point": "struct_ref",
     "org.bluetooth.characteristic.floor_number": "sentinel",
-    "org.bluetooth.characteristic.gap.peripheral_preferred_connection_parameters": "sentinel",
+    "org.bluetooth.characteristic.glucose_measurement_context": "presence",
     "org.bluetooth.characteristic.health_sensor_features": "presence",
+    "org.bluetooth.characteristic.hid_iso_properties": "struct_ref",
     "org.bluetooth.characteristic.idd_features": "sentinel",
     "org.bluetooth.characteristic.idd_record_access_control_point": "named_values",
     "org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list": "struct_ref",
+    "org.bluetooth.characteristic.live_health_observations": "presence",
     "org.bluetooth.characteristic.physical_activity_monitor_features": "wire_type",
     "org.bluetooth.characteristic.physical_activity_session_descriptor": "presence",
     "org.bluetooth.characteristic.rc_feature": "sentinel",
-    "org.bluetooth.characteristic.rc_settings": "named_values",
     "org.bluetooth.characteristic.record_access_control_point": "named_values",
+    "org.bluetooth.characteristic.registered_user": "presence",
     "org.bluetooth.characteristic.seeking_speed": "sentinel",
     "org.bluetooth.characteristic.temperature_type": "named_values",
-    "org.bluetooth.characteristic.time_change_log_data": "named_values",
     "org.bluetooth.characteristic.time_exponential_8": "range",
-    "org.bluetooth.characteristic.tire_acceleration": "wire_type",
-    "org.bluetooth.characteristic.track_duration": "sentinel",
-    "org.bluetooth.characteristic.track_position": "sentinel",
     "org.bluetooth.characteristic.volume_flow": "range",
     "org.bluetooth.characteristic.weight_measurement": "sentinel",
 }
 # These share a signature with another characteristic, so they are not one-offs, and they stay unsupported.
 _SHARED_UNSUPPORTED = {
     "org.bluetooth.characteristic.acs_control_point": "struct_ref",
-    "org.bluetooth.characteristic.bss_response": "struct_ref",
-    "org.bluetooth.characteristic.cgm_measurement": "struct_ref",
+    "org.bluetooth.characteristic.bss_control_point": "fixed_size",
+    "org.bluetooth.characteristic.bss_response": "fixed_size",
     "org.bluetooth.characteristic.cooking_zone_actual_cooking_conditions": "struct_ref",
     "org.bluetooth.characteristic.cooking_zone_capabilities": "struct_ref",
     "org.bluetooth.characteristic.cooking_zone_desired_cooking_conditions": "struct_ref",
+    "org.bluetooth.characteristic.cycling_power_measurement": "wire_type",
     "org.bluetooth.characteristic.esl_sensor_information": "struct_ref",
-    "org.bluetooth.characteristic.hid_iso_properties": "struct_ref",
+    "org.bluetooth.characteristic.glucose_measurement": "unit",
     "org.bluetooth.characteristic.idd_annunciation_status": "presence",
     "org.bluetooth.characteristic.intermediate_temperature": "format_ref",
-    "org.bluetooth.characteristic.live_health_observations": "struct_ref",
     "org.bluetooth.characteristic.new_alert": "utf8",
-    "org.bluetooth.characteristic.registered_user": "struct_ref",
+    "org.bluetooth.characteristic.rc_settings": "presence",
     "org.bluetooth.characteristic.tds_control_point": "struct_ref",
     "org.bluetooth.characteristic.temperature_measurement": "format_ref",
-    "org.bluetooth.characteristic.tire_pressure": "struct_ref",
+    "org.bluetooth.characteristic.time_change_log_data": "fixed_size",
+    "org.bluetooth.characteristic.tire_pressure": "wire_type",
     "org.bluetooth.characteristic.udi_for_medical_devices": "presence",
 }
 _PACKED_REMAINDERS = {
     "blood_pressure_record": ("wire_type", "unsupported wire type 'Determined by UUID'"),
-    "cycling_power_vector": ("struct_ref", "struct reference does not name a characteristic"),
+    "cycling_power_vector": (
+        "array",
+        "Instantaneous Torque Magnitude Array: transformed or sentinel elements",
+    ),
 }
 
 
@@ -165,6 +169,45 @@ def test_packed_bit_group_is_a_named_slice() -> None:
     assert group.bit_width == 4
     assert group.value_set is ValueSet.ENUMERATION
     assert [item.value for item in group.enumerators] == list(range(8))
+
+
+def test_nested_and_inline_grammar_supports_the_remaining_scalar_layouts() -> None:
+    csc = normalise_identifier("org.bluetooth.characteristic.csc_measurement")
+    cgm = normalise_identifier("org.bluetooth.characteristic.cgm_feature")
+    current = normalise_identifier("org.bluetooth.characteristic.current_time")
+    weekday = normalise_identifier("org.bluetooth.characteristic.day_of_week")
+    position = normalise_identifier("org.bluetooth.characteristic.track_position")
+    first_use = normalise_identifier("org.bluetooth.characteristic.first_use_date")
+    preferred = normalise_identifier("org.bluetooth.characteristic.gap.peripheral_preferred_connection_parameters")
+
+    assert not isinstance(csc, Unsupported)
+    assert [field.name for field in csc.fields][-4:] == [
+        "wheel_revolution_data_cumulative_wheel_revolutions",
+        "wheel_revolution_data_last_wheel_event_time",
+        "crank_revolution_data_cumulative_crank_revolutions",
+        "crank_revolution_data_last_crank_event_time",
+    ]
+    assert csc.fields[2].presence is not None and csc.fields[2].presence.bit == 0
+    assert csc.fields[4].presence is not None and csc.fields[4].presence.bit == 1
+    assert not isinstance(cgm, Unsupported)
+    assert cgm.fields[2].name == "cgm_type_sample_location_type"
+    assert cgm.fields[2].wire_type is WireType.UINT4
+    assert cgm.fields[3].name == "cgm_type_sample_location_sample_location"
+    assert not isinstance(current, Unsupported)
+    reason = next(field for field in current.fields if field.name == "adjust_reason")
+    assert reason.value_set is ValueSet.FLAGS
+    assert [item.value for item in reason.enumerators] == [1, 2, 4, 8]
+    assert not isinstance(weekday, Unsupported)
+    assert weekday.fields[0].value_set is ValueSet.ENUMERATION
+    assert [item.value for item in weekday.fields[0].enumerators] == list(range(8))
+    assert not isinstance(position, Unsupported)
+    assert position.fields[0].sentinels[0].raw_value == -1
+    assert position.fields[0].sentinels[0].meaning is SentinelMeaning.NOT_AVAILABLE
+    assert not isinstance(first_use, Unsupported)
+    assert first_use.fields[0].sentinels[0].meaning is SentinelMeaning.NOT_CONFIGURED
+    assert not isinstance(preferred, Unsupported)
+    assert all(field.sentinels[0].raw_value == 0xFFFF for field in preferred.fields)
+    assert all(field.sentinels[0].meaning is SentinelMeaning.NOT_CONFIGURED for field in preferred.fields)
 
 
 def test_glucose_feature_keeps_reserved_bits_in_a_small_integer() -> None:

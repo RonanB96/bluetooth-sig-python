@@ -21,6 +21,14 @@ def test_prohibited_rejects_a_hole_inside_the_range() -> None:
     assert result.rule == "prohibited"
 
 
+def test_inline_reserved_remainder_is_outside_the_declared_range() -> None:
+    ranged = parse_prohibited("0: Unknown\n1: Monday\n8\u2013255: Reserved for Future Use")
+    other = parse_prohibited("1: Get Reference Update\nAll other values: Reserved for Future Use")
+
+    assert isinstance(ranged, OutsideRange)
+    assert isinstance(other, OutsideRange)
+
+
 def test_prohibited_accepts_a_reserved_slot_and_a_hamming_remainder() -> None:
     assert parse_prohibited("Reserved for Future Use (RFU)") is None
     assert parse_prohibited("Reserved bits shall be set to zero.") is None

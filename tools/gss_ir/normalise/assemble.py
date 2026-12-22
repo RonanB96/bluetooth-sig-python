@@ -5,9 +5,17 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from tools.gss_ir.sources import STRUCT_TYPE, GssField, GssSourceError, GssValueTable, read_characteristic
+from tools.gss_ir.sources import (
+    STRUCT_TYPE,
+    GssField,
+    GssNestedStructure,
+    GssSourceError,
+    GssValueTable,
+    read_characteristic,
+)
 from tools.gss_ir.v1 import (
     IR_VERSION,
+    SUBBYTE_WIDTHS,
     WIRE_SIZE_BYTES,
     IrContractError,
     IrDocument,
@@ -29,6 +37,7 @@ from .field_builders import _attached_field, _fixed_uuid_field, _scalar, _subbyt
 from .field_name import parse_field_name
 from .fixed_size import parse_fixed_size, parse_total_size
 from .gatt_uuid import is_gatt_uuid_type
+from .inline_values import inline_table_for_wire, parse_inline_values
 from .named_values import apply_named_values, closed_value_table
 from .presence import optional_size, parse_presence
 from .result import Unsupported
@@ -40,7 +49,12 @@ from .source_paths import (
     iter_characteristic_paths,
     repository_root,
 )
-from .struct_ref import copied_field_name, copied_member_name, parse_struct_reference
+from .struct_ref import (
+    copied_field_name,
+    copied_member_name,
+    parse_nested_struct_reference,
+    parse_struct_reference,
+)
 from .subbyte import parse_subbyte_type
 from .utf8 import parse_utf8_type
 from .value_tables import _defined, _resolve_value_table, _value_tables, unapplied_prose_table
@@ -54,13 +68,27 @@ CHARACTERISTIC_UUID_RULE = "characteristic_uuid"
 def _layout_octets(fields: tuple[ScalarField, ...]) -> int | None:
     """Sum the wire width of whole-word scalars, or ``None`` when the layout is not fixed."""
     total = 0
+    pending_bits = 0
     for field in fields:
-        if field.bit_width != 0 or field.presence is not None or field.array is not None:
+        if field.presence is not None or field.array is not None:
             return None
+        bit_width = field.bit_width or SUBBYTE_WIDTHS.get(field.wire_type, 0)
+        if bit_width:
+            pending_bits += bit_width
+            continue
+        if pending_bits:
+            if pending_bits % 8:
+                return None
+            total += pending_bits // 8
+            pending_bits = 0
         width = WIRE_SIZE_BYTES.get(field.wire_type)
         if width is None:
             return None
         total += width
+    if pending_bits:
+        if pending_bits % 8:
+            return None
+        total += pending_bits // 8
     return total or None
 
 
@@ -124,15 +152,98 @@ def _copy_layout(
     return tuple(copied_fields)
 
 
+def _nested_index(
+    nested: tuple[GssNestedStructure, ...],
+) -> dict[str, GssNestedStructure] | Unsupported:
+    indexed: dict[str, GssNestedStructure] = {}
+    for item in nested:
+        name = parse_field_name(item.name)
+        if isinstance(name, Unsupported):
+            return Unsupported(rule="struct_ref", detail=name.detail)
+        if name in indexed:
+            return Unsupported(rule="struct_ref", detail=f"duplicate nested structure '{name}'")
+        indexed[name] = item
+    return indexed
+
+
+def _expand_nested_structure(
+    raw: GssField,
+    nested: GssNestedStructure,
+    *,
+    root: Path,
+    units: dict[str, int],
+    stack: frozenset[str],
+    identifier: str,
+    tables: dict[str, GssValueTable],
+    defined: frozenset[str],
+    nested_structures: tuple[GssNestedStructure, ...],
+) -> tuple[ScalarField, ...] | Unsupported:
+    merged = dict(tables)
+    extra = _value_tables(nested.value_tables)
+    if isinstance(extra, Unsupported):
+        return extra
+    merged.update(extra)
+    built = _build_fields(
+        nested.fields,
+        merged,
+        root=root,
+        units=units,
+        stack=stack,
+        identifier=identifier,
+        defined=defined | _defined(nested.defined_names),
+        nested=nested_structures,
+    )
+    if isinstance(built, Unsupported):
+        return built
+    octets = _layout_octets(built)
+    if octets is None:
+        return Unsupported(rule="struct_ref", detail=f"{nested.name} does not resolve to a fixed layout")
+    agreed = parse_total_size(raw.size, octets)
+    if isinstance(agreed, Unsupported):
+        return agreed
+    copied: list[ScalarField] = []
+    for field in built:
+        name = copied_member_name(raw.field, field.name)
+        if isinstance(name, Unsupported):
+            return name
+        copied.append(with_name(field, name))
+    return tuple(copied)
+
+
 def _struct_field(
     raw: GssField,
     *,
     root: Path,
+    units: dict[str, int],
     stack: frozenset[str],
+    identifier: str,
+    tables: dict[str, GssValueTable],
+    defined: frozenset[str],
+    nested: tuple[GssNestedStructure, ...],
 ) -> tuple[ScalarField, ...] | Unsupported:
     referenced = parse_struct_reference(raw.description)
     if isinstance(referenced, Unsupported):
-        return referenced
+        slug = parse_nested_struct_reference(raw.description, identifier)
+        if slug is None:
+            return referenced
+        indexed = _nested_index(nested)
+        if isinstance(indexed, Unsupported):
+            return indexed
+        nested_name = parse_field_name(slug)
+        layout = None if isinstance(nested_name, Unsupported) else indexed.get(nested_name)
+        if layout is None:
+            return referenced
+        return _expand_nested_structure(
+            raw,
+            layout,
+            root=root,
+            units=units,
+            stack=stack,
+            identifier=identifier,
+            tables=tables,
+            defined=defined,
+            nested_structures=nested,
+        )
     if referenced in stack:
         return Unsupported(rule="struct_ref", detail=f"cycle at {referenced}")
     path = _characteristic_yaml(root, referenced)
@@ -162,10 +273,23 @@ def _one_field(
     root: Path,
     units: dict[str, int],
     stack: frozenset[str],
+    identifier: str,
+    tables: dict[str, GssValueTable],
+    defined: frozenset[str],
+    nested: tuple[GssNestedStructure, ...],
     absent_domain: tuple[int, int] | None = None,
 ) -> ScalarField | tuple[ScalarField, ...] | Unsupported:
     if raw.type_text == STRUCT_TYPE:
-        return _struct_field(raw, root=root, stack=stack)
+        return _struct_field(
+            raw,
+            root=root,
+            units=units,
+            stack=stack,
+            identifier=identifier,
+            tables=tables,
+            defined=defined,
+            nested=nested,
+        )
     array = array_field(raw, units)
     if array is not None:
         return array
@@ -259,17 +383,32 @@ def _field_variants(
     stack: frozenset[str],
     identifier: str,
     defined: frozenset[str],
+    nested: tuple[GssNestedStructure, ...] = (),
 ) -> tuple[ScalarField, ...] | Unsupported:
     """Build one structure entry plus the reserved or slice members its table adds."""
     table = _resolve_value_table(raw, tables, defined, identifier=identifier, root=root)
     if isinstance(table, Unsupported):
         return table
+    if table is None:
+        table = parse_inline_values(raw.field, raw.description)
+        if table is not None:
+            table = inline_table_for_wire(table, parse_wire_type(raw.type_text))
     absent_domain = None
     if table is not None and closed_value_table(table):
         wire = parse_wire_type(raw.type_text)
         if not isinstance(wire, Unsupported):
             absent_domain = integer_domain(wire)
-    built = _one_field(raw, root=root, units=units, stack=stack, absent_domain=absent_domain)
+    built = _one_field(
+        raw,
+        root=root,
+        units=units,
+        stack=stack,
+        identifier=identifier,
+        tables=tables,
+        defined=defined,
+        nested=nested,
+        absent_domain=absent_domain,
+    )
     if isinstance(built, Unsupported):
         return built
     if isinstance(built, tuple):
@@ -309,6 +448,28 @@ def _gated_raw(raw: GssField, leader_name: str, position: int) -> tuple[GssField
     return replace(raw, size=width), gate
 
 
+def _gated_members(
+    raw: GssField, expanded: tuple[ScalarField, ...], gate: Presence
+) -> tuple[ScalarField, ...] | Unsupported:
+    """Attach one presence gate to every member of a gated field.
+
+    A copied Date Time layout is several whole-word members. A packed flags word is
+    one parent plus its slices. Both keep one presence gate on every member.
+    """
+    whole = all(item.bit_width == 0 and item.array is None for item in expanded)
+    packed = (
+        len(expanded) > 1
+        and expanded[0].bit_width == 0
+        and expanded[0].array is None
+        and all(item.bit_width != 0 and item.array is None for item in expanded[1:])
+    )
+    if len(expanded) != 1 and not whole and not packed:
+        return Unsupported(rule="presence", detail=f"{raw.field} expands to more than one member")
+    if any(item.wire_type in SUBBYTE_WIDTHS for item in expanded):
+        return Unsupported(rule="presence", detail="a sub-byte field cannot be gated")
+    return tuple(with_presence(item, gate) for item in expanded)
+
+
 def _build_fields(
     raw_fields: tuple[GssField, ...],
     tables: dict[str, GssValueTable],
@@ -318,6 +479,7 @@ def _build_fields(
     stack: frozenset[str],
     identifier: str,
     defined: frozenset[str],
+    nested: tuple[GssNestedStructure, ...] = (),
 ) -> tuple[ScalarField, ...] | Unsupported:
     """Build IR scalar fields from GSS field rows and resolved value tables.
 
@@ -343,7 +505,14 @@ def _build_fields(
             return gated
         raw, gate = gated
         expanded = _field_variants(
-            raw, tables, root=root, units=units, stack=stack, identifier=identifier, defined=defined
+            raw,
+            tables,
+            root=root,
+            units=units,
+            stack=stack,
+            identifier=identifier,
+            defined=defined,
+            nested=nested,
         )
         if isinstance(expanded, Unsupported):
             return expanded
@@ -357,18 +526,10 @@ def _build_fields(
             else:
                 expanded = (cited,)
         if gate is not None:
-            # A copied Date Time layout is several whole-word members. A packed flags word is
-            # one parent plus its slices. Both keep one presence gate on every member.
-            whole = all(item.bit_width == 0 and item.array is None for item in expanded)
-            packed = (
-                len(expanded) > 1
-                and expanded[0].bit_width == 0
-                and expanded[0].array is None
-                and all(item.bit_width != 0 and item.array is None for item in expanded[1:])
-            )
-            if len(expanded) != 1 and not whole and not packed:
-                return Unsupported(rule="presence", detail=f"{raw.field} expands to more than one member")
-            expanded = tuple(with_presence(item, gate) for item in expanded)
+            gated_members = _gated_members(raw, expanded, gate)
+            if isinstance(gated_members, Unsupported):
+                return gated_members
+            expanded = gated_members
         for item in expanded:
             if item.array and item.array.count_prefixed:
                 prefix = raw_fields[position - 1].field if position else ""
@@ -438,6 +599,7 @@ def normalise_path(
         stack=stack | {characteristic.identifier},
         identifier=characteristic.identifier,
         defined=_defined(characteristic.defined_names),
+        nested=characteristic.nested_structures,
     )
     if isinstance(fields, Unsupported):
         return fields

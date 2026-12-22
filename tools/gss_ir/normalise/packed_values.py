@@ -13,14 +13,29 @@ from .result import Unsupported
 from .value_names import _RULE, _bit_bounds, _identifier, _reserved, _smallest_unsigned
 
 _PACKED_RANGE = re.compile(r"(.+?):\s*(\d+)\s+to\s+(\d+)")
+_PACKED_PAREN_RANGE = re.compile(r"(.+?)\s*\((\d+)\s+to\s+(\d+)\)\s*$")
+_PACKED_BETWEEN_RANGE = re.compile(r"between\s+(\d+)\s+to\s+(\d+)", re.IGNORECASE)
+
+
+def _packed_range(lines: list[str]) -> tuple[str, int, int] | None:
+    """Read an integer domain from the group label or a later range sentence."""
+    if not lines:
+        return None
+    label = lines[0].rstrip(":")
+    ranged = _PACKED_RANGE.fullmatch(label) or _PACKED_PAREN_RANGE.fullmatch(label)
+    if ranged is not None:
+        return ranged[1], int(ranged[2]), int(ranged[3])
+    for line in lines[1:]:
+        between = _PACKED_BETWEEN_RANGE.search(line)
+        if between is not None:
+            return label, int(between[1]), int(between[2])
+    return None
 
 
 def _packed_group(field: ScalarField, entry: GssNamedValue, start: int, end: int) -> ScalarField | Unsupported:
-    lines = entry.description.splitlines()
-    label = lines[0].rstrip(":")
-    ranged = _PACKED_RANGE.fullmatch(label)
-    if ranged is not None:
-        label = ranged[1]
+    lines = [line for line in entry.description.splitlines() if line.strip()]
+    ranged = _packed_range(lines)
+    label = lines[0].rstrip(":") if ranged is None else ranged[0]
     name = _identifier(label)
     if isinstance(name, Unsupported):
         return name
@@ -34,8 +49,8 @@ def _packed_group(field: ScalarField, entry: GssNamedValue, start: int, end: int
     if isinstance(sorted_lines, Unsupported):
         return sorted_lines
     entries, bit_entries = sorted_lines
-    minimum = 0 if ranged is None else int(ranged[2])
-    upper = maximum if ranged is None else int(ranged[3])
+    minimum = 0 if ranged is None else ranged[1]
+    upper = maximum if ranged is None else ranged[2]
     if minimum > upper or upper > maximum:
         return Unsupported(rule=_RULE, detail=f"{name} integer range does not fit the bit slice")
     scalar = ScalarField(name=name, wire_type=wire, minimum=minimum, maximum=upper)

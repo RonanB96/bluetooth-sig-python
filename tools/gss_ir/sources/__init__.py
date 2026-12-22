@@ -20,7 +20,7 @@ from .descriptors import (
 )
 from .dp import DeviceProperty, read_device_properties
 from .errors import GssSourceError
-from .gss import STRUCT_TYPE, GssCharacteristic, GssField, GssValueTable, read_characteristic
+from .gss import STRUCT_TYPE, GssCharacteristic, GssField, GssNestedStructure, GssValueTable, read_characteristic
 from .permitted_characteristics import (
     PermittedCharacteristics,
     iter_permitted_characteristics_paths,
@@ -43,6 +43,7 @@ __all__ = [
     "GssAdType",
     "GssCharacteristic",
     "GssField",
+    "GssNestedStructure",
     "GssSourceError",
     "GattDescriptor",
     "GssValueTable",

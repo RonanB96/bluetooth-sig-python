@@ -88,6 +88,45 @@ def test_gss_reader_rejects_a_yaml_boolean_description(unit_files: FakeFileTree)
         read_characteristic(path, source_path=path.name)
 
 
+def test_gss_reader_keeps_nested_field_tables(unit_files: FakeFileTree) -> None:
+    path = unit_files.write(
+        "org.bluetooth.characteristic.csc_measurement.yaml",
+        """
+characteristic:
+  identifier: org.bluetooth.characteristic.csc_measurement
+  name: CSC Measurement
+  description: CSC.
+  structure:
+    - field: Wheel Revolution Data
+      type: struct
+      size: "6"
+      description: See the nested table.
+  fields:
+    - name: Wheel Revolution Data
+      description: The structure of this field is defined below.
+      values:
+        - field: Cumulative Wheel Revolutions
+          data_type: uint32
+          size: "4"
+          description: Unitless
+        - field: Last Wheel Event Time
+          data_type: uint16
+          size: "2"
+          description: Time
+""",
+    )
+    characteristic = read_characteristic(path, source_path=path.name)
+    nested = characteristic.nested_structures[0]
+
+    assert nested.name == "Wheel Revolution Data"
+    assert [field.field for field in nested.fields] == [
+        "Cumulative Wheel Revolutions",
+        "Last Wheel Event Time",
+    ]
+    assert nested.fields[0].type_text == "uint32"
+    assert characteristic.value_tables == ()
+
+
 def test_gss_reader_keeps_raw_enumeration_entries(unit_files: FakeFileTree) -> None:
     path = unit_files.write(
         "org.bluetooth.characteristic.temperature_type.yaml",

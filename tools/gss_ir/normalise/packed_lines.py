@@ -129,18 +129,23 @@ _GROUP_RECOGNISERS = (_recognise_bit_name, _recognise_other_reserved, _recognise
 
 def _group_lines(lines: list[str], width: int, *, prose_allowed: bool) -> list[_GroupLine] | Unsupported:
     parsed: list[_GroupLine] = []
+    seen_recognised = False
     for raw in lines:
         line = raw.strip()
+        if not line:
+            continue
         for recognise in _GROUP_RECOGNISERS:
             result = recognise(line, width)
             if result is not None:
                 break
         else:
-            if prose_allowed:
+            # Intro prose may precede the first code. Trailing prose stays rejected.
+            if prose_allowed or not seen_recognised:
                 continue
             return Unsupported(rule=_RULE, detail=f"unrecognised group line {line!r}")
         if isinstance(result, Unsupported):
             return result
+        seen_recognised = True
         parsed.append(result)
     return parsed
 

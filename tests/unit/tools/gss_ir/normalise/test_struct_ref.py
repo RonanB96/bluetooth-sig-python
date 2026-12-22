@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from tools.gss_ir.normalise.result import Unsupported
-from tools.gss_ir.normalise.struct_ref import copied_field_name, parse_struct_reference
+from tools.gss_ir.normalise.struct_ref import (
+    copied_field_name,
+    parse_nested_struct_reference,
+    parse_struct_reference,
+)
 
 TEMPERATURE = "org.bluetooth.characteristic.temperature"
 
@@ -68,6 +72,11 @@ def test_struct_reference_ignores_a_field_table_link() -> None:
 
     assert isinstance(result, Unsupported)
     assert result.detail == "struct reference does not name a characteristic"
+    assert (
+        parse_nested_struct_reference(sentence, "org.bluetooth.characteristic.csc_measurement")
+        == "wheel_revolution_data"
+    )
+    assert parse_nested_struct_reference(sentence, "org.bluetooth.characteristic.csc_feature") is None
 
 
 def test_struct_reference_rejects_two_characteristics() -> None:
