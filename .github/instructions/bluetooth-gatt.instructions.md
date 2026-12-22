@@ -19,6 +19,7 @@ SIG YAML in `bluetooth_sig/` and text in `.tmp/sig-specs/` are the sources. Do n
    future overrides does not make one part of `btsig::btsig`.
 5. Generated characteristic decode/encode wraps `btsig_codec_decode` / `btsig_codec_encode`.
    A schema that declares a sentinel also wraps `btsig_codec_encode_sentinel`.
+   `btsig_characteristic_descriptor_by_uuid` returns that same generated descriptor.
    Member type: ADR-013.
 
 On `errors.json`: extend the owning grammar or Assigned Numbers map, or record an unresolved stop

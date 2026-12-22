@@ -34,4 +34,5 @@ raw input spans and use caller-owned scratch for typed values.
 ## Names are not dispatch
 
 Assigned-number lookup functions return names for recognised values. They do not select or invoke a
-characteristic codec. Public characteristic lookup by UUID is not implemented.
+characteristic codec. `btsig_characteristic_descriptor_by_uuid` returns the generated descriptor
+for an assigned 16-bit UUID or its SIG-base 128-bit form.

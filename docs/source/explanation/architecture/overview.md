@@ -33,8 +33,11 @@ btsig_ad_parse_payload
     -> btsig_codec_decode
 ```
 
-Generated functions retain the typed public API. The descriptor remains internal flash data that
-describes member offsets, wire representation, concerns, presence and repeat rules.
+Generated functions retain the typed public API. Named
+`btsig_characteristic_descriptor_<name>()` accessors and
+`btsig_characteristic_descriptor_by_uuid` return the same generated descriptor
+that decode and encode use. The descriptor records member offsets, wire
+representation, concerns, presence and repeat rules.
 
 ## Build targets
 

@@ -205,6 +205,27 @@ static void test_uuid128_nonzero_upper_not_16(void** state) {
     assert_true(btsig_uuid_equal(&on_base, &low));
 }
 
+static void test_uuid_as_uuid16_aliases(void** state) {
+    const btsig_uuid short_uuid = uuid16(k_low_5678);
+    const btsig_uuid zero_extended = uuid32(k_value_00005678);
+    const btsig_uuid wide = uuid32(k_value_12345678);
+    const btsig_uuid just_outside = uuid32(k_value_00010000);
+    const btsig_uuid on_base = uuid128(k_alias_00005678);
+    const btsig_uuid off_base = uuid128(k_alias_12345678);
+    uint16_t value = 0;
+    (void)state;
+
+    assert_true(btsig_uuid_as_uuid16(&short_uuid, &value));
+    assert_int_equal(value, k_low_5678);
+    assert_true(btsig_uuid_as_uuid16(&zero_extended, &value));
+    assert_int_equal(value, k_low_5678);
+    assert_true(btsig_uuid_as_uuid16(&on_base, &value));
+    assert_int_equal(value, k_low_5678);
+    assert_false(btsig_uuid_as_uuid16(&wide, &value));
+    assert_false(btsig_uuid_as_uuid16(&just_outside, &value));
+    assert_false(btsig_uuid_as_uuid16(&off_base, &value));
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_uuid32_wire_round_trip),
@@ -214,6 +235,7 @@ int main(void) {
         cmocka_unit_test(test_uuid32_nonzero_upper_not_16),
         cmocka_unit_test(test_uuid128_off_base_not_32),
         cmocka_unit_test(test_uuid128_nonzero_upper_not_16),
+        cmocka_unit_test(test_uuid_as_uuid16_aliases),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

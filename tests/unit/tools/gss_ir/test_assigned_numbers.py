@@ -31,6 +31,6 @@ def test_assigned_numbers_emission_uses_public_common_lookup_api(tmp_path: Path)
     assert "btsig_company_name" in header
     assert "btsig_service_uuid_name" in header
     assert "btsig_appearance_name" in header
-    assert "btsig_uuid128_on_base" in source
+    assert "btsig_uuid_as_uuid16" in source
     assert "lookup_name(" in source
     assert "BTSIG_WIRE_" not in source

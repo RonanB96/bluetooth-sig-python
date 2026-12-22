@@ -168,7 +168,15 @@ def _c_header(item: _Characteristic, command: str) -> str:
             "/** @brief Return the schema descriptor for this advertising data type. */\n"
             f"const btsig_schema_descriptor* {descriptor}(void);\n\n"
         )
-    descriptor_include = '#include "btsig/schema/descriptor.h"\n' if advertising else ""
+    descriptor_include = '#include "btsig/schema/descriptor.h"\n'
+    characteristic_descriptor = (
+        ""
+        if advertising
+        else (
+            "/** @brief Return the schema descriptor for this characteristic. */\n"
+            f"const btsig_characteristic_descriptor* btsig_characteristic_descriptor_{item.name}(void);\n\n"
+        )
+    )
     named_bit_api = _ad_named_bit_api(item)
     bool_include = "#include <stdbool.h>\n" if named_bit_api else ""
     return (
@@ -195,6 +203,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"{decode_comment}\n"
         f"btsig_error {decode}(\n"
         f"    btsig_bytes input, const btsig_context* context, {item.c_struct}* value);\n\n"
+        f"{characteristic_descriptor}"
         f"{descriptor_declaration}"
         f"{encode_comment}\n"
         f"btsig_error {encode}(\n"
