@@ -64,11 +64,26 @@ def test_characteristic_emitter_ignores_an_ad_type_document(unit_files: FakeFile
         fields=characteristic.fields,
         kind=DocumentKind.SERVICE_DATA_REMAINDER,
     )
+    descriptor = IrDocument(
+        schema_version=1,
+        identifier="org.bluetooth.descriptor.es_measurement",
+        uuid=0x290C,
+        provenance=Provenance(
+            source_path="unit-test",
+            source_identifier="org.bluetooth.descriptor.es_measurement",
+        ),
+        fields=characteristic.fields,
+        kind=DocumentKind.GATT_DESCRIPTOR,
+    )
     unit_files.write("generated/ir/1/org.bluetooth.characteristic.valid.json", encode_ir(characteristic).decode())
     unit_files.write("generated/ir/1/org.bluetooth.ad_type.sample_signal.json", encode_ir(ad_type).decode())
     unit_files.write(
         "generated/ir/1/org.bluetooth.service_data.environmental_sensing_service_data.json",
         encode_ir(remainder).decode(),
+    )
+    unit_files.write(
+        "generated/ir/1/org.bluetooth.descriptor.es_measurement.json",
+        encode_ir(descriptor).decode(),
     )
 
     documents = emit_cpp._read_documents(unit_files.root, frozenset())
@@ -80,6 +95,9 @@ def test_characteristic_emitter_ignores_an_ad_type_document(unit_files: FakeFile
     assert [
         item.identifier for item in emit_cpp._read_kind_documents(unit_files.root, DocumentKind.SERVICE_DATA_REMAINDER)
     ] == ["org.bluetooth.service_data.environmental_sensing_service_data"]
+    assert [
+        item.identifier for item in emit_cpp._read_kind_documents(unit_files.root, DocumentKind.GATT_DESCRIPTOR)
+    ] == ["org.bluetooth.descriptor.es_measurement"]
 
     unit_files.write("generated/ir/1/org.bluetooth.characteristic.valid.json", '{\n  "schema_version": 1}')
     with pytest.raises(EmitError, match="not canonical"):

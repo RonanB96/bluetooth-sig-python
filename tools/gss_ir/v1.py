@@ -11,10 +11,12 @@ IR_VERSION = 1
 IDENTIFIER_PREFIX = "org.bluetooth.characteristic."
 AD_TYPE_PREFIX = "org.bluetooth.ad_type."
 SERVICE_DATA_PREFIX = "org.bluetooth.service_data."
+DESCRIPTOR_PREFIX = "org.bluetooth.descriptor."
 UNIT_PREFIX = "org.bluetooth.unit."
 UUID16_MAX = 0xFFFF
 AD_TYPE_MAX = 0xFF
 BITS_PER_OCTET = 8
+PRESENCE_CODE_MAX = 15
 
 _SNAKE_CASE = re.compile(r"[a-z][a-z0-9_]*\Z")
 
@@ -84,6 +86,8 @@ class WireType(str, Enum):
     UINT4 = "uint4"
     UINT6 = "uint6"
     UINT7 = "uint7"
+    # Format copied from the characteristic a GATT descriptor is attached to.
+    ATTACHED_CHARACTERISTIC = "attached_characteristic"
 
 
 SUBBYTE_WIDTHS = {WireType(f"uint{bits}"): bits for bits in range(1, BITS_PER_OCTET)}
@@ -119,6 +123,7 @@ class SentinelMeaning(str, Enum):
     NOT_VALID = "not_valid"
     NOT_CONFIGURED = "not_configured"
     OR_GREATER = "or_greater"
+    NOT_AVAILABLE = "not_available"
 
 
 class Transform(ContractStruct, frozen=True):
@@ -172,14 +177,16 @@ class Enumerator(ContractStruct, frozen=True):
 
 
 class Presence(ContractStruct, frozen=True):
-    """The field is on the wire only when one bit of the leading flags field has a given value.
+    """The field is on the wire only when the leading field selects it.
 
     ``bit`` indexes the raw flags word. ``when_set`` is true when a set bit presents the field
-    and false when a clear bit does.
+    and false when a clear bit does. ``codes`` is a non-empty set of leading-field values;
+    when it is set, the bit form is unused.
     """
 
     bit: int
     when_set: bool
+    codes: tuple[int, ...] = ()
 
 
 class ArraySpec(ContractStruct, frozen=True):
@@ -234,6 +241,8 @@ class ScalarField(ContractStruct, frozen=True):
     # Absent means the field is always on the wire. A gated field that is absent decodes to zero.
     presence: Presence | None = None
     array: ArraySpec | None = None
+    # True when the schema describes this field as Reserved for Future Use.
+    rfu: bool = False
 
 
 class Provenance(ContractStruct, frozen=True):
@@ -244,19 +253,21 @@ class Provenance(ContractStruct, frozen=True):
 
 
 class DocumentKind(str, Enum):
-    """Whether the document translates a characteristic, AD type, or Service Data remainder."""
+    """Whether the document translates a characteristic, AD type, remainder, or GATT descriptor."""
 
     CHARACTERISTIC = "characteristic"
     AD_TYPE = "ad_type"
     SERVICE_DATA_REMAINDER = "service_data_remainder"
+    GATT_DESCRIPTOR = "gatt_descriptor"
 
 
 class IrDocument(ContractStruct, frozen=True, kw_only=True):
-    """One characteristic, advertising-data, or Service Data remainder document.
+    """One characteristic, advertising-data, remainder, or GATT descriptor document.
 
     ``kind`` and ``ad_type`` default so a characteristic document encodes without them.
     A characteristic identity is ``uuid``. An advertising-data identity is ``ad_type``.
     A Service Data remainder identity is the service ``uuid`` plus ``kind``.
+    A GATT descriptor identity is the descriptor ``uuid``.
     """
 
     schema_version: int
@@ -295,6 +306,11 @@ def _validate_field(field: ScalarField) -> None:
         raise _semantic_error(f"{field.name}: utf8 capacity is only valid for utf8")
     if field.wire_type is WireType.GATT_UUID and (field.minimum != 0 or field.maximum != 0):
         raise _semantic_error(f"{field.name}: gatt_uuid has no integer range")
+    if field.wire_type is WireType.ATTACHED_CHARACTERISTIC:
+        if field.minimum != 0 or field.maximum != 0:
+            raise _semantic_error(f"{field.name}: attached characteristic has no integer range")
+        if field.transform or field.unit or field.sentinels or field.value_set or field.bit_width or field.array:
+            raise _semantic_error(f"{field.name}: attached characteristic cannot carry scalar concerns")
     uuid_wire_types = {
         UuidKind.UUID16: WireType.UINT16,
         UuidKind.UUID32: WireType.UINT32,
@@ -337,7 +353,10 @@ def _validate_enumerators(field: ScalarField) -> None:
         if field.enumerators:
             raise _semantic_error(f"{field.name}: enumerators require a value set")
         return
-    if field.wire_type in (WireType.UTF8, WireType.GATT_UUID) or field.uuid_kind is not None:
+    if (
+        field.wire_type in (WireType.UTF8, WireType.GATT_UUID, WireType.ATTACHED_CHARACTERISTIC)
+        or field.uuid_kind is not None
+    ):
         raise _semantic_error(f"{field.name}: {field.wire_type.value} has no enumerators")
     if not field.enumerators:
         raise _semantic_error(f"{field.name}: value set has no enumerators")
@@ -376,6 +395,11 @@ def with_uuid_kind(field: ScalarField, uuid_kind: UuidKind) -> ScalarField:
 def with_range(field: ScalarField, minimum: int, maximum: int) -> ScalarField:
     """Replace the field's raw range."""
     return msgspec.structs.replace(field, minimum=minimum, maximum=maximum)
+
+
+def with_rfu(field: ScalarField, rfu: bool = True) -> ScalarField:
+    """Mark whether the field is described as Reserved for Future Use."""
+    return msgspec.structs.replace(field, rfu=rfu)
 
 
 def with_name(field: ScalarField, name: str) -> ScalarField:
@@ -420,8 +444,58 @@ def _check_presence(field: ScalarField, leader: ScalarField, *, gated: bool) -> 
         raise _semantic_error(f"{name}: presence applies to a fixed-width scalar")
     if leader.bit_width != 0 or not leader.wire_type.value.startswith(("uint", "boolean")):
         raise _semantic_error(f"{name}: presence needs an unsigned leading flags field")
+    if gate.codes:
+        if any(code < 0 or code > PRESENCE_CODE_MAX for code in gate.codes) or len(set(gate.codes)) != len(gate.codes):
+            raise _semantic_error(f"{name}: presence codes must be unique values from 0 to 15")
+        return
     if gate.bit < 0 or gate.bit >= WIRE_SIZE_BYTES.get(leader.wire_type, 0) * BITS_PER_OCTET:
         raise _semantic_error(f"{name}: presence bit {gate.bit} is outside the leading field")
+
+
+def _require_uuid_identity(document: IrDocument, prefix: str, ad_type_error: str, prefix_error: str) -> None:
+    if document.ad_type is not None:
+        raise _semantic_error(ad_type_error)
+    if not document.identifier.startswith(prefix):
+        raise _semantic_error(prefix_error)
+    if document.uuid is None:
+        raise _semantic_error("uuid must be a 16-bit UUID")
+    _check_uuid16(document.uuid, "uuid")
+
+
+def _validate_kind(document: IrDocument) -> None:
+    if document.kind is DocumentKind.CHARACTERISTIC:
+        _require_uuid_identity(
+            document,
+            IDENTIFIER_PREFIX,
+            "characteristic document has an AD type",
+            "identifier must use the Bluetooth SIG characteristic prefix",
+        )
+        return
+    if document.kind is DocumentKind.AD_TYPE:
+        if document.uuid is not None:
+            raise _semantic_error("AD type document has a characteristic UUID")
+        if document.ad_type is None or document.ad_type < 0 or document.ad_type > AD_TYPE_MAX:
+            raise _semantic_error("ad_type must be an 8-bit value")
+        if not document.identifier.startswith(AD_TYPE_PREFIX):
+            raise _semantic_error("identifier must use the Bluetooth SIG AD type prefix")
+        return
+    if document.kind is DocumentKind.SERVICE_DATA_REMAINDER:
+        _require_uuid_identity(
+            document,
+            SERVICE_DATA_PREFIX,
+            "Service Data remainder document has an AD type",
+            "identifier must use the Bluetooth SIG Service Data remainder prefix",
+        )
+        return
+    if document.kind is DocumentKind.GATT_DESCRIPTOR:
+        _require_uuid_identity(
+            document,
+            DESCRIPTOR_PREFIX,
+            "GATT descriptor document has an AD type",
+            "identifier must use the Bluetooth SIG descriptor prefix",
+        )
+        return
+    raise _semantic_error("document kind is not characteristic, ad_type, service_data_remainder, or gatt_descriptor")
 
 
 def validate_ir(document: IrDocument) -> None:
@@ -438,31 +512,7 @@ def validate_ir(document: IrDocument) -> None:
             IrErrorCode.UNSUPPORTED_VERSION,
             f"expected schema_version {IR_VERSION}, got {document.schema_version}",
         )
-    if document.kind is DocumentKind.CHARACTERISTIC:
-        if document.ad_type is not None:
-            raise _semantic_error("characteristic document has an AD type")
-        if not document.identifier.startswith(IDENTIFIER_PREFIX):
-            raise _semantic_error("identifier must use the Bluetooth SIG characteristic prefix")
-        if document.uuid is None:
-            raise _semantic_error("uuid must be a 16-bit UUID")
-        _check_uuid16(document.uuid, "uuid")
-    elif document.kind is DocumentKind.AD_TYPE:
-        if document.uuid is not None:
-            raise _semantic_error("AD type document has a characteristic UUID")
-        if document.ad_type is None or document.ad_type < 0 or document.ad_type > AD_TYPE_MAX:
-            raise _semantic_error("ad_type must be an 8-bit value")
-        if not document.identifier.startswith(AD_TYPE_PREFIX):
-            raise _semantic_error("identifier must use the Bluetooth SIG AD type prefix")
-    elif document.kind is DocumentKind.SERVICE_DATA_REMAINDER:
-        if document.ad_type is not None:
-            raise _semantic_error("Service Data remainder document has an AD type")
-        if not document.identifier.startswith(SERVICE_DATA_PREFIX):
-            raise _semantic_error("identifier must use the Bluetooth SIG Service Data remainder prefix")
-        if document.uuid is None:
-            raise _semantic_error("uuid must be a 16-bit UUID")
-        _check_uuid16(document.uuid, "uuid")
-    else:
-        raise _semantic_error("document kind is not characteristic, ad_type, or service_data_remainder")
+    _validate_kind(document)
     if not document.provenance.source_path:
         raise _semantic_error("provenance source_path must not be empty")
     if document.provenance.source_identifier != document.identifier:

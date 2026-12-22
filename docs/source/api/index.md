@@ -15,6 +15,7 @@ The public API is C11. The main integration target is `btsig::btsig`.
 | `btsig/assigned_numbers/assigned_numbers.h` | Company, service and Appearance names |
 | `btsig/service_membership/service_membership.h` | Service UUID membership helper |
 | `btsig/characteristic_uuids/characteristic_uuids.h` | Characteristic UUID to descriptor lookup |
+| `btsig/descriptors/descriptors.h` | GATT descriptor UUID to codec lookup |
 | `btsig/types/status.h` | Byte spans, context, errors and statuses |
 | `btsig/types/uuid.h` | 16/32/128-bit Bluetooth UUID values |
 
@@ -64,6 +65,25 @@ btsig_error btsig_codec_encode_sentinel(
     uint8_t *output,
     size_t output_size,
     size_t *written);
+
+btsig_error btsig_encode_gatt_descriptor(
+    const btsig_uuid *uuid,
+    const void *value,
+    size_t value_size,
+    const btsig_context *context,
+    uint8_t *output,
+    size_t output_size,
+    size_t *written);
+
+btsig_error btsig_encode_gatt_descriptor_sentinel(
+    const btsig_uuid *uuid,
+    btsig_status status,
+    const void *value,
+    size_t value_size,
+    const btsig_context *context,
+    uint8_t *output,
+    size_t output_size,
+    size_t *written);
 ```
 
 A schema that declares a sentinel also emits `btsig_encode_sentinel_<name>`. When every encoded
@@ -85,7 +105,7 @@ reserved and may be `NULL`.
 | `BTSIG_OK` | Operation completed |
 | `BTSIG_INSUFFICIENT_DATA` | Input ended before the schema or present field |
 | `BTSIG_LENGTH_MISMATCH` | Input has trailing octets for the selected schema |
-| `BTSIG_UNKNOWN_UUID` | UUID is not a generated characteristic codec |
+| `BTSIG_UNKNOWN_UUID` | UUID is not a generated characteristic or GATT descriptor codec |
 | `BTSIG_OUT_OF_RANGE` | Wire or value is outside the represented domain |
 | `BTSIG_BUFFER_TOO_SMALL` | Output or caller storage is too small |
 | `BTSIG_INVALID_ARGUMENT` | One or more API arguments are invalid |
@@ -94,6 +114,7 @@ reserved and may be `NULL`.
 | `BTSIG_NOT_CONFIGURED` | The wire value is a recognised not-configured sentinel |
 | `BTSIG_UNKNOWN_AD_TYPE` | No generated AD payload decoder exists |
 | `BTSIG_OR_GREATER` | The wire value is a recognised or-greater sentinel |
+| `BTSIG_NOT_AVAILABLE` | The wire value is a recognised not-available sentinel |
 
 ## Stability
 

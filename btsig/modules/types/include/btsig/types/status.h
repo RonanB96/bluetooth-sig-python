@@ -40,7 +40,9 @@ typedef enum btsig_status {
     /** Unrecognised or unsupported advertising data type. */
     BTSIG_UNKNOWN_AD_TYPE = 10,
     /** Characteristic data contains a declared or-greater sentinel. */
-    BTSIG_OR_GREATER = 11
+    BTSIG_OR_GREATER = 11,
+    /** Descriptor data contains a declared not-available sentinel. */
+    BTSIG_NOT_AVAILABLE = 12
 } btsig_status;
 
 typedef enum btsig_value_kind {
@@ -54,7 +56,8 @@ typedef enum btsig_value_kind {
     BTSIG_VALUE_DOUBLE = 7,
     BTSIG_VALUE_UTF8 = 8,
     BTSIG_VALUE_UUID = 9,
-    BTSIG_VALUE_UINT128 = 10
+    BTSIG_VALUE_UINT128 = 10,
+    BTSIG_VALUE_SCALAR = 11
 } btsig_value_kind;
 
 /** @brief Characteristic data and its length. */

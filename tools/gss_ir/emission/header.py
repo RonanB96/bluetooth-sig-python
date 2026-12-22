@@ -27,8 +27,10 @@ def _c_member(member: _Member) -> str:
 
 
 def _c_struct_member(member: _Member) -> str:
-    if member.utf8_capacity or member.array:
+    if member.utf8_capacity or member.array or member.c_type == "btsig_scalar_value":
         declaration = _c_member(member)
+        if member.c_type == "btsig_scalar_value":
+            declaration = f"    btsig_scalar_value {member.name};"
     elif member.c_enum_type:
         if member.c_enum_is_typedef:
             declaration = f"    {member.c_enum_type} {member.name};"
@@ -57,6 +59,8 @@ def _shared_enum_include(item: _Characteristic) -> str:
         return ""
     if item.remainder:
         return '#include "btsig/service_data/enumerations.h"\n\n'
+    if item.gatt:
+        return '#include "btsig/descriptors/enumerations.h"\n\n'
     return '#include "btsig/enumerations.h"\n\n'
 
 
@@ -101,6 +105,8 @@ def _ad_named_bit_api(item: _Characteristic) -> str:
 def _c_header(item: _Characteristic, command: str) -> str:
     advertising = item.ad_type is not None
     remainder = item.remainder
+    gatt = item.gatt
+    attached = gatt and any(member.wire.value == "attached_characteristic" for member in item.members)
     prefix = "btsig_ad_" if advertising else "btsig_"
     decode = f"{prefix}decode_{item.name}"
     encode = f"{prefix}encode_{item.name}"
@@ -115,31 +121,42 @@ def _c_header(item: _Characteristic, command: str) -> str:
     elif remainder:
         subject = "Service Data remainder"
         api_subject = "Service Data remainder"
+    elif gatt:
+        subject = "GATT descriptor"
+        api_subject = "GATT descriptor"
     else:
         subject = "characteristic"
         api_subject = "Characteristic data"
     struct_text = f"Value fields for the {display_name} {subject}."
     if any(member.presence is not None for member in item.members):
+        leader = "leading field" if gatt else "leading flags field"
         struct_text += (
-            " A member that the leading flags field marks absent is zero after decode and is not encoded."
-            " Read the flags field to tell an absent member from a zero value."
+            f" A member that the {leader} marks absent is zero after decode and is not encoded."
+            f" Read the {leader} to tell an absent member from a zero value."
         )
     struct_comment = _doxygen_comment(struct_text)
+    context_comment = (
+        " * @param[in] context Attached characteristic when the layout follows that format; otherwise NULL.\n"
+        if gatt
+        else " * @param[in] context Reserved; may be NULL.\n"
+    )
     decode_comment = f"""/**
  * @brief Decode {display_name} {subject} data.
  *
  * @param[in] input {api_subject} to decode.
- * @param[in] context Reserved; may be NULL.
- * @param[out] value Decoded value. A single-field sentinel leaves this unchanged.
+{context_comment} * @param[out] value Decoded value. A single-field sentinel leaves this unchanged.
  * Compound decode stores each field schema value, including a declared special.
  *
  * @return @ref btsig_error with status @ref BTSIG_OK on success.
  */"""
+    encode_context = (
+        " * @param[in] context Attached characteristic when the layout follows that format.\n" if attached else ""
+    )
     encode_comment = f"""/**
  * @brief Encode {display_name} {subject} data.
  *
  * @param[in] value Value to encode.
- * @param[out] out Buffer receiving {api_subject.lower()}.
+{encode_context} * @param[out] out Buffer receiving {api_subject.lower()}.
  * @param[in] out_size Buffer capacity in bytes.
  * @param[out] written Number of bytes written on success.
  *
@@ -186,6 +203,11 @@ def _c_header(item: _Characteristic, command: str) -> str:
             "/** @brief Return the schema descriptor for this Service Data remainder. */\n"
             f"const btsig_schema_descriptor* btsig_service_data_remainder_descriptor_{item.name}(void);\n\n"
         )
+    elif gatt:
+        characteristic_descriptor = (
+            "/** @brief Return the schema descriptor for this GATT descriptor. */\n"
+            f"const btsig_schema_descriptor* btsig_gatt_descriptor_{item.name}(void);\n\n"
+        )
     else:
         characteristic_descriptor = (
             "/** @brief Return the schema descriptor for this characteristic. */\n"
@@ -194,6 +216,18 @@ def _c_header(item: _Characteristic, command: str) -> str:
     named_bit_api = _ad_named_bit_api(item)
     bool_include = "#include <stdbool.h>\n" if named_bit_api else ""
     uuid_include = '#include "btsig/types/uuid.h"\n' if remainder else _uuid_include(item)
+    scalar_include = '#include "btsig/types/scalar.h"\n' if attached else ""
+    if attached:
+        encode_declaration = (
+            f"btsig_error {encode}(\n"
+            f"    const {item.c_struct}* value, const btsig_context* context, uint8_t* out, "
+            "size_t out_size, size_t* written);\n\n"
+        )
+    else:
+        encode_declaration = (
+            f"btsig_error {encode}(\n"
+            f"    const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
+        )
     return (
         f"{_banner(command)}"
         f"{file_comment}\n"
@@ -201,7 +235,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"#define {guard}\n\n"
         '#include "btsig/types/status.h"\n'
         f"{descriptor_include}"
-        f"{uuid_include}{_uint128_include(item)}\n"
+        f"{uuid_include}{scalar_include}{_uint128_include(item)}\n"
         f"{bool_include}"
         "#include <stddef.h>\n"
         "#include <stdint.h>\n\n"
@@ -221,8 +255,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"{characteristic_descriptor}"
         f"{descriptor_declaration}"
         f"{encode_comment}\n"
-        f"btsig_error {encode}(\n"
-        f"    const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
+        f"{encode_declaration}"
         f"{sentinel_declaration}"
         "#ifdef __cplusplus\n"
         "}\n"

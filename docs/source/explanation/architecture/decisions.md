@@ -152,6 +152,7 @@ Transport, connection, profile and application service behaviour remain outside 
 - Named characteristic functions are generated for supported documents.
 - Descriptors carry assigned UUIDs.
 - Public characteristic UUID lookup returns the generated descriptor.
+- Named GATT descriptor codecs and UUID lookup are generated from retained layouts.
 - Service UUID name lookup is generated.
 - Service UUID rows and permitted-characteristic membership tables are generated.
 - A public helper accepts a service UUID and characteristic UUID when the membership

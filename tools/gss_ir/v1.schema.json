@@ -3,7 +3,7 @@
   "$defs": {
     "IrDocument": {
       "title": "IrDocument",
-      "description": "One characteristic, advertising-data, or Service Data remainder document.\n\n    ``kind`` and ``ad_type`` default so a characteristic document encodes without them.\n    A characteristic identity is ``uuid``. An advertising-data identity is ``ad_type``.\n    A Service Data remainder identity is the service ``uuid`` plus ``kind``.",
+      "description": "One characteristic, advertising-data, remainder, or GATT descriptor document.\n\n    ``kind`` and ``ad_type`` default so a characteristic document encodes without them.\n    A characteristic identity is ``uuid``. An advertising-data identity is ``ad_type``.\n    A Service Data remainder identity is the service ``uuid`` plus ``kind``.\n    A GATT descriptor identity is the descriptor ``uuid``.",
       "type": "object",
       "properties": {
         "schema_version": {
@@ -197,6 +197,10 @@
             }
           ],
           "default": null
+        },
+        "rfu": {
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [
@@ -211,6 +215,7 @@
       "title": "WireType",
       "description": "Fixed-width wire types named by ADR-0003.\n\n    Boolean widths are bitfields stored as unsigned integers. ``medfloat16``,\n    ``medfloat32``, and ``float32`` store the little-endian bit pattern; the\n    generated member is the decoded ``double``.",
       "enum": [
+        "attached_characteristic",
         "boolean16",
         "boolean24",
         "boolean32",
@@ -302,6 +307,7 @@
       "title": "SentinelMeaning",
       "description": "Sentinel meanings defined for this schema version.",
       "enum": [
+        "not_available",
         "not_configured",
         "not_known",
         "not_valid",
@@ -345,7 +351,7 @@
     },
     "Presence": {
       "title": "Presence",
-      "description": "The field is on the wire only when one bit of the leading flags field has a given value.\n\n    ``bit`` indexes the raw flags word. ``when_set`` is true when a set bit presents the field\n    and false when a clear bit does.",
+      "description": "The field is on the wire only when the leading field selects it.\n\n    ``bit`` indexes the raw flags word. ``when_set`` is true when a set bit presents the field\n    and false when a clear bit does. ``codes`` is a non-empty set of leading-field values;\n    when it is set, the bit form is unused.",
       "type": "object",
       "properties": {
         "bit": {
@@ -353,6 +359,13 @@
         },
         "when_set": {
           "type": "boolean"
+        },
+        "codes": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "default": []
         }
       },
       "required": [
@@ -385,10 +398,11 @@
     },
     "DocumentKind": {
       "title": "DocumentKind",
-      "description": "Whether the document translates a characteristic, AD type, or Service Data remainder.",
+      "description": "Whether the document translates a characteristic, AD type, remainder, or GATT descriptor.",
       "enum": [
         "ad_type",
         "characteristic",
+        "gatt_descriptor",
         "service_data_remainder"
       ]
     }

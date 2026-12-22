@@ -10,7 +10,7 @@
 #define RANGE_BOUND_OCTETS 8U
 #define FLAGS_MASK_OCTETS 8U
 
-static const uint8_t concern_octets[BTSIG_CONCERN_COUNT] = {16, 8, 3, 2, 4, 4, 2, 2, 5};
+static const uint8_t concern_octets[BTSIG_CONCERN_COUNT] = {16, 8, 3, 2, 4, 4, 2, 2, 5, 2};
 
 size_t codec_concern_octets(size_t bit) {
     return bit < BTSIG_CONCERN_COUNT ? concern_octets[bit] : 0;
@@ -34,7 +34,8 @@ static btsig_table_ref read_table_ref(const uint8_t* octets) {
 bool codec_wire_domain(uint8_t type, uint8_t slice_width, int64_t* minimum, int64_t* maximum) {
     *minimum = 0;
     *maximum = 0;
-    if (type == BTSIG_WIRE_UTF8 || type == BTSIG_WIRE_GATT_UUID || type == BTSIG_WIRE_UINT128) {
+    if (type == BTSIG_WIRE_UTF8 || type == BTSIG_WIRE_GATT_UUID || type == BTSIG_WIRE_UINT128 ||
+        type == BTSIG_WIRE_ATTACHED) {
         return true;
     }
     // Indoor Positioning Service 1.0, Sections 3.2 and 3.3. The sign bit is not a numeric -2^31.
@@ -108,6 +109,9 @@ static void apply_concern(btsig_field_descriptor* view, btsig_concern concern, c
         view->wire.array_capacity = (uint16_t)read_le(at + 2, 2);
         view->wire.count_prefixed = at[4];
         break;
+    case BTSIG_CONCERN_PRESENCE_CODES:
+        view->presence_codes = (uint16_t)read_le(at, 2);
+        break;
     }
 }
 
@@ -129,6 +133,7 @@ bool codec_field_load(const btsig_characteristic_descriptor* descriptor, size_t 
     view->text.name_offset = row->name_offset;
     view->wire.type = row->wire_type;
     view->wire.presence = row->presence;
+    view->rfu = row->rfu;
     view->scale = (btsig_scale_spec){1, 0, 0};
     if (concerns != 0U) {
         const uint8_t* run = tables->concern_data + row->concern_data_offset;

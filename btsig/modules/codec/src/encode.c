@@ -19,11 +19,15 @@ typedef struct EncodeInput {
     const uint8_t* base;
     const CodecSink* sink;
     const MeasuredWire* measured;
+    const btsig_context* context;
     btsig_status status;
     bool* wrote_sentinel;
 } EncodeInput;
 
 static btsig_error load_raw(const uint8_t* base, const btsig_field_descriptor* field, int64_t* raw) {
+    if (field->member.kind == BTSIG_VALUE_SCALAR) {
+        return codec_load_scalar(base, field, raw);
+    }
     if (btsig_wire_is_real(field->wire.type)) {
         double member = 0.0;
         memcpy(&member, base + field->member.offset, sizeof member);
@@ -149,7 +153,15 @@ static bool member_is_sentinel_raw(const uint8_t* base, const btsig_field_descri
 
 static bool stamp_declared_sentinel(const EncodeInput* in, const btsig_field_descriptor* field,
                                     const btsig_sentinel* sentinel) {
-    return sentinel != NULL && (in->base == NULL || member_is_sentinel_raw(in->base, field, sentinel->raw_value));
+    btsig_sentinel_meaning meaning = BTSIG_SENTINEL_NOT_KNOWN;
+    if (sentinel == NULL) {
+        return false;
+    }
+    if (in->base == NULL || member_is_sentinel_raw(in->base, field, sentinel->raw_value)) {
+        return true;
+    }
+    return codec_status_to_sentinel_meaning(in->status, &meaning) &&
+           codec_sentinel_meaning_unique(in->descriptor, meaning);
 }
 
 static bool codec_has_multiple_encoded_fields(const btsig_characteristic_descriptor* descriptor) {
@@ -287,7 +299,7 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
                                 const uint8_t* base, const CodecSink* sink, const MeasuredWire* measured,
                                 size_t* produced) {
     bool wrote_sentinel = false;
-    const EncodeInput in = {descriptor, base, sink, measured, status, &wrote_sentinel};
+    const EncodeInput in = {descriptor, base, sink, measured, measured->context, status, &wrote_sentinel};
     const btsig_bytes buffer = codec_sink_bytes(sink);
     EncodeCursor cursor = {0};
     const btsig_error declared = schema_declares_status(descriptor, status, buffer);
@@ -299,12 +311,17 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
         if (!codec_field_load(descriptor, index, &field)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, buffer);
         }
-        const FieldRefs refs = codec_field_refs(descriptor, &field);
+        if (field.wire.bit_width != 0 || !codec_row_present(&field, cursor.leading)) {
+            continue;
+        }
+        if (!codec_resolve_attached(&field, measured->context, &field)) {
+            return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, buffer);
+        }
+        const btsig_characteristic_descriptor* owner =
+            field.from_attached != 0 && measured->context != NULL ? measured->context->attached : descriptor;
+        const FieldRefs refs = codec_field_refs(owner, &field);
         if (!encode_refs_usable(descriptor, &field, &refs)) {
             return codec_make_error(BTSIG_INVALID_ARGUMENT, refs.name, buffer);
-        }
-        if (field.wire.bit_width != 0 || !codec_present(field.wire.presence, cursor.leading)) {
-            continue;
         }
         const btsig_error step = encode_field(&in, index, &field, &refs, &cursor);
         if (step.status != BTSIG_OK) {

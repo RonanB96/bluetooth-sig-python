@@ -1,0 +1,20 @@
+# Source: GATT Specification Supplement, Section 4.1, Table 4.1.
+# Lower and upper inclusive values use the same format as the attached characteristic.
+descriptor:
+  identifier: org.bluetooth.descriptor.valid_range
+  name: Valid Range
+  uuid: 0x2906
+  description: |-
+    Inclusive lower and upper bounds of a single-field characteristic.
+    Each bound uses the same data type, units, and represented values as the attached characteristic.
+  structure:
+    - field: Lower Inclusive Value
+      type: attached_characteristic
+      size: Same as characteristic it is attached to
+      description: |-
+        The lower bound is the same format as the characteristic the descriptor describes.
+    - field: Upper Inclusive Value
+      type: attached_characteristic
+      size: Same as characteristic it is attached to
+      description: |-
+        The upper bound is the same format as the characteristic the descriptor describes.

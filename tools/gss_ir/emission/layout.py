@@ -44,6 +44,11 @@ _UUID_SIZE = 20
 _UUID_ALIGN = 4
 
 
+# btsig_scalar_value: a 4-octet kind, 4 octets of padding, and a 16-octet payload.
+_SCALAR_SIZE = 24
+_SCALAR_ALIGN = 8
+
+
 _INT32_MIN = -(2**31)
 
 
@@ -128,6 +133,30 @@ def _aligned_offset(offset: int, align: int) -> int:
     return (offset + align - 1) // align * align
 
 
+def _attached_member(field: ScalarField, offset: int) -> _Member:
+    return _Member(
+        name=field.name,
+        c_type="btsig_scalar_value",
+        size=_SCALAR_SIZE,
+        align=_SCALAR_ALIGN,
+        value_kind="BTSIG_VALUE_SCALAR",
+        offset=_aligned_offset(offset, _SCALAR_ALIGN),
+        wire=field.wire_type,
+        coefficient=1,
+        decimal_exponent=0,
+        binary_exponent=0,
+        minimum=0,
+        maximum=0,
+        description=field.description,
+        unit=None,
+        sentinels=(),
+        presence=field.presence,
+        presence_codes=() if field.presence is None else field.presence.codes,
+        cpp_type="btsig_scalar_value",
+        rfu=field.rfu,
+    )
+
+
 def _tail_member(field: ScalarField, offset: int) -> _Member:
     capacity = 0
     c_type, size, align, kind = "btsig_uuid", _UUID_SIZE, _UUID_ALIGN, "BTSIG_VALUE_UUID"
@@ -153,6 +182,7 @@ def _tail_member(field: ScalarField, offset: int) -> _Member:
         sentinels=field.sentinels,
         utf8_capacity=capacity,
         cpp_type=c_type,
+        rfu=field.rfu,
     )
 
 
@@ -199,9 +229,11 @@ def _scalar_member(
         bit_offset=field.bit_offset,
         bit_width=field.bit_width,
         presence=field.presence,
+        presence_codes=() if field.presence is None else field.presence.codes,
         shares_member=first is not None,
         array=field.array,
         uuid_kind=field.uuid_kind,
+        rfu=field.rfu,
     )
 
 
@@ -220,6 +252,8 @@ def _layout(
     for field in document.fields:
         if field.wire_type in {WireType.UTF8, WireType.GATT_UUID}:
             member = _tail_member(field, offset)
+        elif field.wire_type is WireType.ATTACHED_CHARACTERISTIC:
+            member = _attached_member(field, offset)
         else:
             c_enum_type = "" if field.value_set is None else enum_names[(document.identifier, field.name)]
             member = _scalar_member(

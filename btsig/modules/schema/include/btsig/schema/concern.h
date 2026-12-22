@@ -24,9 +24,11 @@ typedef enum btsig_concern {
     // Bit offset and bit width within the preceding wire word.
     BTSIG_CONCERN_SLICE = 1U << 7,
     BTSIG_CONCERN_ARRAY = 1U << 8,
+    // Mask of leading-field codes that present the row.
+    BTSIG_CONCERN_PRESENCE_CODES = 1U << 9,
 } btsig_concern;
 
-#define BTSIG_CONCERN_COUNT 9
+#define BTSIG_CONCERN_COUNT 10
 
 // Octet i of a value, least significant first. A negative value is taken modulo 2^64.
 #define BTSIG_CONCERN_OCTET(value, i) ((uint8_t)(((uint64_t)(value) >> (8 * (i))) & 0xFFU))
@@ -51,6 +53,7 @@ typedef enum btsig_concern {
     BTSIG_CONCERN_LE16(minimum), BTSIG_CONCERN_LE16(capacity), BTSIG_CONCERN_OCTET(prefixed, 0)
 #define BTSIG_CONCERN_DATA_SLICE(bit_offset, bit_width)                                                                \
     BTSIG_CONCERN_OCTET(bit_offset, 0), BTSIG_CONCERN_OCTET(bit_width, 0)
+#define BTSIG_CONCERN_DATA_PRESENCE_CODES(mask) BTSIG_CONCERN_LE16(mask)
 
 // Stored per field. Everything optional is concern data, so a field pays only for the concerns it uses.
 typedef struct btsig_field_row {
@@ -64,7 +67,8 @@ typedef struct btsig_field_row {
     uint8_t member_kind;
     uint8_t wire_type;
     uint8_t presence;
-    uint8_t reserved;
+    // 1 when the schema describes this field as Reserved for Future Use. Not inferred from a closed range.
+    uint8_t rfu;
 } btsig_field_row;
 
 #endif

@@ -10,6 +10,7 @@ import pytest
 from tests.unit.support.test_fakes import make_ir_document
 from tools.gss_ir import IrContractError, IrErrorCode, decode_ir, encode_ir
 from tools.gss_ir.v1 import (
+    DESCRIPTOR_PREFIX,
     SERVICE_DATA_PREFIX,
     DocumentKind,
     Enumerator,
@@ -209,6 +210,37 @@ def test_service_data_remainder_kind_round_trips_and_rejects_characteristic_pref
                 ),
                 fields=document.fields,
                 kind=DocumentKind.SERVICE_DATA_REMAINDER,
+            )
+        )
+
+
+def test_gatt_descriptor_kind_round_trips_and_rejects_characteristic_prefix() -> None:
+    identifier = f"{DESCRIPTOR_PREFIX}es_measurement"
+    document = IrDocument(
+        schema_version=1,
+        identifier=identifier,
+        uuid=0x290C,
+        provenance=Provenance(source_path="contract-test", source_identifier=identifier),
+        fields=(ScalarField(name="flags", wire_type=WireType.UINT16, minimum=0, maximum=0),),
+        kind=DocumentKind.GATT_DESCRIPTOR,
+    )
+
+    encoded = encode_ir(document)
+    assert decode_ir(encoded, require_canonical=True) == document
+    assert b'"kind":"gatt_descriptor"' in encoded
+
+    with pytest.raises(IrContractError, match="descriptor prefix"):
+        encode_ir(
+            IrDocument(
+                schema_version=1,
+                identifier="org.bluetooth.characteristic.es_measurement",
+                uuid=0x290C,
+                provenance=Provenance(
+                    source_path="contract-test",
+                    source_identifier="org.bluetooth.characteristic.es_measurement",
+                ),
+                fields=document.fields,
+                kind=DocumentKind.GATT_DESCRIPTOR,
             )
         )
 

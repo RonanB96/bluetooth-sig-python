@@ -93,6 +93,8 @@ static const char* status_name(btsig_status status) {
         return "BTSIG_UNKNOWN_AD_TYPE";
     case BTSIG_OR_GREATER:
         return "BTSIG_OR_GREATER";
+    case BTSIG_NOT_AVAILABLE:
+        return "BTSIG_NOT_AVAILABLE";
     }
     return "BTSIG_STATUS";
 }
@@ -228,6 +230,7 @@ static void print_remainder_integer(btsig_value_kind kind, const uint8_t* addres
     case BTSIG_VALUE_UTF8:
     case BTSIG_VALUE_UUID:
     case BTSIG_VALUE_UINT128:
+    case BTSIG_VALUE_SCALAR:
         break;
     }
     printf("?");

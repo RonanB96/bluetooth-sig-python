@@ -1,0 +1,53 @@
+# Source: Environmental Sensing Service 1.0.1, Section 3.1.2.2, Tables 3.10 and 3.11.
+# The operand format follows the condition and, for comparison conditions, the attached characteristic.
+descriptor:
+  identifier: org.bluetooth.descriptor.es_trigger_setting
+  name: Environmental Sensing Trigger Setting
+  uuid: 0x290D
+  description: |-
+    Trigger condition and optional operand for notification of the associated characteristic.
+  structure:
+    - field: Condition
+      type: uint8
+      size: "1"
+      description: |-
+        Condition that triggers data transmission.
+    - field: Time Interval
+      type: uint24
+      size: "0 or 3"
+      description: |-
+        Present if the Condition field is 0x01 or 0x02.
+        Base Unit: org.bluetooth.unit.time.second
+        Requested time interval in seconds.
+    - field: Comparison Value
+      type: attached_characteristic
+      size: "0 to n"
+      description: |-
+        Present if the Condition field is 0x04, 0x05, 0x06, 0x07, 0x08 or 0x09.
+        The operand has the same format, exponent, resolution, and units as the attached characteristic.
+  fields:
+    - name: Condition
+      description: Trigger conditions.
+      values:
+        - value: "0x00"
+          description: Trigger inactive
+        - value: "0x01"
+          description: Fixed time interval
+        - value: "0x02"
+          description: No less than the specified time
+        - value: "0x03"
+          description: Value changed
+        - value: "0x04"
+          description: While less than the specified value
+        - value: "0x05"
+          description: While less than or equal to the specified value
+        - value: "0x06"
+          description: While greater than the specified value
+        - value: "0x07"
+          description: While greater than or equal to the specified value
+        - value: "0x08"
+          description: While equal to the specified value
+        - value: "0x09"
+          description: While not equal to the specified value
+        - value: "0x0A-0xFF"
+          description: Reserved for future use

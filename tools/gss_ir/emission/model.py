@@ -45,8 +45,10 @@ class _Member:
     bit_offset: int = 0
     bit_width: int = 0
     presence: Presence | None = None
+    presence_codes: tuple[int, ...] = ()
     # The second variant of a pair stores into the first variant's member.
     shares_member: bool = False
+    rfu: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -58,6 +60,7 @@ class _Characteristic:
     uuid: int | None
     ad_type: int | None = None
     remainder: bool = False
+    gatt: bool = False
     c_struct: str
     size: int
     unit: str | None

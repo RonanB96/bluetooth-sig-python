@@ -44,6 +44,18 @@ def test_range_sentences_convert_with_integer_arithmetic() -> None:
         decimal_exponent=0,
         binary_exponent=0,
     )
+    esl_time = parse_range(
+        "Allowed range is 0 to 0xFFFFFFFF.",
+        coefficient=1,
+        decimal_exponent=0,
+        binary_exponent=0,
+    )
+    object_id = parse_range(
+        "Allowed range is: 0x000000000100 to 0xFFFFFFFFFFFF.",
+        coefficient=1,
+        decimal_exponent=0,
+        binary_exponent=0,
+    )
 
     assert temperature == (-27315, 32767)
     assert battery == (0, 100)
@@ -51,6 +63,21 @@ def test_range_sentences_convert_with_integer_arithmetic() -> None:
     assert lines == (0, 65534)
     assert month == (1, 12)
     assert zone == (-48, 56)
+    assert esl_time == (0, 0xFFFFFFFF)
+    assert object_id == (0x100, 0xFFFFFFFFFFFF)
+
+
+def test_hexadecimal_range_endpoints_are_not_read_as_decimal() -> None:
+    kwargs = {"coefficient": 1, "decimal_exponent": 0, "binary_exponent": 0}
+
+    assert parse_range("Allowed range is 0x00 to 0xFF.", **kwargs) == (0x00, 0xFF)
+    assert parse_range("Allowed range is 0x01F3 to 0xFFFE.", **kwargs) == (0x01F3, 0xFFFE)
+    assert parse_range("Allowed range is 0 to 0xFFFFFFFF.", **kwargs) == (0, 0xFFFFFFFF)
+    assert parse_range("Minimum: 0x00\nMaximum: 0xFF", **kwargs) == (0x00, 0xFF)
+    assert parse_range(
+        "Allowed range is: 0x000000000100 to 0xFFFFFFFFFFFF.",
+        **kwargs,
+    ) == (0x100, 0xFFFFFFFFFFFF)
 
 
 def test_raw_step_count_with_a_displayed_gloss_is_not_scaled() -> None:
