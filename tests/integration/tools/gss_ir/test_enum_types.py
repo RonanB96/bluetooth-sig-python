@@ -60,7 +60,7 @@ def test_emitted_month_enumeration_is_defined_once(tmp_path: Path) -> None:
     assessed = emitted[assessed_path].decode()
     assert '#include "btsig/enumerations.h"' in birth
     assert '#include "btsig/enumerations.h"' in assessed
-    assert "enum btsig_month month;" in birth
-    assert "enum btsig_month month;" in assessed
+    assert "int32_t month;" in birth
+    assert "int32_t month;" in assessed
     assert "enum btsig_month {" not in birth
     assert "enum btsig_month {" not in assessed

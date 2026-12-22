@@ -198,7 +198,7 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
         "btsig/generated/example/src/example.c": b"source",
         "btsig/generated/example/Kconfig": kconfig.encode(),
         "btsig/generated/example/CMakeLists.txt": cmake_lists.encode(),
-        "btsig/generated/Kconfig": b'source "btsig/generated/example/Kconfig"\n',
+        "btsig/generated/Kconfig": b'rsource "example/Kconfig"\n',
     }
     for path, payload in expected.items():
         assert generated[path] == payload

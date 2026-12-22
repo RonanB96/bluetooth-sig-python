@@ -63,7 +63,7 @@ def _source(items: tuple[_Characteristic, ...], command: str) -> str:
         "#include <stddef.h>",
         "#include <stdint.h>",
         "",
-        "#ifdef BTSIG_HOST_AUTOCONF",
+        "#if defined(BTSIG_HOST_AUTOCONF) && !defined(__ZEPHYR__)",
         '#include "autoconf.h"',
         "#endif",
         "",
@@ -129,8 +129,8 @@ def _cmake() -> str:
     return (
         'target_sources(btsig PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/characteristic_uuids.c")\n'
         'target_include_directories(btsig PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")\n'
+        "target_compile_definitions(btsig PRIVATE BTSIG_HOST_AUTOCONF=1)\n"
         "if(NOT ZEPHYR_BASE)\n"
-        "    target_compile_definitions(btsig PRIVATE BTSIG_HOST_AUTOCONF=1)\n"
         '    target_include_directories(btsig PRIVATE "${CMAKE_BINARY_DIR}/btsig")\n'
         "endif()\n"
     )

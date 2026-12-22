@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from tools.gss_ir.emission.kconfig import _characteristic_kconfig
+from tools.gss_ir.emission.kconfig import _characteristic_kconfig, _descriptor_kconfig, _kconfig_index
 
 
 def test_kconfig_prompt_line_stays_within_eighty_columns() -> None:
@@ -35,3 +35,25 @@ def test_kconfig_prompt_renders_display_notation() -> None:
 
     assert "Ozone (O₃) concentration." in text
     assert "\\textsubscript" not in text
+
+
+def test_kconfig_index_uses_rsource_relative_to_generated() -> None:
+    text = _kconfig_index(["temperature", "humidity"])
+
+    assert text == 'rsource "humidity/Kconfig"\nrsource "temperature/Kconfig"\n'
+
+
+def test_descriptor_kconfig_defaults_enabled() -> None:
+    item = SimpleNamespace(
+        name="client_characteristic_configuration",
+        description="Client Characteristic Configuration.",
+        pascal_name="ClientCharacteristicConfiguration",
+        identifier="org.bluetooth.descriptor.gatt.client_characteristic_configuration",
+        uuid=0x2902,
+    )
+
+    text = _descriptor_kconfig(item)
+
+    assert "config BTSIG_DESC_CLIENT_CHARACTERISTIC_CONFIGURATION" in text
+    assert "default y" in text
+    assert "(0x2902)" in text

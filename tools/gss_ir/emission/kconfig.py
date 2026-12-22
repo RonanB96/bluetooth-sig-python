@@ -31,6 +31,23 @@ def _kconfig_symbol(name: str) -> str:
     return f"BTSIG_CHAR_{name.upper()}"
 
 
+def _descriptor_kconfig_symbol(name: str) -> str:
+    """Return ``BTSIG_DESC_<NAME>`` for a descriptor directory name.
+
+    Args:
+        name: Generated directory name.
+
+    Returns:
+        Kconfig symbol without the ``CONFIG_`` prefix.
+
+    Raises:
+        EmitError: ``name`` is not a lowercase Kconfig suffix.
+    """
+    if _KCONFIG_NAME.fullmatch(name) is None:
+        raise EmitError(f"descriptor name {name!r} is not a Kconfig symbol suffix")
+    return f"BTSIG_DESC_{name.upper()}"
+
+
 def _short_sentence(description: str, pascal_name: str) -> str:
     """Return the prompt sentence, at most 56 characters, cut on a word boundary.
 
@@ -57,16 +74,16 @@ def _short_sentence(description: str, pascal_name: str) -> str:
     return sentence[:boundary].rstrip()
 
 
-def _characteristic_kconfig(item: _Characteristic) -> str:
-    """Return one characteristic Kconfig entry.
+def _kconfig_entry(symbol: str, item: _Characteristic) -> str:
+    """Return one generated codec Kconfig entry.
 
     Args:
+        symbol: Kconfig symbol without the ``CONFIG_`` prefix.
         item: Layout being emitted.
 
     Returns:
         Kconfig text whose prompt contains the short description and ``0xUUID``.
     """
-    symbol = _kconfig_symbol(item.name)
     sentence = _short_sentence(item.description, item.pascal_name)
     uuid = f"0x{item.uuid:04X}"
     return (
@@ -79,8 +96,36 @@ def _characteristic_kconfig(item: _Characteristic) -> str:
     )
 
 
+def _characteristic_kconfig(item: _Characteristic) -> str:
+    """Return one characteristic Kconfig entry.
+
+    Args:
+        item: Layout being emitted.
+
+    Returns:
+        Kconfig text whose prompt contains the short description and ``0xUUID``.
+    """
+    return _kconfig_entry(_kconfig_symbol(item.name), item)
+
+
+def _descriptor_kconfig(item: _Characteristic) -> str:
+    """Return one descriptor Kconfig entry.
+
+    Args:
+        item: Layout being emitted.
+
+    Returns:
+        Kconfig text whose prompt contains the short description and ``0xUUID``.
+    """
+    return _kconfig_entry(_descriptor_kconfig_symbol(item.name), item)
+
+
 def _kconfig_index(names: list[str]) -> str:
-    """Return sorted ``source`` lines for every characteristic Kconfig.
+    """Return sorted ``rsource`` lines for every characteristic Kconfig.
+
+    ``rsource`` is relative to ``btsig/generated/``, so host Kconfig
+    (``srctree`` is the library root) and Zephyr Kconfig (``srctree`` is
+    ``ZEPHYR_BASE``) both resolve the generated files.
 
     Args:
         names: Characteristic directory names.
@@ -88,7 +133,22 @@ def _kconfig_index(names: list[str]) -> str:
     Returns:
         Body of ``btsig/generated/Kconfig``.
     """
-    lines = [f'source "btsig/generated/{name}/Kconfig"' for name in sorted(names)]
+    lines = [f'rsource "{name}/Kconfig"' for name in sorted(names)]
+    if not lines:
+        return ""
+    return "\n".join(lines) + "\n"
+
+
+def _descriptor_kconfig_index(names: list[str]) -> str:
+    """Return sorted ``rsource`` lines for every descriptor Kconfig.
+
+    Args:
+        names: Descriptor directory names.
+
+    Returns:
+        Body of ``btsig/generated/descriptors/Kconfig``.
+    """
+    lines = [f'rsource "{name}/Kconfig"' for name in sorted(names)]
     if not lines:
         return ""
     return "\n".join(lines) + "\n"

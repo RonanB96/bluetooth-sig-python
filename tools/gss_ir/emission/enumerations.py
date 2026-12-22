@@ -67,8 +67,7 @@ def _shared_enum_source(members: tuple[_Member, ...], command: str) -> str:
     for member in members:
         if member.array:
             continue
-        stored = member.c_enum_type if member.c_enum_is_typedef else f"enum {member.c_enum_type}"
-        lines.append(f'_Static_assert(sizeof({stored}) == {member.size}, "enumeration width");')
+        lines.append(f'_Static_assert(sizeof({member.c_type}) == {member.size}, "enumeration width");')
     lines.append("")
     return "\n".join(lines)
 

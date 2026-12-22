@@ -31,11 +31,6 @@ def _c_struct_member(member: _Member) -> str:
         declaration = _c_member(member)
         if member.c_type == "btsig_scalar_value":
             declaration = f"    btsig_scalar_value {member.name};"
-    elif member.c_enum_type:
-        if member.c_enum_is_typedef:
-            declaration = f"    {member.c_enum_type} {member.name};"
-        else:
-            declaration = f"    enum {member.c_enum_type} {member.name};"
     else:
         declaration = f"    {member.c_type} {member.name};"
     comment = _doxygen_comment(member.description, indent="    ")
