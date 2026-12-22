@@ -12,14 +12,15 @@ This directory contains GitHub Actions workflows for automated testing, code qua
 ### btsig (`btsig.yml`)
 
 - **Triggers**: Push and pull requests to `main` and `v2_dev`
-- **Purpose**: Format, build, and clang-tidy the `btsig` library
+- **Purpose**: Build and test the `btsig` library, samples, and C runtime
 - **Checks**:
   - GCC and Clang CMake builds of the library and characteristic sample, plus a GCC run of the
     advertising sample's payload mode
   - Active Python tooling tests under `tests/`
   - C unit, integration and system tests under `tests/c`, including a GCC sanitised run
-  - `clang-tidy-18` using `btsig/.clang-tidy` on the characteristic sample. Library sources are
-    checked by the pre-commit clang-tidy hook.
+  - `clang-tidy-18` using `btsig/.clang-tidy` on gitignored generated library sources from
+    `btsig/build/compile_commands.json`, and on the characteristic sample. Tracked handwritten
+    `btsig/**/*.c` sources are checked by the pre-commit clang-tidy hook.
 
 ### Pre-commit (`lint-check.yml`)
 

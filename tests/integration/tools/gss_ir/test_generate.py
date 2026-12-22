@@ -504,7 +504,8 @@ def test_emitted_ad_code_stays_in_its_own_output_tree(tmp_path: Path) -> None:
     registry = emitted["btsig/generated/ad/src/ad_types.c"].decode()
     assert "BTSIG_AD_TYPE_TX_POWER_LEVEL" in registry
     assert "BTSIG_AD_TYPE_TX_POWER_LEVEL = 0x0A" in emitted["btsig/generated/ad/include/btsig/ad/ad_types.h"].decode()
-    assert "btsig_ad_descriptor_tx_power_level" in registry
+    assert "{BTSIG_AD_TYPE_TX_POWER_LEVEL, btsig_ad_descriptor_tx_power_level}," in registry
+    assert "return ad_descriptors[index].descriptor();" in registry
     source = emitted["btsig/generated/ad/tx_power_level/src/tx_power_level.c"].decode()
     assert "btsig_ad_decode_tx_power_level" in source
     assert ".ad_type = 0x000A" in source

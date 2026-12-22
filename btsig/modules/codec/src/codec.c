@@ -84,6 +84,17 @@ static bool encode_status_supported(btsig_status status) {
            status == BTSIG_NOT_CONFIGURED || status == BTSIG_OR_GREATER;
 }
 
+typedef struct {
+    const btsig_characteristic_descriptor* descriptor;
+    btsig_status status;
+    const void* value;
+    size_t value_size;
+    uint8_t* out;
+    size_t out_size;
+    size_t* written;
+    bool write;
+} EncodeValueCall;
+
 static btsig_error encode_value_bit_packed(uint8_t* out, size_t out_size, const MeasuredWire* measured, bool write,
                                            btsig_bytes buffer) {
     if (out_size < measured->fixed_octets) {
@@ -97,39 +108,48 @@ static btsig_error encode_value_bit_packed(uint8_t* out, size_t out_size, const 
     return codec_accept(buffer);
 }
 
-static btsig_error encode_value(const btsig_characteristic_descriptor* descriptor, btsig_status status,
-                                const void* value, size_t value_size, uint8_t* out, size_t out_size, size_t* written,
-                                bool write) {
-    const btsig_bytes buffer = {out, out_size};
+static btsig_error encode_value_call_valid(const EncodeValueCall* call, btsig_bytes buffer) {
     // A rejected call has not written `out`, so the span stays empty.
-    if (descriptor == NULL || written == NULL || (out == NULL && out_size != 0) || !encode_status_supported(status)) {
+    if (call->descriptor == NULL || call->written == NULL || (call->out == NULL && call->out_size != 0) ||
+        !encode_status_supported(call->status)) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
     }
-    if (status == BTSIG_OK && value == NULL) {
+    if (call->status == BTSIG_OK && call->value == NULL) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
     }
-    if (value != NULL && value_size < descriptor->layout.size) {
+    if (call->value != NULL && call->value_size < call->descriptor->layout.size) {
         return codec_make_error(BTSIG_BUFFER_TOO_SMALL, NULL, buffer);
     }
+    return codec_accept(buffer);
+}
+
+static btsig_error encode_value(const EncodeValueCall* call) {
+    const btsig_bytes buffer = {call->out, call->out_size};
+    const btsig_error valid = encode_value_call_valid(call, buffer);
+    if (valid.status != BTSIG_OK) {
+        return valid;
+    }
     MeasuredWire measured = {0};
-    const btsig_error measured_error = codec_measure_wire(descriptor, &measured);
+    const btsig_error measured_error = codec_measure_wire(call->descriptor, &measured);
     if (measured_error.status != BTSIG_OK) {
         return codec_annotate(measured_error, NULL, buffer);
     }
     if (measured.bit_packed) {
-        const btsig_error prepared = encode_value_bit_packed(out, out_size, &measured, write, buffer);
+        const btsig_error prepared =
+            encode_value_bit_packed(call->out, call->out_size, &measured, call->write, buffer);
         if (prepared.status != BTSIG_OK) {
             return prepared;
         }
     }
-    const CodecSink sink = {out, out_size, write};
+    const CodecSink sink = {call->out, call->out_size, call->write};
     size_t produced = 0;
-    const btsig_error encoded = codec_encode_fields(descriptor, status, value, &sink, &measured, &produced);
+    const btsig_error encoded =
+        codec_encode_fields(call->descriptor, call->status, call->value, &sink, &measured, &produced);
     if (encoded.status == BTSIG_OK) {
         if (measured.arrays && produced > ATT_MAX_VALUE_OCTETS) {
             return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, buffer);
         }
-        *written = produced;
+        *call->written = produced;
     }
     return encoded;
 }
@@ -144,13 +164,15 @@ btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor
                 continue;
             }
             size_t checked_size = 0;
-            const btsig_error checked =
-                encode_value(descriptor, status, value, value_size, out, out_size, &checked_size, false);
+            const EncodeValueCall checked_call = {descriptor, status, value, value_size,
+                                                  out,       out_size, &checked_size, false};
+            const btsig_error checked = encode_value(&checked_call);
             if (checked.status != BTSIG_OK) {
                 return checked;
             }
             break;
         }
     }
-    return encode_value(descriptor, status, value, value_size, out, out_size, written, true);
+    const EncodeValueCall call = {descriptor, status, value, value_size, out, out_size, written, true};
+    return encode_value(&call);
 }
