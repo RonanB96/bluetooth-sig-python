@@ -119,14 +119,18 @@ def _c_header(item: _Characteristic, command: str) -> str:
  *
  * @param[in] input {api_subject} to decode.
  * @param[in] context Reserved; may be NULL.
- * @param[out] value Decoded value.
+ * @param[out] value Decoded value. A single-field sentinel leaves this unchanged.
+ * Compound decode stores each field schema value, including a declared special.
  *
  * @return @ref btsig_error with status @ref BTSIG_OK on success.
  */"""
     encode_comment = f"""/**
  * @brief Encode {display_name} {subject} data.
  *
- * @param[in] value Value to encode.
+ * @param[in] status @ref BTSIG_OK to encode the typed value, or a sentinel status declared by the schema.
+ * @param[in] value Typed value to encode. May be NULL only when status is a declared sentinel
+ * and every field declares that meaning. Mixed members keep known values and put the schema
+ * special in each unknown field.
  * @param[out] out Buffer receiving {api_subject.lower()}.
  * @param[in] out_size Buffer capacity in bytes.
  * @param[out] written Number of bytes written on success.
@@ -171,7 +175,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"{descriptor_declaration}"
         f"{encode_comment}\n"
         f"btsig_error {encode}(\n"
-        f"    const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
+        f"    btsig_status status, const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
         "#ifdef __cplusplus\n"
         "}\n"
         "#endif\n\n"

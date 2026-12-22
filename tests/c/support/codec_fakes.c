@@ -98,9 +98,11 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
     return codec_accept(input);
 }
 
-btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descriptor, const uint8_t* base,
-                                const CodecSink* sink, const MeasuredWire* measured, size_t* produced) {
+btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                                const uint8_t* base, const CodecSink* sink, const MeasuredWire* measured,
+                                size_t* produced) {
     (void)descriptor;
+    (void)status;
     (void)measured;
     ++encode_calls;
     if (!sink->write) {

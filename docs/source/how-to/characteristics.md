@@ -27,21 +27,34 @@ btsig_error error = btsig_decode_temperature(
     &value);
 ```
 
-On `BTSIG_OK`, `value` is populated. On another status, do not use fields that decode did not
-populate. The error can contain a field name and the relevant consumed spans.
+On `BTSIG_OK`, `value` is populated. A single-field sentinel such as Temperature not-known returns
+that status and leaves `value` unchanged.
+
+A compound sentinel still stores each field schema value, including a declared special such as
+Date of Birth year `0`, and then returns the status. The error can contain a field name and the
+relevant consumed spans.
 
 ## Encode
 
 ```c
 size_t written = 0;
 btsig_error error = btsig_encode_temperature(
+    BTSIG_OK,
     &value,
     output,
     output_size,
     &written);
 ```
 
-Discard the output on failure. `written` is meaningful only after success.
+Pass `BTSIG_OK` to encode the typed measurement. Pass a sentinel status that the schema declares,
+such as `BTSIG_NOT_KNOWN`, to write that sentinel.
+
+`value` may be `NULL` only when that status is declared and every field declares the same meaning.
+A mixed compound keeps known members and puts the schema special in each unknown field, for
+example Date of Birth year `0` with day `15`.
+
+A status the schema does not declare fails. Discard the output on failure. `written` is meaningful
+only after success.
 
 ## Descriptor API
 

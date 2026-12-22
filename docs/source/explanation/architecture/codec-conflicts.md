@@ -110,15 +110,18 @@ is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
 
 ### KC-008: Sentinel value representation
 
-- **Status:** Documented API limitation; current contract retained.
+- **Status:** Resolved. Characteristic-level status plus typed field schema values.
 - **Affected:** Characteristics with not-known or not-valid sentinels, including compound values.
-- **Current behaviour:** Sentinel decode returns a status without populating the value. Encode
-  has no sentinel-valued member representation; a partially unknown compound loses its known
-  fields at this API boundary.
+- **Current behaviour:** Single-field sentinel decode returns the matching status and leaves the
+  value unchanged. Compound decode stores each field schema value, including a declared special,
+  and still returns the sentinel status. Encode accepts that status. `value` may be `NULL` only
+  when every field declares the same meaning. Mixed members keep known values and put the schema
+  special in each unknown field.
 - **Source:** [ADR-013](decisions.md) specifies sentinel-as-error behaviour. The YAML defines
   the special values, including an unknown year in Date of Birth.
-- **Resolution evidence:** An approved value/API representation derived from the declared
-  sentinel meanings, without parallel raw members, and compound sentinel round-trip checks.
+- **Resolution evidence:** Date of Birth unknown year with a known day, and Temperature Range
+  unknown minimum with a known maximum, round-trip through the public status without a parallel
+  raw member.
 
 ### KC-009: Voltage endpoint meanings
 

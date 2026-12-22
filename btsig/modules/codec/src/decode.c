@@ -101,6 +101,16 @@ static btsig_error decode_uint128(const DecodeInput* in, const btsig_field_descr
     return codec_accept(in->bytes);
 }
 
+static void advance_scalar(DecodeCursor* cursor, size_t bits, uint8_t wire) {
+    if (bits == 0) {
+        cursor->octet += btsig_wire_width(wire);
+        cursor->bit = cursor->octet * BTSIG_WIRE_BITS_PER_OCTET;
+        return;
+    }
+    cursor->bit += bits;
+    cursor->octet = cursor->bit / BTSIG_WIRE_BITS_PER_OCTET;
+}
+
 static btsig_error decode_scalar(const DecodeInput* in, size_t index, const btsig_field_descriptor* field,
                                  const FieldRefs* refs, DecodeCursor* cursor) {
     if (field->wire.type == BTSIG_WIRE_UINT128) {
@@ -128,21 +138,18 @@ static btsig_error decode_scalar(const DecodeInput* in, size_t index, const btsi
         return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, in->bytes);
     }
     const btsig_error classified = classify_raw(in, field, refs, stored_raw);
-    if (classified.status != BTSIG_OK) {
+    // A single-field sentinel is the characteristic result. A compound field sentinel is a schema
+    // value of that field, so later fields still decode.
+    if (classified.status != BTSIG_OK &&
+        !(codec_is_sentinel_status(classified.status) && in->descriptor->layout.field_count > 1U)) {
         return classified;
     }
     const btsig_error stored = store_raw(in, field, refs, stored_raw);
     if (stored.status != BTSIG_OK) {
         return stored;
     }
-    if (bits == 0) {
-        cursor->octet += btsig_wire_width(field->wire.type);
-        cursor->bit = cursor->octet * BTSIG_WIRE_BITS_PER_OCTET;
-    } else {
-        cursor->bit += bits;
-        cursor->octet = cursor->bit / BTSIG_WIRE_BITS_PER_OCTET;
-    }
-    return codec_accept(in->bytes);
+    advance_scalar(cursor, bits, field->wire.type);
+    return classified;
 }
 
 static btsig_error decode_field(const DecodeInput* in, size_t index, const btsig_field_descriptor* field,
@@ -163,6 +170,7 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
                                 const MeasuredWire* measured, uint8_t* output) {
     const DecodeInput in = {descriptor, input, output};
     DecodeCursor cursor = {0};
+    btsig_error sentinel = codec_accept(input);
     for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
         btsig_field_descriptor field;
         if (!codec_field_load(descriptor, index, &field)) {
@@ -176,6 +184,12 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
             continue;
         }
         const btsig_error step = decode_field(&in, index, &field, &refs, &cursor);
+        if (codec_is_sentinel_status(step.status) && descriptor->layout.field_count > 1U) {
+            if (sentinel.status == BTSIG_OK) {
+                sentinel = step;
+            }
+            continue;
+        }
         if (step.status != BTSIG_OK) {
             return step;
         }
@@ -186,5 +200,5 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
     if ((measured->optional || measured->arrays) && cursor.octet != input.size) {
         return codec_make_error(BTSIG_LENGTH_MISMATCH, NULL, input);
     }
-    return codec_accept(input);
+    return sentinel.status == BTSIG_OK ? codec_accept(input) : sentinel;
 }
