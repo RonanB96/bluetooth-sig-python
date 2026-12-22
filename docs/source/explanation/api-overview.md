@@ -6,7 +6,9 @@ The public API is split by purpose:
 - the descriptor codec exposes the common implementation to generic tooling;
 - Advertising Data functions separate LTV framing, payload translation and construction;
 - assigned-number functions resolve display names;
-- the membership helper checks a service UUID and characteristic UUID against generated tables.
+- the membership helper checks a service UUID and characteristic UUID against generated tables;
+- characteristic UUID dispatch returns the generated codec for an assigned 16-bit UUID or SIG-base
+  128-bit expansion.
 
 The exact headers, function names and status values are in the
 [C API reference](../api/index.md). Task-oriented calls are documented in the
@@ -34,4 +36,5 @@ raw input spans and use caller-owned scratch for typed values.
 ## Names are not dispatch
 
 Assigned-number lookup functions return names for recognised values. They do not select or invoke a
-characteristic codec. Public characteristic lookup by UUID is not implemented.
+characteristic codec. Characteristic UUID dispatch looks up the generated descriptor table. Named
+decode and encode functions remain.

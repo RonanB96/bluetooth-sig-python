@@ -195,7 +195,9 @@ def test_compiled_optional_fields_round_trip(tmp_path: Path) -> None:
     sources = [ROOT / "tests/integration/btsig/modules/codec/presence_probe.c"]
     sources.extend(sorted((ROOT / "btsig/modules/codec/src").glob("*.c")))
     sources.extend(sorted((ROOT / "btsig/modules/wire/src").glob("*.c")))
-    sources.extend(tmp_path / name for name in emitted if name.endswith(".c"))
+    sources.extend(
+        tmp_path / name for name in emitted if name.endswith(".c") and not name.endswith("/characteristic_dispatch.c")
+    )
     executable = tmp_path / "presence-probe"
     command = ["cc", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-Wshadow", "-Wundef"]
     command.extend(f"-I{directory}" for directory in includes)

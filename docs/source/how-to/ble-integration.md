@@ -15,10 +15,11 @@ Use the application's BLE stack for the following:
 Pass only the received value octets into a generated characteristic API or the Advertising Data
 parser.
 
-## 2. Select the schema explicitly
+## 2. Select the schema
 
-The current public C API has no characteristic UUID dispatcher. Map the application's selected
-UUID or characteristic contract to one generated API:
+Use a generated named API when the application already knows the characteristic. Use
+`btsig_characteristic_descriptor_for_uuid` when the UUID arrives from discovery. Unknown and
+non-SIG UUIDs return `BTSIG_UNKNOWN_UUID`.
 
 ```c
 btsig_battery_level value = {0};
@@ -26,6 +27,19 @@ btsig_error error = btsig_decode_battery_level(
     (btsig_bytes){notification_data, notification_size},
     NULL,
     &value);
+```
+
+```c
+const btsig_characteristic_descriptor *descriptor = NULL;
+btsig_error error = btsig_characteristic_descriptor_for_uuid(&uuid, &descriptor);
+if (error.status == BTSIG_OK) {
+    error = btsig_codec_decode(
+        descriptor,
+        (btsig_bytes){notification_data, notification_size},
+        NULL,
+        &value,
+        sizeof(value));
+}
 ```
 
 ## 3. Preserve lifetime boundaries

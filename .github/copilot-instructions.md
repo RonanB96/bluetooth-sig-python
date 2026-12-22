@@ -7,7 +7,9 @@ alwaysApply: true
 
 C11 characteristic and Advertising Data schema codec. A selected generated characteristic plus
 bytes returns the value the schema defines. Encode is the reverse. Public characteristic lookup
-by UUID is not implemented. Do not add fields the schema does not define. Generate from source
+by assigned 16-bit UUID and SIG-base 128-bit expansion returns the generated codec. Unknown and
+non-SIG UUIDs return BTSIG_UNKNOWN_UUID. Named decode and encode functions remain. Do not add
+fields the schema does not define. Generate from source
 documents; do not edit generated C.
 
 ## Project Layout

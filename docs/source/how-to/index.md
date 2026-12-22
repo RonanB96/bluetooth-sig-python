@@ -10,7 +10,8 @@
 | Contribute changes | [Repository contribution guide](https://github.com/RonanB96/bluetooth-sig-python/blob/main/CONTRIBUTING.md) |
 
 Profiles, connection management and controller operation are not current library features.
-Service membership checks use the generated helper.
+Service membership checks use the generated helper. Characteristic UUID dispatch looks up
+generated codecs.
 
 ```{toctree}
 :maxdepth: 1

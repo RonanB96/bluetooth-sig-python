@@ -16,6 +16,7 @@
 #include "btsig/advertising/parsed.h"
 #include "btsig/assigned_numbers/assigned_numbers.h"
 #include "btsig/battery_level.h"
+#include "btsig/characteristic_dispatch/characteristic_dispatch.h"
 #include "btsig/imd_status.h"
 #include "btsig/media_player_name.h"
 #include "btsig/object_type.h"

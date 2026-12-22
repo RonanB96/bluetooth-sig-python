@@ -12,6 +12,7 @@ from pytest import MonkeyPatch
 from tests.unit.support.test_fakes import FakeFileTree, make_ir_document
 from tools.gss_ir import emit_cpp
 from tools.gss_ir.emission import formatting
+from tools.gss_ir.emission.characteristic_dispatch import dispatch_files
 from tools.gss_ir.emission.model import EmitError
 from tools.gss_ir.v1 import DocumentKind, IrDocument, Provenance, encode_ir
 
@@ -153,14 +154,17 @@ def test_emit_removes_stale_generated_directories_and_writes_outputs(
         "btsig_include_directories_ifdef(CONFIG_BTSIG_CHAR_EXAMPLE btsig PUBLIC "
         '"${CMAKE_CURRENT_SOURCE_DIR}/include")\n'
     )
-    assert stale.exists() is False
-    assert generated == {
+    command = "python -m tools.gss_ir.emit_cpp config/characteristics.json"
+    expected = {
         "btsig/generated/example/include/btsig/example.h": b"header",
         "btsig/generated/example/src/example.c": b"source",
         "btsig/generated/example/Kconfig": kconfig.encode(),
         "btsig/generated/example/CMakeLists.txt": cmake_lists.encode(),
         "btsig/generated/Kconfig": b'source "btsig/generated/example/Kconfig"\n',
     }
+    expected.update({path: text.encode() for path, text in dispatch_files((layout,), command).items()})
+    assert stale.exists() is False
+    assert generated == expected
     prompt = generated["btsig/generated/example/Kconfig"].decode()
     assert "0x0001" in prompt
     assert "org.bluetooth.characteristic.example" in prompt

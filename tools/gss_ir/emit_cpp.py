@@ -13,6 +13,7 @@ from pathlib import Path
 
 from tools.gss_ir.emission.advertising import _ad_registry_header, _ad_registry_source, _ad_root_cmake, _ad_unit_cmake
 from tools.gss_ir.emission.assigned_numbers import emit_assigned_numbers
+from tools.gss_ir.emission.characteristic_dispatch import dispatch_files
 from tools.gss_ir.emission.cmake import _characteristic_cmake
 from tools.gss_ir.emission.descriptor import _translation_unit, concern_data_octets, wire_domain
 from tools.gss_ir.emission.enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
@@ -136,6 +137,7 @@ def emit_characteristics(
         files[f"{root_dir}/Kconfig"] = _characteristic_kconfig(item)
         files[f"{root_dir}/CMakeLists.txt"] = _characteristic_cmake(item.name)
         names.append(item.name)
+    files.update(dispatch_files(layouts, command))
     files["btsig/generated/Kconfig"] = _kconfig_index(names)
     shared_members = _shared_enum_members(layouts)
     if shared_members:

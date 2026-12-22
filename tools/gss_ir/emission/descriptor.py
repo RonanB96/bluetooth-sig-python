@@ -258,6 +258,10 @@ def _field_lines(item: _Characteristic, layout: _TableLayout) -> tuple[list[str]
     return lines, size
 
 
+def _descriptor_symbol(item: _Characteristic) -> str:
+    return f"{item.name}_descriptor"
+
+
 def _descriptor_lines(item: _Characteristic, layout: _TableLayout, concern_data_size: int) -> list[str]:
     sentinels = f"{item.name}_sentinels" if layout.has_sentinels else "NULL"
     allowed = f"{item.name}_allowed" if layout.has_allowed else "NULL"
@@ -266,9 +270,10 @@ def _descriptor_lines(item: _Characteristic, layout: _TableLayout, concern_data_
     assigned = item.ad_type if advertising else item.uuid
     assert assigned is not None
     descriptor_type = "btsig_schema_descriptor" if advertising else "btsig_characteristic_descriptor"
-    linkage = "static "
+    linkage = "static " if advertising else ""
+    symbol = _descriptor_symbol(item)
     return [
-        f"{linkage}const {descriptor_type} {item.name}_descriptor = {{",
+        f"{linkage}const {descriptor_type} {symbol} = {{",
         "    .tables = {",
         f"        .text = {item.name}_text,",
         f"        .sentinels = {sentinels},",
@@ -314,7 +319,7 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
     decode = f"{prefix}decode_{item.name}"
     encode = f"{prefix}encode_{item.name}"
     sentinel_encode = f"{prefix}encode_sentinel_{item.name}"
-    descriptor = f"&{item.name}_descriptor"
+    descriptor = f"&{_descriptor_symbol(item)}"
     lines = [
         f"btsig_error {decode}(",
         "    btsig_bytes input,",

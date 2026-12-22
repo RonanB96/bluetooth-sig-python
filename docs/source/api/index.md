@@ -14,6 +14,7 @@ The public API is C11. The main integration target is `btsig::btsig`.
 | `btsig/advertising/builder.h` | Allocation-free AD builder |
 | `btsig/assigned_numbers/assigned_numbers.h` | Company, service and Appearance names |
 | `btsig/service_membership/service_membership.h` | Service UUID membership helper |
+| `btsig/characteristic_dispatch/characteristic_dispatch.h` | Characteristic UUID to generated codec |
 | `btsig/types/status.h` | Byte spans, context, errors and statuses |
 | `btsig/types/uuid.h` | 16/32/128-bit Bluetooth UUID values |
 
@@ -63,6 +64,10 @@ btsig_error btsig_codec_encode_sentinel(
     uint8_t *output,
     size_t output_size,
     size_t *written);
+
+btsig_error btsig_characteristic_descriptor_for_uuid(
+    const btsig_uuid *uuid,
+    const btsig_characteristic_descriptor **descriptor);
 ```
 
 A schema that declares a sentinel also emits `btsig_encode_sentinel_<name>`. When every encoded
@@ -84,7 +89,7 @@ reserved and may be `NULL`.
 | `BTSIG_OK` | Operation completed |
 | `BTSIG_INSUFFICIENT_DATA` | Input ended before the schema or present field |
 | `BTSIG_LENGTH_MISMATCH` | Input has trailing octets for the selected schema |
-| `BTSIG_UNKNOWN_UUID` | Reserved status for UUID lookup paths; public characteristic UUID dispatch is not implemented |
+| `BTSIG_UNKNOWN_UUID` | No generated codec for the UUID, or the UUID is not a SIG assigned 16-bit value or SIG-base alias |
 | `BTSIG_OUT_OF_RANGE` | Wire or value is outside the represented domain |
 | `BTSIG_BUFFER_TOO_SMALL` | Output or caller storage is too small |
 | `BTSIG_INVALID_ARGUMENT` | One or more API arguments are invalid |

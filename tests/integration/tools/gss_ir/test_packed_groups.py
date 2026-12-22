@@ -211,7 +211,11 @@ def test_compiled_generated_packed_characteristics(tmp_path: Path) -> None:
     sources.extend(sorted((ROOT / "btsig/modules/codec/src").glob("*.c")))
     sources.extend(sorted((ROOT / "btsig/modules/wire/src").glob("*.c")))
     sources.extend(
-        tmp_path / name for name in emitted if name.endswith(".c") and not name.endswith("/packed_contract.c")
+        tmp_path / name
+        for name in emitted
+        if name.endswith(".c")
+        and not name.endswith("/packed_contract.c")
+        and not name.endswith("/characteristic_dispatch.c")
     )
     executable = tmp_path / "packed-probe"
     command = ["cc", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-Wshadow", "-Wundef"]

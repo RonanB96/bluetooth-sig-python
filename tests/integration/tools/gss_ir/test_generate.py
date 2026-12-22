@@ -384,9 +384,16 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     generated = generate_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
     emitted = emit_characteristics(CHARACTERISTICS, root=ROOT, output_root=tmp_path)
     ir_paths = [path for path in generated if path.startswith("generated/ir/1/org.bluetooth.characteristic.")]
-    c_paths = [path for path in emitted if path.endswith(".c") and not path.endswith("/enumerations.c")]
+    c_paths = [
+        path
+        for path in emitted
+        if path.endswith(".c")
+        and not path.endswith("/enumerations.c")
+        and not path.endswith("/characteristic_dispatch.c")
+    ]
     assert len(ir_paths) >= 30
     assert len(c_paths) == len(ir_paths)
+    assert "btsig/generated/characteristic_dispatch/src/characteristic_dispatch.c" in emitted
     assert "btsig/generated/enumerations/include/btsig/enumerations.h" in emitted
     assert not any(path.endswith((".cpp", ".hpp")) for path in emitted)
     for path in c_paths:
