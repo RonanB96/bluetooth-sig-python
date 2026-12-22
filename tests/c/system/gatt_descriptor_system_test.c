@@ -95,6 +95,7 @@ static void test_es_configuration_round_trip(void** state) {
 static void test_es_measurement_round_trip_and_uncertainty_not_available(void** state) {
     const uint8_t wire[] = {0x00, 0x00, 0x01, 0x10, 0x0E, 0x00, 0x84, 0x03, 0x00, 0x01, 0x02};
     const uint8_t unavailable[] = {0x00, 0x00, 0x01, 0x10, 0x0E, 0x00, 0x84, 0x03, 0x00, 0x01, 0xFF};
+    const btsig_uuid measurement_uuid = uuid16(es_measurement_uuid);
     btsig_es_measurement value = {0};
     uint8_t encoded[sizeof wire] = {0};
     size_t written = 0;
@@ -114,11 +115,17 @@ static void test_es_measurement_round_trip_and_uncertainty_not_available(void** 
     value.measurement_uncertainty = 7.5;
     btsig_test_assert_error(btsig_decode_es_measurement((btsig_bytes){unavailable, sizeof unavailable}, NULL, &value),
                             BTSIG_NOT_AVAILABLE);
-    assert_true(value.measurement_uncertainty == 7.5);
+    assert_int_equal(value.flags, 0);
+    assert_int_equal(value.sampling_function, BTSIG_SAMPLING_FUNCTION_INSTANTANEOUS);
+    assert_int_equal(value.measurement_period, 3600);
+    assert_int_equal(value.update_interval, 900);
+    assert_int_equal(value.application, BTSIG_APPLICATION_AIR);
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(
-        btsig_encode_sentinel_es_measurement(BTSIG_NOT_AVAILABLE, &value, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_gatt_descriptor_sentinel(&measurement_uuid, BTSIG_NOT_AVAILABLE, &value,
+                                                                  sizeof value, NULL, encoded, sizeof encoded,
+                                                                  &written),
+                            BTSIG_OK);
     assert_int_equal(written, sizeof unavailable);
     assert_memory_equal(encoded, unavailable, sizeof unavailable);
 }

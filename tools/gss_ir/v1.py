@@ -11,6 +11,7 @@ IR_VERSION = 1
 IDENTIFIER_PREFIX = "org.bluetooth.characteristic."
 AD_TYPE_PREFIX = "org.bluetooth.ad_type."
 SERVICE_DATA_PREFIX = "org.bluetooth.service_data."
+DESCRIPTOR_PREFIX = "org.bluetooth.descriptor."
 UNIT_PREFIX = "org.bluetooth.unit."
 UUID16_MAX = 0xFFFF
 AD_TYPE_MAX = 0xFF
@@ -252,19 +253,21 @@ class Provenance(ContractStruct, frozen=True):
 
 
 class DocumentKind(str, Enum):
-    """Whether the document translates a characteristic, AD type, or Service Data remainder."""
+    """Whether the document translates a characteristic, AD type, remainder, or GATT descriptor."""
 
     CHARACTERISTIC = "characteristic"
     AD_TYPE = "ad_type"
     SERVICE_DATA_REMAINDER = "service_data_remainder"
+    GATT_DESCRIPTOR = "gatt_descriptor"
 
 
 class IrDocument(ContractStruct, frozen=True, kw_only=True):
-    """One characteristic, advertising-data, or Service Data remainder document.
+    """One characteristic, advertising-data, remainder, or GATT descriptor document.
 
     ``kind`` and ``ad_type`` default so a characteristic document encodes without them.
     A characteristic identity is ``uuid``. An advertising-data identity is ``ad_type``.
     A Service Data remainder identity is the service ``uuid`` plus ``kind``.
+    A GATT descriptor identity is the descriptor ``uuid``.
     """
 
     schema_version: int
@@ -449,6 +452,52 @@ def _check_presence(field: ScalarField, leader: ScalarField, *, gated: bool) -> 
         raise _semantic_error(f"{name}: presence bit {gate.bit} is outside the leading field")
 
 
+def _require_uuid_identity(document: IrDocument, prefix: str, ad_type_error: str, prefix_error: str) -> None:
+    if document.ad_type is not None:
+        raise _semantic_error(ad_type_error)
+    if not document.identifier.startswith(prefix):
+        raise _semantic_error(prefix_error)
+    if document.uuid is None:
+        raise _semantic_error("uuid must be a 16-bit UUID")
+    _check_uuid16(document.uuid, "uuid")
+
+
+def _validate_kind(document: IrDocument) -> None:
+    if document.kind is DocumentKind.CHARACTERISTIC:
+        _require_uuid_identity(
+            document,
+            IDENTIFIER_PREFIX,
+            "characteristic document has an AD type",
+            "identifier must use the Bluetooth SIG characteristic prefix",
+        )
+        return
+    if document.kind is DocumentKind.AD_TYPE:
+        if document.uuid is not None:
+            raise _semantic_error("AD type document has a characteristic UUID")
+        if document.ad_type is None or document.ad_type < 0 or document.ad_type > AD_TYPE_MAX:
+            raise _semantic_error("ad_type must be an 8-bit value")
+        if not document.identifier.startswith(AD_TYPE_PREFIX):
+            raise _semantic_error("identifier must use the Bluetooth SIG AD type prefix")
+        return
+    if document.kind is DocumentKind.SERVICE_DATA_REMAINDER:
+        _require_uuid_identity(
+            document,
+            SERVICE_DATA_PREFIX,
+            "Service Data remainder document has an AD type",
+            "identifier must use the Bluetooth SIG Service Data remainder prefix",
+        )
+        return
+    if document.kind is DocumentKind.GATT_DESCRIPTOR:
+        _require_uuid_identity(
+            document,
+            DESCRIPTOR_PREFIX,
+            "GATT descriptor document has an AD type",
+            "identifier must use the Bluetooth SIG descriptor prefix",
+        )
+        return
+    raise _semantic_error("document kind is not characteristic, ad_type, service_data_remainder, or gatt_descriptor")
+
+
 def validate_ir(document: IrDocument) -> None:
     """Validate cross-field invariants that the closed schema does not express.
 
@@ -463,31 +512,7 @@ def validate_ir(document: IrDocument) -> None:
             IrErrorCode.UNSUPPORTED_VERSION,
             f"expected schema_version {IR_VERSION}, got {document.schema_version}",
         )
-    if document.kind is DocumentKind.CHARACTERISTIC:
-        if document.ad_type is not None:
-            raise _semantic_error("characteristic document has an AD type")
-        if not document.identifier.startswith(IDENTIFIER_PREFIX):
-            raise _semantic_error("identifier must use the Bluetooth SIG characteristic prefix")
-        if document.uuid is None:
-            raise _semantic_error("uuid must be a 16-bit UUID")
-        _check_uuid16(document.uuid, "uuid")
-    elif document.kind is DocumentKind.AD_TYPE:
-        if document.uuid is not None:
-            raise _semantic_error("AD type document has a characteristic UUID")
-        if document.ad_type is None or document.ad_type < 0 or document.ad_type > AD_TYPE_MAX:
-            raise _semantic_error("ad_type must be an 8-bit value")
-        if not document.identifier.startswith(AD_TYPE_PREFIX):
-            raise _semantic_error("identifier must use the Bluetooth SIG AD type prefix")
-    elif document.kind is DocumentKind.SERVICE_DATA_REMAINDER:
-        if document.ad_type is not None:
-            raise _semantic_error("Service Data remainder document has an AD type")
-        if not document.identifier.startswith(SERVICE_DATA_PREFIX):
-            raise _semantic_error("identifier must use the Bluetooth SIG Service Data remainder prefix")
-        if document.uuid is None:
-            raise _semantic_error("uuid must be a 16-bit UUID")
-        _check_uuid16(document.uuid, "uuid")
-    else:
-        raise _semantic_error("document kind is not characteristic, ad_type, or service_data_remainder")
+    _validate_kind(document)
     if not document.provenance.source_path:
         raise _semantic_error("provenance source_path must not be empty")
     if document.provenance.source_identifier != document.identifier:

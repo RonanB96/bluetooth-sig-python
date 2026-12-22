@@ -8,6 +8,7 @@ import pytest
 
 from tools.gss_ir.descriptors import GattDescriptorSchema, normalise_descriptors
 from tools.gss_ir.emission.descriptors import emit_descriptors
+from tools.gss_ir.generate import generate_characteristics
 from tools.gss_ir.sources import (
     GattDescriptor,
     GssSourceError,
@@ -16,7 +17,7 @@ from tools.gss_ir.sources import (
     read_descriptor,
     read_descriptors,
 )
-from tools.gss_ir.v1 import SentinelMeaning, WireType
+from tools.gss_ir.v1 import IR_VERSION, DocumentKind, SentinelMeaning, WireType, encode_ir
 
 ROOT = Path(__file__).resolve().parents[4]
 CCCD_IDENTIFIER = "org.bluetooth.descriptor.gatt.client_characteristic_configuration"
@@ -73,6 +74,13 @@ def _schema_by_uuid(schemas: tuple[GattDescriptorSchema, ...], uuid: int) -> Gat
     return matches[0]
 
 
+def _write_descriptor_ir(destination: Path, schemas: tuple[GattDescriptorSchema, ...]) -> None:
+    directory = destination / f"generated/ir/{IR_VERSION}"
+    directory.mkdir(parents=True, exist_ok=True)
+    for schema in schemas:
+        (directory / f"{schema.document.identifier}.json").write_bytes(encode_ir(schema.document))
+
+
 def _copy_assigned_numbers(root: Path) -> None:
     (root / "bluetooth_sig").symlink_to(ROOT / "bluetooth_sig", target_is_directory=True)
     clang_dir = root / "btsig"
@@ -109,6 +117,7 @@ def test_required_chunk_descriptors_normalise_complete_layouts() -> None:
     ]
 
     measurement = _schema_by_uuid(schemas, ES_MEASUREMENT_UUID)
+    assert measurement.document.kind is DocumentKind.GATT_DESCRIPTOR
     flags = measurement.document.fields[0]
     assert flags.name == "flags"
     assert (flags.minimum, flags.maximum) == (0, 0)
@@ -164,9 +173,36 @@ def test_descriptor_reader_rejects_filename_uuid_and_name_mismatch(tmp_path: Pat
         normalise_descriptors(root)
 
 
+def test_generate_writes_validated_descriptor_ir(tmp_path: Path) -> None:
+    generated = generate_characteristics(
+        ROOT / "tools/gss_ir/characteristics.json",
+        root=ROOT,
+        output_root=tmp_path,
+    )
+    relative = "generated/ir/1/org.bluetooth.descriptor.es_measurement.json"
+    measurement = _schema_by_uuid(normalise_descriptors(ROOT), ES_MEASUREMENT_UUID)
+
+    assert encode_ir(measurement.document) == generated[relative]
+
+
 def test_descriptor_emission_is_deterministic_and_table_driven(tmp_path: Path) -> None:
-    first = emit_descriptors(root=ROOT, output_root=tmp_path / "first", command="python -m tools.gss_ir.emit_cpp")
-    second = emit_descriptors(root=ROOT, output_root=tmp_path / "second", command="python -m tools.gss_ir.emit_cpp")
+    schemas = normalise_descriptors(ROOT)
+    first_root = tmp_path / "first"
+    second_root = tmp_path / "second"
+    _write_descriptor_ir(first_root, schemas)
+    _write_descriptor_ir(second_root, schemas)
+    first = emit_descriptors(
+        documents=tuple(schema.document for schema in schemas),
+        root=ROOT,
+        output_root=first_root,
+        command="python -m tools.gss_ir.emit_cpp",
+    )
+    second = emit_descriptors(
+        documents=tuple(schema.document for schema in schemas),
+        root=ROOT,
+        output_root=second_root,
+        command="python -m tools.gss_ir.emit_cpp",
+    )
 
     assert first == second
     source = first["btsig/generated/descriptors/src/descriptors.c"].decode()
@@ -180,6 +216,9 @@ def test_descriptor_emission_is_deterministic_and_table_driven(tmp_path: Path) -
     assert "btsig_gatt_descriptor_by_uuid" in header
     assert "btsig_decode_gatt_descriptor" in header
     assert "btsig_encode_gatt_descriptor" in header
+    assert "btsig_encode_gatt_descriptor_sentinel" in header
+    assert "btsig_uuid_as_uuid16" in source
+    assert "static bool uuid_as_uuid16" not in source
     assert "notification" in cccd
     assert "btsig_scalar_value" in valid_range
     assert "btsig_gatt_descriptor_valid_range" in source
@@ -197,7 +236,14 @@ def test_second_complete_descriptor_emits_without_generator_change(tmp_path: Pat
     )
 
     schemas = normalise_descriptors(root)
-    emitted = emit_descriptors(root=root, output_root=tmp_path / "emitted", command="python -m tools.gss_ir.emit_cpp")
+    emitted_root = tmp_path / "emitted"
+    _write_descriptor_ir(emitted_root, schemas)
+    emitted = emit_descriptors(
+        documents=tuple(schema.document for schema in schemas),
+        root=root,
+        output_root=emitted_root,
+        command="python -m tools.gss_ir.emit_cpp",
+    )
     source = emitted["btsig/generated/descriptors/src/descriptors.c"].decode()
 
     assert {schema.uuid for schema in schemas} >= {CCCD_UUID, 0x2903}

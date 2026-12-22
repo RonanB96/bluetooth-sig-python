@@ -260,7 +260,12 @@ def main(argv: list[str] | None = None) -> int:
             output_root=repo,
             command=command,
         )
-        emit_descriptors(root=repo, output_root=repo, command=command)
+        emit_descriptors(
+            documents=_read_kind_documents(repo, DocumentKind.GATT_DESCRIPTOR),
+            root=repo,
+            output_root=repo,
+            command=command,
+        )
     except EmitError as error:
         print(error.detail)
         return 1

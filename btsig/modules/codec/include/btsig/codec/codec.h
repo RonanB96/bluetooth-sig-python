@@ -27,6 +27,12 @@ btsig_error btsig_codec_encode_sentinel(const btsig_characteristic_descriptor* d
                                         const void* value, size_t value_size, uint8_t* out, size_t out_size,
                                         size_t* written);
 
+// Encode a declared sentinel when the schema may follow an attached characteristic in @p context.
+btsig_error btsig_codec_encode_sentinel_with_context(const btsig_characteristic_descriptor* descriptor,
+                                                     const btsig_context* context, btsig_status status,
+                                                     const void* value, size_t value_size, uint8_t* out,
+                                                     size_t out_size, size_t* written);
+
 #ifdef __cplusplus
 }
 #endif

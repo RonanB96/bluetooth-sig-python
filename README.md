@@ -23,6 +23,7 @@ without an explicit confirmation from the maintainer.
 | Assigned-number names | Implemented for company identifiers, service UUIDs and Appearance values |
 | Service membership schemas | Generated service UUID rows, permitted-characteristic tables, and a membership helper |
 | Public characteristic UUID dispatch | Generated lookup from a 16-bit or SIG-base 128-bit UUID to the characteristic descriptor |
+| GATT descriptor codecs | Generated typed codecs and UUID lookup for retained descriptor layouts |
 | Former Python package | Archived under `archived/python-lib/` |
 
 Current counts are generated from

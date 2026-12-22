@@ -18,6 +18,8 @@ generated/
   assigned_numbers/ generated company, service and Appearance name lookup
   enumerations/  generated shared enumerations
   service_membership/ generated service UUID rows, membership tables and helper
+  service_data/  generated Service Data remainder codecs and UUID lookup
+  descriptors/   generated GATT descriptor codecs and UUID lookup
 ```
 
 Generated files must not be hand-edited.

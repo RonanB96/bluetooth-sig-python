@@ -4,16 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tools.gss_ir.normalise.assemble import _build_fields
+from tools.gss_ir.normalise.assemble import build_fields
 from tools.gss_ir.normalise.result import Unsupported
 from tools.gss_ir.normalise.source_paths import _assigned_numbers
 from tools.gss_ir.normalise.value_tables import _defined, _value_tables
 from tools.gss_ir.sources import GssSourceError, read_assigned_entries, read_descriptors
-from tools.gss_ir.v1 import IR_VERSION, DocumentKind, IrDocument, Provenance
+from tools.gss_ir.v1 import IR_VERSION, DocumentKind, IrContractError, IrDocument, Provenance, validate_ir
 
 from .model import GattDescriptorSchema
 
-DESCRIPTOR_PREFIX = "org.bluetooth.descriptor."
 _DESCRIPTOR_UUIDS = Path("bluetooth_sig/assigned_numbers/uuids/descriptors.yaml")
 
 
@@ -33,6 +32,8 @@ def normalise_descriptors(root: Path) -> tuple[GattDescriptorSchema, ...]:
         OSError: If a source file cannot be read.
     """
     rows = read_descriptors(root)
+    if not rows:
+        return ()
     assigned = {
         record.identifier: record
         for record in read_assigned_entries(root / _DESCRIPTOR_UUIDS, key_name="descriptor UUID")
@@ -52,7 +53,7 @@ def normalise_descriptors(root: Path) -> tuple[GattDescriptorSchema, ...]:
         tables = _value_tables(row.structure.value_tables)
         if isinstance(tables, Unsupported):
             raise GssSourceError(tables.detail)
-        fields = _build_fields(
+        fields = build_fields(
             row.fields,
             tables,
             root=root,
@@ -70,10 +71,12 @@ def normalise_descriptors(root: Path) -> tuple[GattDescriptorSchema, ...]:
             provenance=Provenance(source_path=row.source_path, source_identifier=row.identifier),
             fields=tuple(fields),
             description=row.description,
-            kind=DocumentKind.CHARACTERISTIC,
+            kind=DocumentKind.GATT_DESCRIPTOR,
         )
-        if not document.fields:
-            raise GssSourceError(f"{row.identifier} descriptor has no fields")
+        try:
+            validate_ir(document)
+        except IrContractError as error:
+            raise GssSourceError(f"{row.identifier}: {error.detail}") from error
         schemas.append(
             GattDescriptorSchema(
                 identifier=row.identifier,

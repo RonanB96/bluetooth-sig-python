@@ -30,6 +30,7 @@ static void test_table_refs_and_sentinels(void** state) {
     assert_true(codec_is_sentinel_status(BTSIG_NOT_KNOWN));
     assert_true(codec_is_sentinel_status(BTSIG_NOT_CONFIGURED));
     assert_true(codec_is_sentinel_status(BTSIG_OR_GREATER));
+    assert_true(codec_is_sentinel_status(BTSIG_NOT_AVAILABLE));
     assert_false(codec_is_sentinel_status(BTSIG_OK));
     assert_false(codec_is_sentinel_status(BTSIG_OUT_OF_RANGE));
     btsig_sentinel_meaning meaning = BTSIG_SENTINEL_NOT_VALID;

@@ -63,7 +63,7 @@ btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
 
 bool codec_is_sentinel_status(btsig_status status) {
     return status == BTSIG_NOT_KNOWN || status == BTSIG_NOT_VALID || status == BTSIG_NOT_CONFIGURED ||
-           status == BTSIG_OR_GREATER;
+           status == BTSIG_OR_GREATER || status == BTSIG_NOT_AVAILABLE;
 }
 
 bool codec_status_to_sentinel_meaning(btsig_status status, btsig_sentinel_meaning* meaning) {

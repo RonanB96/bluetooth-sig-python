@@ -173,7 +173,7 @@ static btsig_error encode_checked(const btsig_characteristic_descriptor* descrip
                 continue;
             }
             size_t checked_size = 0;
-            const EncodeValueCall checked_call = {descriptor, context, status,   value,         value_size,
+            const EncodeValueCall checked_call = {descriptor, context,  status,        value, value_size,
                                                   out,        out_size, &checked_size, false};
             const btsig_error checked = encode_value(&checked_call);
             if (checked.status != BTSIG_OK) {
@@ -200,14 +200,22 @@ btsig_error btsig_codec_encode_with_context(const btsig_characteristic_descripto
     return encode_checked(descriptor, context, BTSIG_OK, value, value_size, out, out_size, written);
 }
 
-btsig_error btsig_codec_encode_sentinel(const btsig_characteristic_descriptor* descriptor, btsig_status status,
-                                        const void* value, size_t value_size, uint8_t* out, size_t out_size,
-                                        size_t* written) {
+btsig_error btsig_codec_encode_sentinel_with_context(const btsig_characteristic_descriptor* descriptor,
+                                                     const btsig_context* context, btsig_status status,
+                                                     const void* value, size_t value_size, uint8_t* out,
+                                                     size_t out_size, size_t* written) {
     if (status == BTSIG_OK) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
     }
     if (value == NULL && codec_sentinel_encode_needs_value(descriptor)) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
     }
-    return encode_checked(descriptor, NULL, status, value, value_size, out, out_size, written);
+    return encode_checked(descriptor, context, status, value, value_size, out, out_size, written);
+}
+
+btsig_error btsig_codec_encode_sentinel(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                                        const void* value, size_t value_size, uint8_t* out, size_t out_size,
+                                        size_t* written) {
+    return btsig_codec_encode_sentinel_with_context(descriptor, NULL, status, value, value_size, out, out_size,
+                                                    written);
 }

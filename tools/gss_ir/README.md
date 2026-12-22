@@ -33,8 +33,9 @@ validation remains authoritative for cross-field invariants.
 
 ## Document
 
-A document has `schema_version`, `identifier`, a 16-bit `uuid`, the characteristic `description`,
-`provenance` (`source_path`, `source_identifier`), and one or more scalar `fields`. Each field has a
+A document has `schema_version`, `identifier`, a 16-bit `uuid`, the source `description`,
+`provenance` (`source_path`, `source_identifier`), and one or more scalar `fields`.
+`kind` is `characteristic`, `ad_type`, `service_data_remainder`, or `gatt_descriptor`. Each field has a
 `snake_case` `name`, its source `description`, an integer
 `wire_type` (`uint8`, `uint16`, `uint24`, `uint32`, `uint48`, `uint64`, `sint8`, `sint16`, `sint24`,
 `sint32`, `boolean8`, `boolean16`, `boolean24`, `boolean32`, `medfloat16`, `medfloat32`, `float32`),
@@ -53,7 +54,7 @@ bit width. Packed-word encode validates the complete value before writing output
 before populating members. Source conflicts and deferred validation remain in the
 [codec conflict register](../../docs/source/explanation/architecture/codec-conflicts.md).
 An absent transform means coefficient 1, decimal exponent 0, and binary exponent 0. A sentinel
-meaning is `not_known`, `not_valid`, `not_configured`, or `or_greater`. Referenced characteristics are resolved
+meaning is `not_known`, `not_valid`, `not_configured`, `or_greater`, or `not_available`. Referenced characteristics are resolved
 during normalisation when the complete source structure can be copied without an unresolved layout.
 
 `v1.schema.json` is the frozen JSON Schema. Typed decode plus `validate_ir` remains authoritative for

@@ -36,8 +36,10 @@ btsig_ad_parse_payload
 Generated functions retain the typed public API. Named
 `btsig_characteristic_descriptor_<name>()` accessors and
 `btsig_characteristic_descriptor_by_uuid` return the same generated descriptor
-that decode and encode use. The descriptor records member offsets, wire
-representation, concerns, presence and repeat rules.
+that decode and encode use. Named GATT descriptor codecs and
+`btsig_gatt_descriptor_by_uuid` use the same descriptor-driven codec. The
+descriptor records member offsets, wire representation, concerns, presence and
+repeat rules.
 
 ## Build targets
 

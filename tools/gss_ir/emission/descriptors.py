@@ -6,8 +6,7 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from tools.gss_ir.descriptors import GattDescriptorSchema, normalise_descriptors
-from tools.gss_ir.sources import GssSourceError
+from tools.gss_ir.v1 import DocumentKind, IrDocument
 
 from .descriptor import _translation_unit
 from .enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
@@ -19,8 +18,7 @@ from .names import _enum_names
 from .text import _banner, _guard
 
 
-def _descriptor_layouts(schemas: tuple[GattDescriptorSchema, ...]) -> tuple[_Characteristic, ...]:
-    documents = tuple(schema.document for schema in schemas)
+def _descriptor_layouts(documents: tuple[IrDocument, ...]) -> tuple[_Characteristic, ...]:
     enum_names, shared_enums = _enum_names(documents)
     return tuple(replace(_layout(document, enum_names, shared_enums), gatt=True) for document in documents)
 
@@ -91,6 +89,13 @@ btsig_error btsig_encode_gatt_descriptor(
     const btsig_uuid* uuid, const void* value, size_t value_size, const btsig_context* context, uint8_t* out,
     size_t out_size, size_t* written);
 
+/**
+ * Encode a declared sentinel with the mapped schema for @p uuid.
+ */
+btsig_error btsig_encode_gatt_descriptor_sentinel(
+    const btsig_uuid* uuid, btsig_status status, const void* value, size_t value_size, const btsig_context* context,
+    uint8_t* out, size_t out_size, size_t* written);
+
 #ifdef __cplusplus
 }}
 #endif
@@ -99,19 +104,18 @@ btsig_error btsig_encode_gatt_descriptor(
 """
 
 
-def _mapping_source(rows: tuple[tuple[GattDescriptorSchema, _Characteristic], ...], command: str) -> str:
-    includes = "\n".join(f'#include "btsig/descriptors/{item.name}.h"' for _, item in rows)
-    entries = "\n".join(f"    {{0x{schema.uuid:04X}, btsig_gatt_descriptor_{item.name}}}," for schema, item in rows)
+def _mapping_source(items: tuple[_Characteristic, ...], command: str) -> str:
+    includes = "\n".join(f'#include "btsig/descriptors/{item.name}.h"' for item in items)
+    entries = "\n".join(f"    {{0x{item.uuid:04X}, btsig_gatt_descriptor_{item.name}}}," for item in items)
     table = (
         f"static const gatt_descriptor_row descriptor_rows[] = {{\n{entries}\n    {{0, NULL}},\n}};"
-        if rows
+        if items
         else "static const gatt_descriptor_row descriptor_rows[] = {\n    {0, NULL},\n};"
     )
     return f"""{_banner(command)}#include "btsig/descriptors/descriptors.h"
 
 #include "btsig/codec/codec.h"
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -124,22 +128,6 @@ typedef struct gatt_descriptor_row {{
 
 {table}
 
-static bool uuid_as_uuid16(const btsig_uuid* uuid, uint16_t* value) {{
-    if (uuid->kind == BTSIG_UUID_KIND_16) {{
-        *value = uuid->as.u16;
-        return true;
-    }}
-    if (uuid->kind == BTSIG_UUID_KIND_32 && uuid->as.u32 <= UINT16_MAX) {{
-        *value = (uint16_t)uuid->as.u32;
-        return true;
-    }}
-    if (uuid->kind == BTSIG_UUID_KIND_128 && btsig_uuid128_on_base(uuid->as.u128)) {{
-        *value = btsig_uuid16_read(uuid->as.u128 + BTSIG_BASE_UUID_16_OFFSET);
-        return true;
-    }}
-    return false;
-}}
-
 btsig_error btsig_gatt_descriptor_by_uuid(
     const btsig_uuid* uuid, const btsig_schema_descriptor** descriptor) {{
     uint16_t value = 0;
@@ -148,7 +136,7 @@ btsig_error btsig_gatt_descriptor_by_uuid(
     if (uuid == NULL || descriptor == NULL) {{
         return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }}
-    if (!uuid_as_uuid16(uuid, &value)) {{
+    if (!btsig_uuid_as_uuid16(uuid, &value)) {{
         return btsig_error_from_status(BTSIG_UNKNOWN_UUID);
     }}
     while (low < high) {{
@@ -186,14 +174,33 @@ btsig_error btsig_encode_gatt_descriptor(
     }}
     return btsig_codec_encode_with_context(descriptor, context, value, value_size, out, out_size, written);
 }}
+
+btsig_error btsig_encode_gatt_descriptor_sentinel(
+    const btsig_uuid* uuid, btsig_status status, const void* value, size_t value_size, const btsig_context* context,
+    uint8_t* out, size_t out_size, size_t* written) {{
+    const btsig_schema_descriptor* descriptor = NULL;
+    btsig_error error = btsig_gatt_descriptor_by_uuid(uuid, &descriptor);
+    if (error.status != BTSIG_OK) {{
+        return error;
+    }}
+    return btsig_codec_encode_sentinel_with_context(
+        descriptor, context, status, value, value_size, out, out_size, written);
+}}
 """
 
 
-def emit_descriptors(*, root: Path, output_root: Path, command: str) -> dict[str, bytes]:
+def emit_descriptors(
+    *,
+    documents: tuple[IrDocument, ...],
+    root: Path,
+    output_root: Path,
+    command: str,
+) -> dict[str, bytes]:
     """Emit generated GATT descriptor codecs and the UUID mapping.
 
     Args:
-        root: Repository root used to read descriptor layouts and Assigned Numbers.
+        documents: Canonical GATT descriptor IR documents. Other kinds are ignored.
+        root: Repository root used for clang-format style.
         output_root: Directory that receives ``btsig/generated/descriptors``.
         command: Generator command recorded in the generated banner.
 
@@ -201,24 +208,32 @@ def emit_descriptors(*, root: Path, output_root: Path, command: str) -> dict[str
         Output path relative to ``output_root`` mapped to written bytes.
 
     Raises:
-        EmitError: If a descriptor layout cannot be normalised or formatting fails.
+        EmitError: If a descriptor layout cannot be emitted or formatting fails.
     """
+    descriptors = tuple(
+        sorted(
+            (document for document in documents if document.kind is DocumentKind.GATT_DESCRIPTOR),
+            key=lambda document: document.uuid or 0,
+        )
+    )
+    seen: set[int] = set()
+    for document in descriptors:
+        if document.uuid is None:
+            raise EmitError(f"{document.identifier} descriptor has no UUID")
+        if document.uuid in seen:
+            raise EmitError(f"duplicate GATT descriptor UUID 0x{document.uuid:04X}")
+        seen.add(document.uuid)
     try:
-        schemas = normalise_descriptors(root)
-        items = _descriptor_layouts(schemas)
-    except (GssSourceError, OSError) as error:
-        detail = error.detail if isinstance(error, GssSourceError) else str(error)
-        raise EmitError(f"GATT descriptors: {detail}") from error
+        items = _descriptor_layouts(descriptors)
     except KeyError as error:
         raise EmitError(f"GATT descriptor layout cannot be emitted completely: {error}") from error
     relative_root = Path("btsig/generated/descriptors")
     generated = output_root / relative_root
     if generated.is_dir():
         shutil.rmtree(generated)
-    rows = tuple(zip(schemas, items, strict=True))
     files: dict[Path, str] = {
         relative_root / "include/btsig/descriptors/descriptors.h": _mapping_header(command),
-        relative_root / "src/descriptors.c": _mapping_source(rows, command),
+        relative_root / "src/descriptors.c": _mapping_source(items, command),
         relative_root / "CMakeLists.txt": _root_cmake(items, enumerations=bool(_shared_enum_members(items))),
     }
     shared_members = _shared_enum_members(items)
@@ -228,7 +243,7 @@ def emit_descriptors(*, root: Path, output_root: Path, command: str) -> dict[str
         )
         files[relative_root / "enumerations/src/enumerations.c"] = _enumerations_source(shared_members, command)
         files[relative_root / "enumerations/CMakeLists.txt"] = _enumerations_cmake()
-    for _schema, item in rows:
+    for item in items:
         unit = relative_root / item.name
         files[unit / f"include/btsig/descriptors/{item.name}.h"] = _c_header(item, command)
         files[unit / f"src/{item.name}.c"] = _translation_unit(item, command)

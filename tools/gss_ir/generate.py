@@ -12,6 +12,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from tools.gss_ir.descriptors import normalise_descriptors
 from tools.gss_ir.normalise import (
     Unsupported,
     iter_ad_type_paths,
@@ -98,6 +99,43 @@ def _add_service_data_documents(
         )
         return
     for schema in remainders:
+        document = schema.document
+        previous = seen_identifiers.get(document.identifier)
+        if previous is not None:
+            errors.append(
+                {
+                    "identifier": document.identifier,
+                    "source_path": document.provenance.source_path,
+                    "rule": "identifier",
+                    "detail": f"duplicate identifier {document.identifier} also read from {previous}",
+                }
+            )
+            continue
+        seen_identifiers[document.identifier] = document.identifier
+        documents.append(document)
+
+
+def _add_descriptor_documents(
+    repo: Path,
+    documents: list[IrDocument],
+    errors: list[dict[str, str]],
+    seen_identifiers: dict[str, str],
+) -> None:
+    """Append validated GATT descriptor IR, recording join failures."""
+    try:
+        descriptors = normalise_descriptors(repo)
+    except (GssSourceError, OSError) as error:
+        detail = error.detail if isinstance(error, GssSourceError) else str(error)
+        errors.append(
+            {
+                "identifier": "gatt_descriptor",
+                "source_path": "tools/gss_ir/descriptor_supplement",
+                "rule": "gatt_descriptor",
+                "detail": detail,
+            }
+        )
+        return
+    for schema in descriptors:
         document = schema.document
         previous = seen_identifiers.get(document.identifier)
         if previous is not None:
@@ -263,6 +301,7 @@ def generate_characteristics(
         seen_ad_values[ad_value] = result.identifier
         documents.append(result)
     _add_service_data_documents(repo, documents, errors, seen_identifiers)
+    _add_descriptor_documents(repo, documents, errors, seen_identifiers)
     error_payload = _write_errors(destination, errors)
     files: dict[str, bytes] = {"generated/errors.json": error_payload}
     manifest_files: list[dict[str, str]] = []

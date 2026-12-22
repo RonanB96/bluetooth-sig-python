@@ -31,6 +31,7 @@ _GENERATOR = (
     "tools.gss_ir.normalise",
     "tools.gss_ir.sources",
     "tools.gss_ir.service_data",
+    "tools.gss_ir.descriptors",
 )
 _EMITTER = (
     "tools.gss_ir",
