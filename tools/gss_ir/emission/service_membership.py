@@ -100,84 +100,54 @@ typedef struct btsig_service_membership {{
 
 {_membership_rows(tables)}
 
-static bool uuid_as_uuid16(const btsig_uuid* uuid, uint16_t* value) {{
-    if (uuid->kind == BTSIG_UUID_KIND_16) {{
-        *value = uuid->as.u16;
-        return true;
-    }}
-    if (uuid->kind == BTSIG_UUID_KIND_32 && uuid->as.u32 <= UINT16_MAX) {{
-        *value = (uint16_t)uuid->as.u32;
-        return true;
-    }}
-    if (uuid->kind == BTSIG_UUID_KIND_128 && btsig_uuid128_on_base(uuid->as.u128)) {{
-        *value = btsig_uuid16_read(uuid->as.u128 + BTSIG_BASE_UUID_16_OFFSET);
-        return true;
+static bool uuid_matches_assigned(const btsig_uuid* uuid, uint16_t assigned) {{
+    const btsig_uuid stored = {{.kind = BTSIG_UUID_KIND_16, .as = {{.u16 = assigned}}}};
+    return btsig_uuid_equal(uuid, &stored);
+}}
+
+static bool assigned_service_uuid(const btsig_uuid* service_uuid) {{
+    size_t index = 0;
+    const size_t count = sizeof(service_uuids) / sizeof(service_uuids[0]);
+    for (index = 0; index < count; index++) {{
+        if (uuid_matches_assigned(service_uuid, service_uuids[index])) {{
+            return true;
+        }}
     }}
     return false;
 }}
 
-static bool assigned_service_uuid(uint16_t service_uuid) {{
-    size_t low = 0;
-    size_t high = sizeof(service_uuids) / sizeof(service_uuids[0]);
-    while (low < high) {{
-        const size_t middle = low + (high - low) / 2;
-        if (service_uuids[middle] < service_uuid) {{
-            low = middle + 1;
-        }} else {{
-            high = middle;
+static const btsig_service_membership* membership_for_service(const btsig_uuid* service_uuid) {{
+    size_t index = 0;
+    const size_t count = sizeof(membership_rows) / sizeof(membership_rows[0]);
+    for (index = 0; index < count; index++) {{
+        if (uuid_matches_assigned(service_uuid, membership_rows[index].service_uuid)) {{
+            return &membership_rows[index];
         }}
     }}
-    return low < (sizeof(service_uuids) / sizeof(service_uuids[0])) && service_uuids[low] == service_uuid;
+    return NULL;
 }}
 
-static const btsig_service_membership* membership_for_service(uint16_t service_uuid) {{
-    size_t low = 0;
-    size_t high = sizeof(membership_rows) / sizeof(membership_rows[0]);
-    while (low < high) {{
-        const size_t middle = low + (high - low) / 2;
-        if (membership_rows[middle].service_uuid < service_uuid) {{
-            low = middle + 1;
-        }} else {{
-            high = middle;
+static bool membership_permits(const btsig_service_membership* membership, const btsig_uuid* characteristic_uuid) {{
+    size_t index = 0;
+    for (index = 0; index < membership->characteristic_count; index++) {{
+        if (uuid_matches_assigned(characteristic_uuid, membership->characteristics[index])) {{
+            return true;
         }}
     }}
-    if (low == (sizeof(membership_rows) / sizeof(membership_rows[0])) ||
-        membership_rows[low].service_uuid != service_uuid) {{
-        return NULL;
-    }}
-    return &membership_rows[low];
-}}
-
-static bool membership_permits(const btsig_service_membership* membership, uint16_t characteristic_uuid) {{
-    size_t low = 0;
-    size_t high = membership->characteristic_count;
-    while (low < high) {{
-        const size_t middle = low + (high - low) / 2;
-        if (membership->characteristics[middle] < characteristic_uuid) {{
-            low = middle + 1;
-        }} else {{
-            high = middle;
-        }}
-    }}
-    return low < membership->characteristic_count && membership->characteristics[low] == characteristic_uuid;
+    return false;
 }}
 
 btsig_error btsig_service_permits_characteristic(const btsig_uuid* service_uuid,
                                                  const btsig_uuid* characteristic_uuid) {{
-    uint16_t service = 0;
-    uint16_t characteristic = 0;
     const btsig_service_membership* membership = NULL;
     if (service_uuid == NULL || characteristic_uuid == NULL) {{
         return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }}
-    if (!uuid_as_uuid16(service_uuid, &service) || !uuid_as_uuid16(characteristic_uuid, &characteristic)) {{
+    if (!assigned_service_uuid(service_uuid)) {{
         return btsig_error_from_status(BTSIG_OUT_OF_RANGE);
     }}
-    if (!assigned_service_uuid(service)) {{
-        return btsig_error_from_status(BTSIG_OUT_OF_RANGE);
-    }}
-    membership = membership_for_service(service);
-    if (membership == NULL || !membership_permits(membership, characteristic)) {{
+    membership = membership_for_service(service_uuid);
+    if (membership == NULL || !membership_permits(membership, characteristic_uuid)) {{
         return btsig_error_from_status(BTSIG_OUT_OF_RANGE);
     }}
     return btsig_error_from_status(BTSIG_OK);

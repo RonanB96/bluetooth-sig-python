@@ -17,6 +17,11 @@ static btsig_uuid uuid16(uint16_t value) {
     return uuid;
 }
 
+static btsig_uuid uuid32(uint32_t value) {
+    const btsig_uuid uuid = {.kind = BTSIG_UUID_KIND_32, .as = {.u32 = value}};
+    return uuid;
+}
+
 static void test_helper_accepts_temperature_on_ess_and_battery_level_on_battery_service(void** state) {
     const btsig_uuid ess = uuid16(environmental_sensing_uuid);
     const btsig_uuid temperature = uuid16(temperature_uuid);
@@ -31,6 +36,19 @@ static void test_helper_accepts_temperature_on_ess_and_battery_level_on_battery_
     btsig_test_assert_error(btsig_service_permits_characteristic(&ess, &temperature), BTSIG_OK);
     btsig_test_assert_error(btsig_service_permits_characteristic(&ess_128, &temperature_128), BTSIG_OK);
     btsig_test_assert_error(btsig_service_permits_characteristic(&battery_service, &battery_level), BTSIG_OK);
+}
+
+static void test_helper_accepts_32_bit_alias_on_the_base_uuid(void** state) {
+    const btsig_uuid ess32 = uuid32(environmental_sensing_uuid);
+    const btsig_uuid temperature32 = uuid32(temperature_uuid);
+    btsig_uuid ess128 = {.kind = BTSIG_UUID_KIND_128};
+    btsig_uuid temperature128 = {.kind = BTSIG_UUID_KIND_128};
+    (void)state;
+
+    btsig_uuid_expand(&ess32, ess128.as.u128);
+    btsig_uuid_expand(&temperature32, temperature128.as.u128);
+    btsig_test_assert_error(btsig_service_permits_characteristic(&ess32, &temperature32), BTSIG_OK);
+    btsig_test_assert_error(btsig_service_permits_characteristic(&ess128, &temperature128), BTSIG_OK);
 }
 
 static void test_helper_rejects_co2_and_voc_on_ess(void** state) {
@@ -58,6 +76,7 @@ static void test_helper_rejects_a_vendor_uuid_and_invalid_arguments(void** state
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_helper_accepts_temperature_on_ess_and_battery_level_on_battery_service),
+        cmocka_unit_test(test_helper_accepts_32_bit_alias_on_the_base_uuid),
         cmocka_unit_test(test_helper_rejects_co2_and_voc_on_ess),
         cmocka_unit_test(test_helper_rejects_a_vendor_uuid_and_invalid_arguments),
     };
