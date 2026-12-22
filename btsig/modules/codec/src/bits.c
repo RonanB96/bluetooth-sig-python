@@ -108,7 +108,8 @@ bool codec_slice_valid(const btsig_characteristic_descriptor* descriptor, size_t
     const size_t parent_bits = btsig_wire_width(word.wire.type) * BTSIG_WIRE_BITS_PER_OCTET;
     const uint64_t mask = btsig_wire_low_mask(slice->bit_width) << slice->bit_offset;
     if ((size_t)slice->bit_offset + slice->bit_width > parent_bits || (*occupied & mask) != 0 ||
-        !slice_domain_fits(&field) || !slice_is_plain(&field)) {
+        !slice_domain_fits(&field) || !slice_is_plain(&field) || field.wire.presence != word.wire.presence ||
+        field.presence_codes != word.presence_codes) {
         return false;
     }
     *occupied |= mask;
