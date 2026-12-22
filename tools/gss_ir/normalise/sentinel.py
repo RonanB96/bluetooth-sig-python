@@ -25,6 +25,8 @@ _MEANS = re.compile(
     re.IGNORECASE,
 )
 _BLOCKED = ("nan", "nres", "overflow", "underflow", "greater", "unknown user")
+# GSS bound sentinel: "value is N or greater". Substring "or greater" is not enough.
+_OR_GREATER = re.compile(r"^value is -?(?:0x[0-9a-f]+|\d+) or greater$")
 
 
 def interpret_raw(value: int, wire: WireType) -> int:
@@ -49,8 +51,7 @@ def interpret_raw(value: int, wire: WireType) -> int:
 
 def _meaning(text: str) -> SentinelMeaning | None:
     lowered = " ".join(text.strip().lower().split())
-    # "or greater" is a declared bound sentinel. Other "greater" phrases stay blocked.
-    if "or greater" in lowered:
+    if _OR_GREATER.fullmatch(lowered):
         return SentinelMeaning.OR_GREATER
     if any(token in lowered for token in _BLOCKED):
         return None

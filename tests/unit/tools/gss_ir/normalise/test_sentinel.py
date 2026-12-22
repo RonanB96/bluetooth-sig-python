@@ -81,6 +81,13 @@ def test_or_greater_sentinel_keeps_the_declared_raw_value() -> None:
     assert noise[0].meaning is SentinelMeaning.OR_GREATER
 
 
+def test_or_greater_rejects_a_looser_phrase() -> None:
+    result = parse_sentinels('A value of 0xFFFE represents "65534 or greater".', WireType.UINT16)
+
+    assert isinstance(result, Unsupported)
+    assert result.rule == "sentinel"
+
+
 def test_not_configured_keeps_the_wire_pattern() -> None:
     latitude = parse_sentinels(
         'A value of 0x80000000 represents "Latitude characteristic is not configured".',
