@@ -1,8 +1,11 @@
 """Unit tests for public C header semantics."""
 
 from tests.unit.support.test_fakes import make_ir_document
+from tools.gss_ir.emission.encode_api import sentinel_encode_needs_value
 from tools.gss_ir.emission.header import _c_header
 from tools.gss_ir.emission.layout import _layout
+from tools.gss_ir.emission.names import _enum_names
+from tools.gss_ir.normalise import Unsupported, normalise_identifier
 from tools.gss_ir.v1 import (
     ArraySpec,
     DocumentKind,
@@ -121,3 +124,60 @@ def test_header_keeps_sentinel_value_when_a_field_stays_a_measurement() -> None:
     assert (
         "btsig_error btsig_encode_sentinel_sample(\n    btsig_status status, const btsig_sample* value, uint8_t* out"
     ) in header
+
+
+def _sentinel_declaration_takes_value(header: str, name: str) -> bool:
+    marker = f"btsig_error btsig_encode_sentinel_{name}(\n"
+    start = header.index(marker)
+    end = header.index(");", start)
+    return "* value" in header[start:end]
+
+
+def test_sentinel_signature_matches_needs_value_for_pure_mixed_and_date_of_birth() -> None:
+    pure = _layout(
+        make_ir_document(
+            identifier="org.bluetooth.characteristic.sample",
+            fields=(
+                ScalarField(
+                    name="sample_value",
+                    wire_type=WireType.UINT8,
+                    minimum=0,
+                    maximum=254,
+                    sentinels=(Sentinel(raw_value=255, meaning=SentinelMeaning.NOT_KNOWN),),
+                ),
+            ),
+        ),
+        {},
+        frozenset(),
+    )
+    mixed = _layout(
+        make_ir_document(
+            identifier="org.bluetooth.characteristic.sample",
+            fields=(
+                ScalarField(
+                    name="year",
+                    wire_type=WireType.UINT16,
+                    minimum=0,
+                    maximum=9999,
+                    sentinels=(Sentinel(raw_value=0, meaning=SentinelMeaning.NOT_KNOWN),),
+                ),
+                ScalarField(name="month", wire_type=WireType.UINT8, minimum=1, maximum=12),
+            ),
+        ),
+        {},
+        frozenset(),
+    )
+    dob_document = normalise_identifier("org.bluetooth.characteristic.date_of_birth")
+    assert not isinstance(dob_document, Unsupported)
+    enum_names, shared_enums = _enum_names((dob_document,))
+    date_of_birth = _layout(dob_document, enum_names, shared_enums)
+
+    cases = (
+        (pure, "sample", False),
+        (mixed, "sample", True),
+        (date_of_birth, "date_of_birth", True),
+    )
+    for item, name, expected in cases:
+        assert sentinel_encode_needs_value(item) is expected
+        header = _c_header(item, "generate")
+        assert _sentinel_declaration_takes_value(header, name) is expected

@@ -152,6 +152,28 @@ static bool stamp_declared_sentinel(const EncodeInput* in, const btsig_field_des
     return sentinel != NULL && (in->base == NULL || member_is_sentinel_raw(in->base, field, sentinel->raw_value));
 }
 
+static bool codec_has_multiple_encoded_fields(const btsig_characteristic_descriptor* descriptor) {
+    size_t count = 0;
+    for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
+        btsig_field_descriptor field;
+        if (!codec_field_load(descriptor, index, &field) || field.wire.bit_width != 0) {
+            continue;
+        }
+        ++count;
+        if (count > 1U) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool encode_rejects_own_sentinel_raw(const EncodeInput* in) {
+    /* Single-field sentinel schemas must use encode_sentinel. Compound schemas that share one
+     * meaning still encode mixed unknown/known fields on the measurement path. */
+    return in->status == BTSIG_OK && !codec_sentinel_encode_needs_value(in->descriptor) &&
+           !codec_has_multiple_encoded_fields(in->descriptor);
+}
+
 static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsig_field_descriptor* field,
                                  const FieldRefs* refs, EncodeCursor* cursor) {
     const btsig_bytes buffer = codec_sink_bytes(in->sink);
@@ -177,9 +199,7 @@ static btsig_error encode_scalar(const EncodeInput* in, size_t index, const btsi
         return codec_annotate(loaded, refs->name, buffer);
     }
     const bool own_sentinel = codec_find_sentinel(refs->sentinels, field->limits.sentinels.count, raw) != NULL;
-    /* Pure-sentinel schemas must use encode_sentinel; mixed-field schemas may carry
-     * per-field sentinel raws through measurement encode (needs_value). */
-    if (own_sentinel && in->status == BTSIG_OK && !codec_sentinel_encode_needs_value(in->descriptor)) {
+    if (own_sentinel && encode_rejects_own_sentinel_raw(in)) {
         return codec_make_error(BTSIG_OUT_OF_RANGE, refs->name, buffer);
     }
     if (!own_sentinel && !codec_value_accepted(raw, field, refs->allowed)) {

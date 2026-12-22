@@ -39,6 +39,13 @@ btsig_error btsig_encode_sentinel_<name>(
     size_t output_size,
     size_t *written);
 
+btsig_error btsig_encode_sentinel_<name>(
+    btsig_status status,
+    const btsig_<name> *value,
+    uint8_t *output,
+    size_t output_size,
+    size_t *written);
+
 btsig_error btsig_codec_encode(
     const btsig_characteristic_descriptor *descriptor,
     const void *value,
