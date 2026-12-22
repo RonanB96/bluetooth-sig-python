@@ -12,7 +12,6 @@ The C runtime does not read YAML. `bluetooth_sig/` is a read-only build-time sub
 | `company_identifiers/*.yaml` | Generated company name lookup |
 | `assigned_numbers/core/appearance_values.yaml` | Generated Appearance name lookup |
 | `assigned_numbers/profiles_and_services/**/*permitted_characteristics.yaml` | Generated permitted-characteristic membership tables |
-| Battery Service 1.1 Table 3.1 | Generated Battery Service membership list; Battery Service has no permitted-characteristics YAML |
 | `assigned_numbers/uuids/service_class.yaml` | SDP class IDs; not a GATT service table |
 
 `tools/gss_ir/sources/` is the only production source-reader boundary. Characteristic
