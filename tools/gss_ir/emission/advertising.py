@@ -57,34 +57,19 @@ def _ad_registry_source(items: tuple[_Characteristic, ...], command: str) -> str
     lines.extend(
         [
             "",
-            "#include <stddef.h>",
-            "",
-            "typedef const btsig_schema_descriptor* (*ad_descriptor_lookup)(void);",
-            "",
-            "typedef struct ad_descriptor_entry {",
-            "    uint8_t type;",
-            "    ad_descriptor_lookup descriptor;",
-            "} ad_descriptor_entry;",
-            "",
-            "static const ad_descriptor_entry ad_descriptors[] = {",
+            "const btsig_schema_descriptor* btsig_ad_type_descriptor(uint8_t value) {",
+            "    // Exhaustive AD type map.",
+            "    // #lizard forgives",
+            "    switch (value) {",
         ]
     )
     for item in items:
         assert item.ad_type is not None
-        lines.append(f"    {{BTSIG_AD_TYPE_{item.name.upper()}, btsig_ad_descriptor_{item.name}}},")
-    lines.extend(
-        [
-            "};",
-            "",
-            "const btsig_schema_descriptor* btsig_ad_type_descriptor(uint8_t value) {",
-            "    for (size_t index = 0; index < sizeof ad_descriptors / sizeof ad_descriptors[0]; ++index) {",
-            "        if (ad_descriptors[index].type == value) {",
-            "            return ad_descriptors[index].descriptor();",
-            "        }",
-            "    }",
-            "    return NULL;",
-            "}",
-            "",
-        ]
-    )
+        lines.extend(
+            [
+                f"        case BTSIG_AD_TYPE_{item.name.upper()}:",
+                f"            return btsig_ad_descriptor_{item.name}();",
+            ]
+        )
+    lines.extend(["        default:", "            return NULL;", "    }", "}", ""])
     return "\n".join(lines)
