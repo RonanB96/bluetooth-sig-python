@@ -12,11 +12,15 @@ extern "C" {
 btsig_error btsig_codec_decode(const btsig_characteristic_descriptor* descriptor, btsig_bytes input,
                                const btsig_context* context, void* value, size_t value_size);
 
-// status is BTSIG_OK to encode the typed value, or a sentinel status declared by the schema.
-// value may be NULL only when status is a declared sentinel and every field declares that meaning.
-// Mixed compound members keep known values and put the schema special in each unknown field.
-btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, btsig_status status,
-                               const void* value, size_t value_size, uint8_t* out, size_t out_size, size_t* written);
+// Encode the typed measurement. Does not take a sentinel status.
+btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, const void* value, size_t value_size,
+                               uint8_t* out, size_t out_size, size_t* written);
+
+// Encode a sentinel status declared by the schema. value may be NULL when every encoded field
+// declares that status; otherwise value supplies the fields that stay measurements.
+btsig_error btsig_codec_encode_sentinel(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                                        const void* value, size_t value_size, uint8_t* out, size_t out_size,
+                                        size_t* written);
 
 #ifdef __cplusplus
 }

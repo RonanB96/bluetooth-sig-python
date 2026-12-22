@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from tools.gss_ir.normalise.wire_type import implicit_raw_domain, integer_domain
 from tools.gss_ir.v1 import IR_VERSION, SUBBYTE_WIDTHS, Presence, ValueSet, WireType
 
+from .encode_api import schema_has_sentinels, sentinel_encode_needs_value
 from .model import EmitError, _Characteristic, _Member
 from .text import _banner, _c_string
 
@@ -312,6 +313,7 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
     prefix = "btsig_ad_" if advertising else "btsig_"
     decode = f"{prefix}decode_{item.name}"
     encode = f"{prefix}encode_{item.name}"
+    sentinel_encode = f"{prefix}encode_sentinel_{item.name}"
     descriptor = f"&{item.name}_descriptor"
     lines = [
         f"btsig_error {decode}(",
@@ -322,15 +324,44 @@ def _wrapper_lines(item: _Characteristic) -> list[str]:
         "}",
         "",
         f"btsig_error {encode}(",
-        "    btsig_status status,",
         f"    const {struct_name}* value,",
         "    uint8_t* out,",
         "    size_t out_size,",
         "    size_t* written) {",
-        f"    return btsig_codec_encode({descriptor}, status, value, sizeof(*value), out, out_size, written);",
+        f"    return btsig_codec_encode({descriptor}, value, sizeof(*value), out, out_size, written);",
         "}",
         "",
     ]
+    if schema_has_sentinels(item):
+        if sentinel_encode_needs_value(item):
+            lines.extend(
+                [
+                    f"btsig_error {sentinel_encode}(",
+                    "    btsig_status status,",
+                    f"    const {struct_name}* value,",
+                    "    uint8_t* out,",
+                    "    size_t out_size,",
+                    "    size_t* written) {",
+                    "    return btsig_codec_encode_sentinel(",
+                    f"        {descriptor}, status, value, sizeof(*value), out, out_size, written);",
+                    "}",
+                    "",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    f"btsig_error {sentinel_encode}(",
+                    "    btsig_status status,",
+                    "    uint8_t* out,",
+                    "    size_t out_size,",
+                    "    size_t* written) {",
+                    "    return btsig_codec_encode_sentinel(",
+                    f"        {descriptor}, status, NULL, 0, out, out_size, written);",
+                    "}",
+                    "",
+                ]
+            )
     if advertising:
         lines.extend(
             [

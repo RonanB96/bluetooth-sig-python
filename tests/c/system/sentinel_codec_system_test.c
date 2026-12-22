@@ -22,7 +22,7 @@ static void test_temperature_not_known_round_trip(void** state) {
     btsig_test_assert_error(btsig_decode_temperature((btsig_bytes){not_known, sizeof not_known}, NULL, &value),
                             BTSIG_NOT_KNOWN);
     assert_true(value.temperature == 1.0);
-    btsig_test_assert_error(btsig_encode_temperature(BTSIG_NOT_KNOWN, NULL, encoded, sizeof encoded, &written),
+    btsig_test_assert_error(btsig_encode_sentinel_temperature(BTSIG_NOT_KNOWN, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_int_equal(written, sizeof not_known);
     assert_memory_equal(encoded, not_known, sizeof not_known);
@@ -33,7 +33,7 @@ static void test_temperature_not_known_round_trip(void** state) {
     assert_true(value.temperature == 21.50);
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(btsig_encode_temperature(BTSIG_OK, &value, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_temperature(&value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof measurement);
     assert_memory_equal(encoded, measurement, sizeof measurement);
 }
@@ -49,7 +49,8 @@ static void test_humidity_not_known_round_trip(void** state) {
     btsig_test_assert_error(btsig_decode_humidity((btsig_bytes){not_known, sizeof not_known}, NULL, &value),
                             BTSIG_NOT_KNOWN);
     assert_true(value.humidity == 1.0);
-    btsig_test_assert_error(btsig_encode_humidity(BTSIG_NOT_KNOWN, NULL, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_sentinel_humidity(BTSIG_NOT_KNOWN, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
     assert_int_equal(written, sizeof not_known);
     assert_memory_equal(encoded, not_known, sizeof not_known);
     btsig_test_assert_error(btsig_decode_humidity((btsig_bytes){encoded, written}, NULL, &value), BTSIG_NOT_KNOWN);
@@ -59,34 +60,21 @@ static void test_humidity_not_known_round_trip(void** state) {
     assert_true(value.humidity == 45.00);
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(btsig_encode_humidity(BTSIG_OK, &value, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_humidity(&value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof measurement);
     assert_memory_equal(encoded, measurement, sizeof measurement);
 }
 
 static void test_undeclared_sentinel_status_fails(void** state) {
-    btsig_temperature temperature = {.temperature = 21.50};
-    btsig_pressure pressure = {.pressure = 1000.0};
-    btsig_battery_level battery = {.battery_level = 87};
     uint8_t encoded[4] = {0xAA, 0xAA, 0xAA, 0xAA};
     const uint8_t unchanged[4] = {0xAA, 0xAA, 0xAA, 0xAA};
     size_t written = 19;
     (void)state;
 
-    btsig_test_assert_error(btsig_encode_temperature(BTSIG_NOT_VALID, &temperature, encoded, sizeof encoded, &written),
-                            BTSIG_OUT_OF_RANGE);
+    btsig_test_assert_error(btsig_encode_sentinel_temperature(BTSIG_NOT_VALID, encoded, sizeof encoded, &written),
+                            BTSIG_INVALID_ARGUMENT);
     assert_int_equal(written, 19);
     assert_memory_equal(encoded, unchanged, sizeof encoded);
-
-    btsig_test_assert_error(btsig_encode_pressure(BTSIG_NOT_KNOWN, &pressure, encoded, sizeof encoded, &written),
-                            BTSIG_OUT_OF_RANGE);
-    assert_int_equal(written, 19);
-    assert_memory_equal(encoded, unchanged, sizeof encoded);
-
-    btsig_test_assert_error(btsig_encode_battery_level(BTSIG_NOT_KNOWN, &battery, encoded, 1, &written),
-                            BTSIG_OUT_OF_RANGE);
-    assert_int_equal(written, 19);
-    assert_int_equal(encoded[0], 0xAA);
 }
 
 static void test_latitude_not_configured_round_trip(void** state) {
@@ -99,7 +87,7 @@ static void test_latitude_not_configured_round_trip(void** state) {
     btsig_test_assert_error(btsig_decode_latitude((btsig_bytes){not_configured, sizeof not_configured}, NULL, &value),
                             BTSIG_NOT_CONFIGURED);
     assert_int_equal(value.latitude, 1);
-    btsig_test_assert_error(btsig_encode_latitude(BTSIG_NOT_CONFIGURED, NULL, encoded, sizeof encoded, &written),
+    btsig_test_assert_error(btsig_encode_sentinel_latitude(BTSIG_NOT_CONFIGURED, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_int_equal(written, sizeof not_configured);
     assert_memory_equal(encoded, not_configured, sizeof not_configured);
@@ -116,7 +104,7 @@ static void test_longitude_not_configured_round_trip(void** state) {
     btsig_test_assert_error(btsig_decode_longitude((btsig_bytes){not_configured, sizeof not_configured}, NULL, &value),
                             BTSIG_NOT_CONFIGURED);
     assert_int_equal(value.longitude, 1);
-    btsig_test_assert_error(btsig_encode_longitude(BTSIG_NOT_CONFIGURED, NULL, encoded, sizeof encoded, &written),
+    btsig_test_assert_error(btsig_encode_sentinel_longitude(BTSIG_NOT_CONFIGURED, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_int_equal(written, sizeof not_configured);
     assert_memory_equal(encoded, not_configured, sizeof not_configured);
@@ -142,20 +130,21 @@ static void test_date_of_birth_unknown_year_known_day(void** state) {
     size_t written = 0;
     (void)state;
 
-    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_OK, &value, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_date_of_birth(&value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(encoded, wire, sizeof wire);
 
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_NOT_KNOWN, &value, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(
+        btsig_encode_sentinel_date_of_birth(BTSIG_NOT_KNOWN, &value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(encoded, wire, sizeof wire);
 
     written = 19;
-    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_NOT_KNOWN, NULL, untouched, sizeof untouched, &written),
-                            BTSIG_INVALID_ARGUMENT);
+    btsig_test_assert_error(
+        btsig_encode_sentinel_date_of_birth(BTSIG_NOT_KNOWN, NULL, untouched, sizeof untouched, &written),
+        BTSIG_INVALID_ARGUMENT);
     assert_int_equal(written, 19);
 
     btsig_test_assert_error(btsig_decode_date_of_birth((btsig_bytes){wire, sizeof wire}, NULL, &decoded),
@@ -166,12 +155,11 @@ static void test_date_of_birth_unknown_year_known_day(void** state) {
 
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_OK, &decoded, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_date_of_birth(&decoded, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_memory_equal(encoded, wire, sizeof wire);
     written = 0;
-    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_NOT_KNOWN, &decoded, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(
+        btsig_encode_sentinel_date_of_birth(BTSIG_NOT_KNOWN, &decoded, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_memory_equal(encoded, wire, sizeof wire);
 
     decoded.year = 1999;
@@ -197,8 +185,7 @@ static void test_temperature_range_unknown_minimum_known_maximum(void** state) {
     size_t written = 0;
     (void)state;
 
-    btsig_test_assert_error(btsig_encode_temperature_range(BTSIG_NOT_KNOWN, &value, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_temperature_range(&value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(encoded, wire, sizeof wire);
 
@@ -209,12 +196,11 @@ static void test_temperature_range_unknown_minimum_known_maximum(void** state) {
 
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(
-        btsig_encode_temperature_range(BTSIG_NOT_KNOWN, &decoded, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_temperature_range(&decoded, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_memory_equal(encoded, wire, sizeof wire);
 
     written = 0;
-    btsig_test_assert_error(btsig_encode_temperature_range(BTSIG_NOT_KNOWN, NULL, encoded, sizeof encoded, &written),
+    btsig_test_assert_error(btsig_encode_sentinel_temperature_range(BTSIG_NOT_KNOWN, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_int_equal(encoded[0], 0x00);
     assert_int_equal(encoded[1], 0x80);
@@ -234,7 +220,7 @@ static void test_numeric_measurement_encode_matches_wire(void** state) {
     btsig_test_assert_error(btsig_decode_pressure((btsig_bytes){pressure_wire, sizeof pressure_wire}, NULL, &pressure),
                             BTSIG_OK);
     assert_true(pressure.pressure == 1000.0);
-    btsig_test_assert_error(btsig_encode_pressure(BTSIG_OK, &pressure, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_pressure(&pressure, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof pressure_wire);
     assert_memory_equal(encoded, pressure_wire, sizeof pressure_wire);
 
@@ -242,10 +228,32 @@ static void test_numeric_measurement_encode_matches_wire(void** state) {
         btsig_decode_battery_level((btsig_bytes){battery_wire, sizeof battery_wire}, NULL, &battery), BTSIG_OK);
     assert_int_equal(battery.battery_level, 87);
     written = 0;
-    btsig_test_assert_error(btsig_encode_battery_level(BTSIG_OK, &battery, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_battery_level(&battery, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof battery_wire);
     assert_memory_equal(encoded, battery_wire, sizeof battery_wire);
+}
+
+static void test_date_of_birth_sentinel_rejects_null_value(void** state) {
+    uint8_t encoded[4] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(
+        btsig_encode_sentinel_date_of_birth(BTSIG_NOT_KNOWN, NULL, encoded, sizeof encoded, &written),
+        BTSIG_INVALID_ARGUMENT);
+}
+
+static void test_mixed_field_sentinel_keeps_measurement_fields(void** state) {
+    const uint8_t mixed[] = {0x00, 0x00, 0x06, 0x0F};
+    btsig_date_of_birth value = {.year = 0, .month = 6, .day = 15};
+    uint8_t encoded[4] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(
+        btsig_encode_sentinel_date_of_birth(BTSIG_NOT_KNOWN, &value, encoded, sizeof encoded, &written), BTSIG_OK);
+    assert_int_equal(written, sizeof mixed);
+    assert_memory_equal(encoded, mixed, sizeof mixed);
 }
 
 int main(void) {
@@ -258,6 +266,8 @@ int main(void) {
         cmocka_unit_test(test_date_of_birth_unknown_year_known_day),
         cmocka_unit_test(test_temperature_range_unknown_minimum_known_maximum),
         cmocka_unit_test(test_numeric_measurement_encode_matches_wire),
+        cmocka_unit_test(test_date_of_birth_sentinel_rejects_null_value),
+        cmocka_unit_test(test_mixed_field_sentinel_keeps_measurement_fields),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

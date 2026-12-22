@@ -162,8 +162,9 @@ static btsig_error encode_value(const EncodeValueCall* call) {
     return encoded;
 }
 
-btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, btsig_status status,
-                               const void* value, size_t value_size, uint8_t* out, size_t out_size, size_t* written) {
+static btsig_error encode_checked(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                                  const void* value, size_t value_size, uint8_t* out, size_t out_size,
+                                  size_t* written) {
     if (written != NULL && descriptor != NULL && descriptor->tables.fields != NULL) {
         for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
             btsig_field_descriptor field;
@@ -186,4 +187,21 @@ btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor
     }
     const EncodeValueCall call = {descriptor, status, value, value_size, out, out_size, written, true};
     return encode_value(&call);
+}
+
+btsig_error btsig_codec_encode(const btsig_characteristic_descriptor* descriptor, const void* value, size_t value_size,
+                               uint8_t* out, size_t out_size, size_t* written) {
+    return encode_checked(descriptor, BTSIG_OK, value, value_size, out, out_size, written);
+}
+
+btsig_error btsig_codec_encode_sentinel(const btsig_characteristic_descriptor* descriptor, btsig_status status,
+                                        const void* value, size_t value_size, uint8_t* out, size_t out_size,
+                                        size_t* written) {
+    if (status == BTSIG_OK) {
+        return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
+    }
+    if (value == NULL && codec_sentinel_encode_needs_value(descriptor)) {
+        return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
+    }
+    return encode_checked(descriptor, status, value, value_size, out, out_size, written);
 }

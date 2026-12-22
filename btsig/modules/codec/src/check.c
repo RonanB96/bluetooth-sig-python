@@ -44,13 +44,16 @@ btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
     if (meaning == BTSIG_SENTINEL_NOT_KNOWN) {
         return BTSIG_NOT_KNOWN;
     }
+    if (meaning == BTSIG_SENTINEL_NOT_VALID) {
+        return BTSIG_NOT_VALID;
+    }
     if (meaning == BTSIG_SENTINEL_NOT_CONFIGURED) {
         return BTSIG_NOT_CONFIGURED;
     }
     if (meaning == BTSIG_SENTINEL_OR_GREATER) {
         return BTSIG_OR_GREATER;
     }
-    return BTSIG_NOT_VALID;
+    return BTSIG_INVALID_ARGUMENT;
 }
 
 bool codec_is_sentinel_status(btsig_status status) {
@@ -116,4 +119,51 @@ bool codec_present(uint8_t presence, int64_t leading_raw) {
     }
     const bool bit_set = (((uint64_t)leading_raw >> (presence & BTSIG_PRESENT_BIT_MASK)) & 1U) != 0;
     return bit_set != ((presence & BTSIG_PRESENT_WHEN_CLEAR) != 0);
+}
+
+static uint8_t sentinel_meaning_mask(const btsig_sentinel* sentinels, uint16_t count) {
+    uint8_t mask = 0;
+    for (uint16_t index = 0; index < count; ++index) {
+        const unsigned meaning = (unsigned)sentinels[index].meaning;
+        if (meaning <= BTSIG_SENTINEL_OR_GREATER) {
+            mask = (uint8_t)(mask | (uint8_t)(1U << meaning));
+        }
+    }
+    return mask;
+}
+
+bool codec_sentinel_encode_needs_value(const btsig_characteristic_descriptor* descriptor) {
+    if (descriptor == NULL || descriptor->tables.fields == NULL) {
+        return false;
+    }
+    uint8_t schema_mask = 0;
+    for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
+        btsig_field_descriptor field;
+        if (!codec_field_load(descriptor, index, &field)) {
+            continue;
+        }
+        const FieldRefs refs = codec_field_refs(descriptor, &field);
+        if (field.limits.sentinels.count != 0 && refs.sentinels == NULL) {
+            continue;
+        }
+        schema_mask = (uint8_t)(schema_mask | sentinel_meaning_mask(refs.sentinels, field.limits.sentinels.count));
+    }
+    if (schema_mask == 0) {
+        return false;
+    }
+    for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
+        btsig_field_descriptor field;
+        if (!codec_field_load(descriptor, index, &field) || field.wire.bit_width != 0) {
+            continue;
+        }
+        const FieldRefs refs = codec_field_refs(descriptor, &field);
+        if (field.limits.sentinels.count != 0 && refs.sentinels == NULL) {
+            return true;
+        }
+        const uint8_t declared = sentinel_meaning_mask(refs.sentinels, field.limits.sentinels.count);
+        if ((schema_mask & (uint8_t)~declared) != 0) {
+            return true;
+        }
+    }
+    return false;
 }

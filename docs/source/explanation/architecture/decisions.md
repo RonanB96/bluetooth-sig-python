@@ -68,7 +68,8 @@ For each generated schema, the emitter writes:
 - a public typed value;
 - a `const` descriptor;
 - a named decode wrapper;
-- a named encode wrapper.
+- a named encode wrapper;
+- a named sentinel encode wrapper when the schema declares a sentinel.
 
 The typed member is the schema value. There is no parallel public raw member.
 

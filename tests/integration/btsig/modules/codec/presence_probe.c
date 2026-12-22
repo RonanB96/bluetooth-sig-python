@@ -20,7 +20,7 @@ static void check_rsc_measurement(void) {
     assert(NEAR(value.total_distance, 1.0));
     uint8_t out[sizeof both] = {0};
     size_t written = 0;
-    assert(btsig_encode_rsc_measurement(BTSIG_OK, &value, out, sizeof out, &written).status == BTSIG_OK);
+    assert(btsig_encode_rsc_measurement(&value, out, sizeof out, &written).status == BTSIG_OK);
     assert(written == sizeof both && memcmp(out, both, sizeof both) == 0);
 
     const uint8_t distance_only[] = {0x02, 0x00, 0x01, 0x50, 0x0A, 0x00, 0x00, 0x00};
@@ -35,7 +35,7 @@ static void check_rsc_measurement(void) {
     assert(value.instantaneous_stride_length == 0.0 && value.total_distance == 0.0);
     // The flags word decides what is encoded, not the stale member values.
     value.total_distance = 5.0;
-    assert(btsig_encode_rsc_measurement(BTSIG_OK, &value, out, sizeof out, &written).status == BTSIG_OK);
+    assert(btsig_encode_rsc_measurement(&value, out, sizeof out, &written).status == BTSIG_OK);
     assert(written == sizeof neither && memcmp(out, neither, sizeof neither) == 0);
 }
 
@@ -66,13 +66,13 @@ static void check_variant_pair(void) {
     assert(value.value == 0x2A && value.extra == 0 && value.tail == 7);
     uint8_t out[8] = {0};
     size_t written = 0;
-    assert(btsig_encode_presence_contract(BTSIG_OK, &value, out, sizeof out, &written).status == BTSIG_OK);
+    assert(btsig_encode_presence_contract(&value, out, sizeof out, &written).status == BTSIG_OK);
     assert(written == sizeof narrow && memcmp(out, narrow, sizeof narrow) == 0);
 
     const uint8_t wide[] = {0x07, 0x34, 0x12, 0x78, 0x56};
     assert(btsig_decode_presence_contract((btsig_bytes){wide, sizeof wide}, NULL, &value).status == BTSIG_OK);
     assert(value.value == 0x1234 && value.extra == 0x5678 && value.tail == 0);
-    assert(btsig_encode_presence_contract(BTSIG_OK, &value, out, sizeof out, &written).status == BTSIG_OK);
+    assert(btsig_encode_presence_contract(&value, out, sizeof out, &written).status == BTSIG_OK);
     assert(written == sizeof wide && memcmp(out, wide, sizeof wide) == 0);
 }
 
@@ -97,9 +97,9 @@ static void check_variant_limits(void) {
     value.extra = 0;
     value.tail = 0;
     memset(&value.flags, 0, sizeof value.flags);
-    assert(btsig_encode_presence_contract(BTSIG_OK, &value, out, sizeof out, &written).status == BTSIG_OUT_OF_RANGE);
+    assert(btsig_encode_presence_contract(&value, out, sizeof out, &written).status == BTSIG_OUT_OF_RANGE);
     value.value = 10;
-    assert(btsig_encode_presence_contract(BTSIG_OK, &value, out, 2, &written).status == BTSIG_BUFFER_TOO_SMALL);
+    assert(btsig_encode_presence_contract(&value, out, 2, &written).status == BTSIG_BUFFER_TOO_SMALL);
 }
 
 int main(void) {

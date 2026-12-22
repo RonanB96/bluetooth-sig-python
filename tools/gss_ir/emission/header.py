@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .encode_api import schema_has_sentinels, sentinel_encode_needs_value
 from .enumerations import _c_enumerations
 from .model import _Characteristic, _Member
 from .text import _banner, _doxygen_comment, _guard
@@ -127,10 +128,7 @@ def _c_header(item: _Characteristic, command: str) -> str:
     encode_comment = f"""/**
  * @brief Encode {display_name} {subject} data.
  *
- * @param[in] status @ref BTSIG_OK to encode the typed value, or a sentinel status declared by the schema.
- * @param[in] value Typed value to encode. May be NULL only when status is a declared sentinel
- * and every field declares that meaning. Mixed members keep known values and put the schema
- * special in each unknown field.
+ * @param[in] value Value to encode.
  * @param[out] out Buffer receiving {api_subject.lower()}.
  * @param[in] out_size Buffer capacity in bytes.
  * @param[out] written Number of bytes written on success.
@@ -139,6 +137,31 @@ def _c_header(item: _Characteristic, command: str) -> str:
  *
  * @warning Discard the output on failure; it may be incomplete.
  */"""
+    sentinel_encode = f"{prefix}encode_sentinel_{item.name}"
+    sentinel_needs_value = sentinel_encode_needs_value(item)
+    sentinel_value_param = " * @param[in] value Value to encode.\n" if sentinel_needs_value else ""
+    sentinel_comment = f"""/**
+ * @brief Encode a declared sentinel for {display_name} {subject} data.
+ *
+ * @param[in] status Sentinel status declared by the schema.
+{sentinel_value_param} * @param[out] out Buffer receiving {api_subject.lower()}.
+ * @param[in] out_size Buffer capacity in bytes.
+ * @param[out] written Number of bytes written on success.
+ *
+ * @return @ref btsig_error with status @ref BTSIG_OK on success.
+ *
+ * @warning Discard the output on failure; it may be incomplete.
+ */"""
+    sentinel_args = (
+        f"    btsig_status status, const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written"
+        if sentinel_needs_value
+        else "    btsig_status status, uint8_t* out, size_t out_size, size_t* written"
+    )
+    sentinel_declaration = (
+        f"{sentinel_comment}\nbtsig_error {sentinel_encode}(\n{sentinel_args});\n\n"
+        if schema_has_sentinels(item)
+        else ""
+    )
     descriptor_declaration = ""
     if advertising:
         descriptor_declaration = (
@@ -175,7 +198,8 @@ def _c_header(item: _Characteristic, command: str) -> str:
         f"{descriptor_declaration}"
         f"{encode_comment}\n"
         f"btsig_error {encode}(\n"
-        f"    btsig_status status, const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
+        f"    const {item.c_struct}* value, uint8_t* out, size_t out_size, size_t* written);\n\n"
+        f"{sentinel_declaration}"
         "#ifdef __cplusplus\n"
         "}\n"
         "#endif\n\n"

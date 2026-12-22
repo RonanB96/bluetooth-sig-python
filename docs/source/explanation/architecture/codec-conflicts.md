@@ -115,9 +115,12 @@ is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
   including compound values.
 - **Current behaviour:** Single-field sentinel decode returns the matching status and leaves the
   value unchanged. Compound decode stores each field schema value, including a declared special,
-  and still returns the sentinel status. Encode accepts that status. `value` may be `NULL` only
-  when every field declares the same meaning. Mixed members keep known values and put the schema
-  special in each unknown field.
+  and still returns the sentinel status. Sentinel encode accepts that status and writes the YAML
+  sentinel from the generated table. `value` may be `NULL` only when every field declares the same
+  meaning. Mixed members keep known values and put the schema special in each unknown field. A
+  compound schema whose other fields stay measurements still takes the typed value on sentinel
+  encode. Compound schemas that share one meaning still encode mixed unknown/known fields on the
+  measurement path, for example Temperature Range unknown minimum with a known maximum.
 - **Source:** [ADR-013](decisions.md) specifies sentinel-as-error behaviour. The YAML defines
   the special values, including an unknown year in Date of Birth.
 - **Resolution evidence:** Date of Birth unknown year with a known day, and Temperature Range

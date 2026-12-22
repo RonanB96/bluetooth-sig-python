@@ -39,27 +39,26 @@ relevant consumed spans.
 ```c
 size_t written = 0;
 btsig_error error = btsig_encode_temperature(
-    BTSIG_OK,
     &value,
     output,
     output_size,
     &written);
 ```
 
-Pass `BTSIG_OK` to encode the typed measurement. Pass a sentinel status that the schema declares,
-such as `BTSIG_NOT_KNOWN` or `BTSIG_OR_GREATER`, to write that sentinel.
-
-`value` may be `NULL` only when that status is declared and every field declares the same meaning.
-A mixed compound keeps known members and puts the schema special in each unknown field, for
-example Date of Birth year `0` with day `15`.
-
-A status the schema does not declare fails. Discard the output on failure. `written` is meaningful
-only after success.
+Normal encode writes the typed measurement. A schema that declares a sentinel also provides
+`btsig_encode_sentinel_<name>`. Pass a declared status such as `BTSIG_NOT_KNOWN` or
+`BTSIG_OR_GREATER` to write that sentinel. Temperature sentinel encode does not take a value.
+A compound schema whose other fields stay measurements takes the typed value as well. A mixed
+compound keeps known members and puts the schema special in each unknown field, for example Date
+of Birth year `0` with day `15`. A status the schema does not declare fails with
+`BTSIG_INVALID_ARGUMENT`.
+Discard the output on failure. `written` is meaningful only after success.
 
 ## Descriptor API
 
-Generated functions call `btsig_codec_decode` and `btsig_codec_encode`. Use the descriptor API only
-when code must operate generically; the generated functions provide the type-checked boundary.
+Generated functions call `btsig_codec_decode`, `btsig_codec_encode`, and, when the schema declares
+a sentinel, `btsig_codec_encode_sentinel`. Use the descriptor API only when code must operate
+generically; the generated functions provide the type-checked boundary.
 
 ## UUID dispatch
 
