@@ -162,6 +162,59 @@ is `.tmp/sig-specs/txt/core-specification-6-3_spec.txt`, lines 7550-7551.
 - **Resolution evidence:** An erratum or later adopted text that assigns bit 5 or corrects the
   prose range, plus matching encode and decode vectors.
 
+### KC-012: Track Position and Track Duration resolution
+
+- **Status:** Unresolved source gap; integer raw values retained.
+- **Affected:** Track Position and Track Duration.
+- **Current behaviour:** Both codecs store and round-trip the signed 32-bit integer. No `M`/`d`/`b`
+  transform is applied, so a raw value of 100 is the integer 100, not 1.00 second.
+- **Sources:** Media Control Service 1.0.1 Sections 3.6 and 3.7 state 0.01-second resolution
+  (`.tmp/sig-specs/txt/media-control-service-1-0-1_spec.txt`, lines 620 and 641). The authored
+  supplement YAML repeats that sentence and declares `sint32` without represented-value factors.
+- **Resolution evidence:** An authored transform matching the stated resolution, plus encode and
+  decode vectors that distinguish raw ticks from seconds.
+
+### KC-013: Glucose Measurement flag-dependent units
+
+- **Status:** Unresolved; the characteristic stays unsupported.
+- **Affected:** Glucose Measurement, Glucose Measurement Context and Enhanced Intermediate Cuff
+  Pressure.
+- **Current behaviour:** Normalisation reports `unit reference names more than one unit` and emits
+  no codec.
+- **Sources:** [Glucose Measurement YAML](../../../../bluetooth_sig/gss/org.bluetooth.characteristic.glucose_measurement.yaml)
+  names `org.bluetooth.unit.mass_density.kilogram_per_liter` when Flags bit 2 is 0 and
+  `org.bluetooth.unit.mass_density.mole_per_litre` when that bit is 1. Glucose Measurement Context
+  Medication names `org.bluetooth.unit.mass.kilogram` or `org.bluetooth.unit.volume.litre`
+  depending on Flags bit 5. Enhanced Intermediate Cuff Pressure names millimetre of mercury and
+  pascal on one field. Assigned Numbers list neither glucose mass-density identifier. The codec
+  does not pick one unit.
+- **Resolution evidence:** A recorded unit for each Flags value, assigned-number entries for any
+  missing identifiers, and vectors for both Flags settings.
+
+### KC-014: Gated packed sub-byte fields
+
+- **Status:** Codec gap; Glucose Measurement Context stays unsupported.
+- **Affected:** Glucose Measurement Context Tester-Health, and Glucose Measurement
+  Type-Sample Location if units were resolved first.
+- **Current behaviour:** Nested `uint4` members that are optional fail with
+  `a sub-byte field cannot be gated`. Packed optional octets are not emitted.
+- **Sources:** Glucose Service YAML nested Type-Sample Location and Tester-Health tables.
+  CGM Feature Type-Sample Location is always present and is supported.
+- **Resolution evidence:** A codec path that can omit a packed nibble group when the leading
+  flags bit is clear, with encode and decode vectors for both presence states.
+
+### KC-015: Nested table names after parenthetical stripping
+
+- **Status:** Unresolved name collision; the characteristics stay unsupported.
+- **Affected:** Enhanced Blood Pressure Measurement and Fitness Machine Control Point.
+- **Current behaviour:** Nested tables whose names differ only by a parenthetical suffix collapse
+  to one identifier and fail as a duplicate nested structure.
+- **Sources:** Enhanced Blood Pressure YAML tables `Blood Pressure Measurement Compound Value
+  (mmHg)` and `(kPa)`. Fitness Machine Control Point supplement tables `Targeted Time Array
+  (Two Heart Rate Zones)` and the three- and five-zone variants.
+- **Resolution evidence:** Distinct IR member names that keep the parenthetical discriminator,
+  without guessing a unit or zone count.
+
 ## Verification gaps
 
 The assessment has no matching characteristic definitions in the retained GATT Specification

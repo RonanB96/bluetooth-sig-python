@@ -67,6 +67,17 @@ class GssValueTable:
 
 
 @dataclass(frozen=True, kw_only=True)
+class GssNestedStructure:
+    """One field table whose values are inner structure entries."""
+
+    name: str
+    fields: tuple[GssField, ...]
+    size_in_bits: bool = False
+    value_tables: tuple[GssValueTable, ...] = ()
+    defined_names: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
 class GssStructure:
     """Identifier, name, description, and ordered structure fields."""
 
@@ -78,6 +89,7 @@ class GssStructure:
     value_tables: tuple[GssValueTable, ...] = ()
     # Every name under ``fields``, including definitions that carry prose and no values.
     defined_names: tuple[str, ...] = ()
+    nested_structures: tuple[GssNestedStructure, ...] = ()
 
 
 def _require_text(value: object, location: str) -> str:
@@ -102,14 +114,73 @@ def _raw_token(value: object, location: str) -> str:
     return str(value).strip()
 
 
+def _entry_description(item: dict[str, object], location: str) -> str:
+    description = item.get("description", "")
+    if description is None:
+        description = ""
+    if not isinstance(description, str):
+        raise GssSourceError(f"{location} description must be text")
+    return description.strip()
+
+
+def _named_entries(values: list[object], *, location_prefix: str) -> tuple[GssNamedValue, ...]:
+    named: list[GssNamedValue] = []
+    for value_index, item in enumerate(values):
+        location = f"{location_prefix} {value_index}"
+        if not isinstance(item, dict):
+            raise GssSourceError(f"{location} must be a mapping")
+        has_bit = "bit" in item
+        has_value = "value" in item
+        if has_bit and has_value:
+            raise GssSourceError(f"{location} has both bit and value")
+        if not has_bit and not has_value:
+            continue
+        kind = "bit" if has_bit else "value"
+        named.append(
+            GssNamedValue(
+                kind=kind,
+                raw=_raw_token(item["bit"] if has_bit else item["value"], location),
+                description=_entry_description(item, location),
+            )
+        )
+    return tuple(named)
+
+
+def _nested_fields(values: list[object], *, size_in_bits: bool, location_prefix: str) -> tuple[GssField, ...]:
+    fields: list[GssField] = []
+    for index, item in enumerate(values):
+        location = f"{location_prefix} {index}"
+        if not isinstance(item, dict):
+            raise GssSourceError(f"{location} must be a mapping")
+        type_value = item.get("data_type", item.get("type"))
+        fields.append(
+            GssField(
+                field=_require_text(item.get("field"), f"{location} field"),
+                type_text=_require_text(type_value, f"{location} type"),
+                size=_raw_size(item.get("size")),
+                size_in_bits=size_in_bits,
+                description=_entry_description(item, location),
+            )
+        )
+    return tuple(fields)
+
+
+def _values_are_nested(values: list[object]) -> bool:
+    return any(isinstance(item, dict) and "field" in item for item in values)
+
+
+def _read_table_list(body: dict[str, object], key: str) -> list[object]:
+    raw = body.get(key)
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise GssSourceError(f"{key} must be a list")
+    return raw
+
+
 def _read_value_tables(body: dict[str, object]) -> tuple[GssValueTable, ...]:
-    raw_fields = body.get("fields")
-    if raw_fields is None:
-        return ()
-    if not isinstance(raw_fields, list):
-        raise GssSourceError("fields must be a list")
     tables: list[GssValueTable] = []
-    for index, entry in enumerate(raw_fields):
+    for index, entry in enumerate(_read_table_list(body, "fields")):
         if not isinstance(entry, dict):
             raise GssSourceError(f"fields entry {index} must be a mapping")
         values = entry.get("values")
@@ -117,47 +188,89 @@ def _read_value_tables(body: dict[str, object]) -> tuple[GssValueTable, ...]:
             continue
         if not isinstance(values, list):
             raise GssSourceError(f"fields entry {index} values must be a list")
-        named: list[GssNamedValue] = []
-        for value_index, item in enumerate(values):
-            location = f"fields entry {index} value {value_index}"
-            if not isinstance(item, dict):
-                raise GssSourceError(f"{location} must be a mapping")
-            has_bit = "bit" in item
-            has_value = "value" in item
-            if has_bit and has_value:
-                raise GssSourceError(f"{location} has both bit and value")
-            if not has_bit and not has_value:
-                continue
-            kind = "bit" if has_bit else "value"
-            description = item.get("description", "")
-            if description is None:
-                description = ""
-            if not isinstance(description, str):
-                raise GssSourceError(f"{location} description must be text")
-            named.append(
-                GssNamedValue(
-                    kind=kind,
-                    raw=_raw_token(item["bit"] if has_bit else item["value"], location),
-                    description=description.strip(),
-                )
-            )
+        if _values_are_nested(values):
+            continue
+        named = _named_entries(values, location_prefix=f"fields entry {index} value")
         if named:
             tables.append(
                 GssValueTable(
                     name=_require_text(entry.get("name"), f"fields entry {index} name"),
-                    entries=tuple(named),
+                    entries=named,
                 )
             )
     return tuple(tables)
 
 
+def _read_named_tables(entries: list[object], *, location_prefix: str) -> tuple[GssValueTable, ...]:
+    tables: list[GssValueTable] = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise GssSourceError(f"{location_prefix} {index} must be a mapping")
+        values = entry.get("values")
+        if values is None:
+            continue
+        if not isinstance(values, list):
+            raise GssSourceError(f"{location_prefix} {index} values must be a list")
+        if _values_are_nested(values):
+            continue
+        named = _named_entries(values, location_prefix=f"{location_prefix} {index} value")
+        if named:
+            tables.append(
+                GssValueTable(
+                    name=_require_text(entry.get("name"), f"{location_prefix} {index} name"),
+                    entries=named,
+                )
+            )
+    return tuple(tables)
+
+
+def _subfield_entries(entry: dict[str, object]) -> list[object]:
+    raw = entry.get("subfields")
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise GssSourceError("subfields must be a list")
+    return raw
+
+
+def _read_nested_structures(body: dict[str, object]) -> tuple[GssNestedStructure, ...]:
+    nested: list[GssNestedStructure] = []
+    for index, entry in enumerate(_read_table_list(body, "fields")):
+        if not isinstance(entry, dict):
+            raise GssSourceError(f"fields entry {index} must be a mapping")
+        values = entry.get("values")
+        if not isinstance(values, list) or not _values_are_nested(values):
+            continue
+        size_in_bits = entry.get("size_in_bits") is True
+        subfields = _subfield_entries(entry)
+        nested.append(
+            GssNestedStructure(
+                name=_require_text(entry.get("name"), f"fields entry {index} name"),
+                fields=_nested_fields(values, size_in_bits=size_in_bits, location_prefix=f"fields entry {index} value"),
+                size_in_bits=size_in_bits,
+                value_tables=_read_named_tables(subfields, location_prefix=f"fields entry {index} subfield"),
+                defined_names=tuple(
+                    item["name"].strip()
+                    for item in subfields
+                    if isinstance(item, dict) and isinstance(item.get("name"), str)
+                ),
+            )
+        )
+    return tuple(nested)
+
+
 def _read_defined_names(body: dict[str, object]) -> tuple[str, ...]:
-    raw_fields = body.get("fields")
-    if not isinstance(raw_fields, list):
-        return ()
-    return tuple(
-        entry["name"].strip() for entry in raw_fields if isinstance(entry, dict) and isinstance(entry.get("name"), str)
-    )
+    names: list[str] = []
+    for entry in _read_table_list(body, "fields"):
+        if isinstance(entry, dict) and isinstance(entry.get("name"), str):
+            names.append(entry["name"].strip())
+        if isinstance(entry, dict):
+            names.extend(
+                item["name"].strip()
+                for item in _subfield_entries(entry)
+                if isinstance(item, dict) and isinstance(item.get("name"), str)
+            )
+    return tuple(names)
 
 
 def _read_field(value: object, index: int, *, size_in_bits: bool) -> GssField:
@@ -204,4 +317,5 @@ def read_structure(body: dict[str, object], source_path: str) -> GssStructure:
         source_path=source_path,
         value_tables=_read_value_tables(body),
         defined_names=_read_defined_names(body),
+        nested_structures=_read_nested_structures(body),
     )

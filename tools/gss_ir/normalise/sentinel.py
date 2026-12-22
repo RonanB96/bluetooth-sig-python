@@ -57,11 +57,13 @@ def _meaning(text: str) -> SentinelMeaning | None:
         return None
     if "not configured" in lowered:
         return SentinelMeaning.NOT_CONFIGURED
-    if "not known" in lowered or lowered == "unknown":
+    if "not yet set" in lowered or "no specific value is requested" in lowered:
+        return SentinelMeaning.NOT_CONFIGURED
+    if "not known" in lowered or lowered == "unknown" or "is unknown" in lowered:
         return SentinelMeaning.NOT_KNOWN
     if "not valid" in lowered or lowered == "invalid":
         return SentinelMeaning.NOT_VALID
-    if "not available" in lowered:
+    if "not available" in lowered or lowered == "unavailable":
         return SentinelMeaning.NOT_AVAILABLE
     return None
 

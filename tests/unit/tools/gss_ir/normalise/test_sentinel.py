@@ -88,6 +88,24 @@ def test_or_greater_rejects_a_looser_phrase() -> None:
     assert result.rule == "sentinel"
 
 
+def test_unavailable_and_unset_sentinels_use_library_statuses() -> None:
+    unavailable = parse_sentinels('A value of 0xFFFFFFFF represents "UNAVAILABLE".', WireType.SINT32)
+    unset = parse_sentinels('A value of 0x0000 represents "value is not yet set".', WireType.UINT16)
+    requested = parse_sentinels(
+        'A value of 0xFFFF represents "no specific value is requested".',
+        WireType.UINT16,
+    )
+
+    assert not isinstance(unavailable, Unsupported)
+    assert unavailable[0].raw_value == -1
+    assert unavailable[0].meaning is SentinelMeaning.NOT_AVAILABLE
+    assert not isinstance(unset, Unsupported)
+    assert unset[0].meaning is SentinelMeaning.NOT_CONFIGURED
+    assert not isinstance(requested, Unsupported)
+    assert requested[0].raw_value == 0xFFFF
+    assert requested[0].meaning is SentinelMeaning.NOT_CONFIGURED
+
+
 def test_not_configured_keeps_the_wire_pattern() -> None:
     latitude = parse_sentinels(
         'A value of 0x80000000 represents "Latitude characteristic is not configured".',

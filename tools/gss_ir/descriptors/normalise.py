@@ -61,6 +61,7 @@ def normalise_descriptors(root: Path) -> tuple[GattDescriptorSchema, ...]:
             stack=frozenset({row.identifier}),
             identifier=row.identifier,
             defined=_defined(row.structure.defined_names),
+            nested=row.structure.nested_structures,
         )
         if isinstance(fields, Unsupported):
             raise GssSourceError(fields.detail)

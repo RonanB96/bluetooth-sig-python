@@ -15,6 +15,11 @@ _RULE = "prohibited"
 _KNOWN = (
     re.compile(r"All other values are prohibited\.?", re.IGNORECASE),
     re.compile(r"All other values are reserved for future use\.?", re.IGNORECASE),
+    re.compile(r"All other values:\s*Reserved for Future Use\.?", re.IGNORECASE),
+    re.compile(
+        r"(?:0x[0-9A-Fa-f]+|\d+)\s*[\u2013\u2014-]\s*(?:0x[0-9A-Fa-f]+|\d+)\s*:\s*Reserved for Future Use\.?",
+        re.IGNORECASE,
+    ),
     re.compile(
         r"All not already defined Hamming code values within 0x00 and 0xFF are reserved for future use\.?",
         re.IGNORECASE,

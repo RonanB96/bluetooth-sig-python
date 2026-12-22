@@ -64,6 +64,23 @@ def test_exact_assigned_spelling_is_not_rewritten() -> None:
     assert rate == UnitRef(identifier=milliliter, uuid=0x27B7)
 
 
+def test_two_unit_identifiers_stay_unsupported() -> None:
+    units = {
+        "org.bluetooth.unit.mass.kilogram": 0x2702,
+        "org.bluetooth.unit.volume.litre": 0x2714,
+    }
+    result = parse_unit(
+        "If bit 5 of Flags field is set to 0,\n"
+        "Unit: org.bluetooth.unit.mass.kilogram\n"
+        "If bit 5 of Flags field is set to 1,\n"
+        "Unit: org.bluetooth.unit.volume.litre",
+        units,
+    )
+
+    assert isinstance(result, Unsupported)
+    assert result.detail == "unit reference names more than one unit"
+
+
 def test_category_mismatch_stays_unknown() -> None:
     units = {"org.bluetooth.unit.frequency.hertz": 0x2722}
     result = parse_unit("Unit: org.bluetooth.unit.hertz", units)

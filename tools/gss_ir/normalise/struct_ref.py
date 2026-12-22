@@ -40,6 +40,33 @@ def parse_struct_reference(description: str) -> str | Unsupported:
     return identifiers[0]
 
 
+def parse_nested_struct_reference(description: str, identifier: str) -> str | None:
+    """Return the same-document field-table slug a ``struct`` cites, if any.
+
+    A nested structure is a ``/field/`` link on this characteristic. A link to
+    another document, or more than one field table, is not a nested layout.
+
+    Args:
+        description: Raw description of a ``struct`` field.
+        identifier: Characteristic that owns the field table.
+
+    Returns:
+        The field-table slug, or ``None`` when the description does not name one
+        same-document field table.
+    """
+    slugs: list[str] = []
+    for target in autoref_targets(description):
+        if target.kind is not AutorefKind.FIELD or target.identifier != identifier:
+            continue
+        _owner, _separator, slug = target.raw.partition("/field/")
+        if slug:
+            slugs.append(slug)
+    unique = list(dict.fromkeys(slugs))
+    if len(unique) != 1:
+        return None
+    return unique[0]
+
+
 def copied_field_name(field_label: str, referenced_identifier: str) -> str | Unsupported:
     """Name the copied scalar under the referring field.
 

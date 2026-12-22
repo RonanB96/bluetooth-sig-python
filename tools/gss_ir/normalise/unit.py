@@ -62,8 +62,9 @@ def parse_unit(description: str, units: Mapping[str, int]) -> UnitRef | Unsuppor
         unsupported result when the identifier has no assigned number.
     """
     normalised = re.sub(r"org\.bluetooth\.unit\.\s*", "org.bluetooth.unit.", description)
-    match = _UNIT.search(normalised)
-    if match is None:
+    identifiers = list(dict.fromkeys(f"{UNIT_PREFIX}{token.rstrip('.')}" for token in _UNIT.findall(normalised)))
+    if not identifiers:
         return None
-    identifier = f"{UNIT_PREFIX}{match.group(1).rstrip('.')}"
-    return _lookup_unit(identifier, units)
+    if len(identifiers) != 1:
+        return Unsupported(rule=_RULE, detail="unit reference names more than one unit")
+    return _lookup_unit(identifiers[0], units)
