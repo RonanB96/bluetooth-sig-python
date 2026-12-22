@@ -1,0 +1,23 @@
+# Source: Core Specification 6.3, Volume 3, Part G, Section 3.3.3.3, Tables 3.10 and 3.11.
+descriptor:
+  identifier: org.bluetooth.descriptor.gatt.client_characteristic_configuration
+  name: Client Characteristic Configuration
+  uuid: 0x2902
+  description: |-
+    Two-octet bit field that configures notifications and indications for one client.
+  structure:
+    - field: Characteristic Configuration Bits
+      type: boolean[16]
+      size: "2"
+      description: |-
+        When a bit is set, that action is enabled. The default value is 0x0000.
+  fields:
+    - name: Characteristic Configuration Bits
+      description: Client Characteristic Configuration bits.
+      values:
+        - bit: "0"
+          description: Notification
+        - bit: "1"
+          description: Indication
+        - bit: "2-15"
+          description: RFU

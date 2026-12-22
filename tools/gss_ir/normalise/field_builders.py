@@ -18,14 +18,47 @@ from .subbyte import parse_subbyte_size, subbyte_domain
 from .transform import parse_transform
 from .unit import parse_unit
 from .utf8 import Utf8Type, parse_utf8_size
+from .value_names import _reserved
 from .value_range import parse_range
 from .wire_type import implicit_raw_domain, integer_domain, parse_wire_type
+
+
+def _field_rfu(description: str) -> bool:
+    return bool(description.strip()) and _reserved(description)
 
 
 def _factors(transform: Transform | None) -> tuple[int, int, int]:
     if transform is None:
         return (1, 0, 0)
     return (transform.coefficient, transform.decimal_exponent, transform.binary_exponent)
+
+
+_ATTACHED_SIZES = frozenset(
+    {
+        "n",
+        "0 to n",
+        "same as characteristic it is attached to",
+    }
+)
+
+
+def _attached_field(raw: GssField) -> ScalarField | Unsupported | None:
+    """Build a field whose format is the attached characteristic's single scalar."""
+    wire = parse_wire_type(raw.type_text)
+    if isinstance(wire, Unsupported) or wire is not WireType.ATTACHED_CHARACTERISTIC:
+        return None
+    name = parse_field_name(raw.field)
+    if isinstance(name, Unsupported):
+        return name
+    if raw.size.strip().casefold() not in _ATTACHED_SIZES:
+        return Unsupported(rule="fixed_size", detail=f"size {raw.size!r} is not an attached-characteristic size")
+    return ScalarField(
+        name=name,
+        wire_type=WireType.ATTACHED_CHARACTERISTIC,
+        minimum=0,
+        maximum=0,
+        description=raw.description,
+    )
 
 
 def _uuid_field(raw: GssField) -> ScalarField | Unsupported:
@@ -110,6 +143,7 @@ def _subbyte_field(raw: GssField, wire: WireType, units: dict[str, int]) -> Scal
         decimal_exponent=decimal_exponent,
         binary_exponent=binary_exponent,
     )
+    rfu = _field_rfu(raw.description)
     if isinstance(endpoints, Unsupported) and endpoints.detail == "range is absent":
         endpoints = (
             (0, 0)
@@ -134,6 +168,7 @@ def _subbyte_field(raw: GssField, wire: WireType, units: dict[str, int]) -> Scal
         transform=transform,
         unit=unit,
         sentinels=sentinels,
+        rfu=rfu,
     )
 
 
@@ -194,4 +229,5 @@ def _scalar(
         transform=transform,
         unit=unit,
         sentinels=sentinels,
+        rfu=_field_rfu(raw.description),
     )

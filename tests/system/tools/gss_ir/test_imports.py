@@ -19,12 +19,19 @@ _SERVICE_DATA = (
     "tools.gss_ir.normalise",
     "tools.gss_ir.service_data",
 )
+_DESCRIPTORS = (
+    "tools.gss_ir.v1",
+    "tools.gss_ir.sources",
+    "tools.gss_ir.normalise",
+    "tools.gss_ir.descriptors",
+)
 _GENERATOR = (
     "tools.gss_ir",
     "tools.gss_ir.v1",
     "tools.gss_ir.normalise",
     "tools.gss_ir.sources",
     "tools.gss_ir.service_data",
+    "tools.gss_ir.descriptors",
 )
 _EMITTER = (
     "tools.gss_ir",
@@ -39,6 +46,7 @@ _ROLE_PREFIXES = {
     "assigned_numbers": _ASSIGNED_NUMBERS,
     "service_membership": _SERVICE_MEMBERSHIP,
     "service_data": _SERVICE_DATA,
+    "descriptors": _DESCRIPTORS,
     "generator": _GENERATOR,
     "emitter": _EMITTER,
     "kconfig": _KCONFIG,
@@ -49,6 +57,7 @@ _ROLE_EXTERNAL = {
     "assigned_numbers": ("msgspec",),
     "service_membership": ("msgspec",),
     "service_data": ("msgspec",),
+    "descriptors": ("msgspec",),
 }
 
 
@@ -69,6 +78,7 @@ def _role(path: Path) -> str:
         ("tools/gss_ir/assigned_numbers/", "assigned_numbers"),
         ("tools/gss_ir/service_membership/", "service_membership"),
         ("tools/gss_ir/service_data/", "service_data"),
+        ("tools/gss_ir/descriptors/", "descriptors"),
         ("tools/gss_ir/emission/", "emitter"),
         ("tools/kconfig/", "kconfig"),
     )

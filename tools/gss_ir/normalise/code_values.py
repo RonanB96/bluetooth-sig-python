@@ -5,7 +5,7 @@ from __future__ import annotations
 from itertools import pairwise
 
 from tools.gss_ir.sources.gss import GssNamedValue, GssValueTable
-from tools.gss_ir.v1 import SUBBYTE_WIDTHS, Enumerator, ScalarField, ValueSet, WireType
+from tools.gss_ir.v1 import SUBBYTE_WIDTHS, Enumerator, ScalarField, ValueSet, WireType, with_range, with_rfu
 
 from .result import Unsupported
 from .value_names import _RULE, _bit_bounds, _identifier, _integer, _label, _reserved, _smallest_unsigned, _wire_bits
@@ -187,7 +187,13 @@ def _apply_codes(
         if built is not None:
             enumerators.append(built)
     if not enumerators:
-        return field
+        if not flags:
+            return field
+        reserved_runs = _reserved_fields(field, table, width)
+        if isinstance(reserved_runs, Unsupported):
+            return reserved_runs
+        # No named bits: the flags word is entirely RFU, so encode may only send zero.
+        return with_rfu(with_range(field, 0, 0))
     named = ScalarField(
         name=field.name,
         wire_type=field.wire_type,
@@ -205,6 +211,7 @@ def _apply_codes(
         bit_width=field.bit_width,
         presence=field.presence,
         array=field.array,
+        rfu=field.rfu,
     )
     return _attach_reserved(named, field, table, width, flags=flags)
 
@@ -217,8 +224,9 @@ def apply_code_values(field: ScalarField, table: GssValueTable) -> ScalarField |
         table: Raw discrete codes or single-bit flags for that field.
 
     Returns:
-        A named field, a tuple including reserved runs, the unchanged field for
-        a table with no closed code set, or an unsupported result.
+        A named field, a tuple including reserved runs, a flags field constrained
+        to zero when the bit table has no named bits, the unchanged field for a
+        table with no closed code set, or an unsupported result.
     """
     width = _named_value_width(field, table)
     if isinstance(width, Unsupported):

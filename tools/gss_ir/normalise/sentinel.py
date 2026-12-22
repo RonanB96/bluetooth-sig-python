@@ -61,6 +61,8 @@ def _meaning(text: str) -> SentinelMeaning | None:
         return SentinelMeaning.NOT_KNOWN
     if "not valid" in lowered or lowered == "invalid":
         return SentinelMeaning.NOT_VALID
+    if "not available" in lowered:
+        return SentinelMeaning.NOT_AVAILABLE
     return None
 
 

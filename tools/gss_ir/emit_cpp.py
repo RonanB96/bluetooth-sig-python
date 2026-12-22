@@ -16,6 +16,7 @@ from tools.gss_ir.emission.assigned_numbers import emit_assigned_numbers
 from tools.gss_ir.emission.characteristic_uuids import emit_characteristic_uuids
 from tools.gss_ir.emission.cmake import _characteristic_cmake
 from tools.gss_ir.emission.descriptor import _translation_unit, concern_data_octets, wire_domain
+from tools.gss_ir.emission.descriptors import emit_descriptors
 from tools.gss_ir.emission.enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
 from tools.gss_ir.emission.formatting import format_c_sources
 from tools.gss_ir.emission.header import _c_header
@@ -32,7 +33,7 @@ __all__ = ["EmitError", "concern_data_octets", "emit_characteristics", "main", "
 _FORMATTED_SUFFIXES = {".c", ".h"}
 # Generated trees owned by emit_advertising, emit_assigned_numbers, and emit_service_membership.
 _SEPARATELY_EMITTED = frozenset(
-    {"ad", "assigned_numbers", "characteristic_uuids", "service_data", "service_membership"}
+    {"ad", "assigned_numbers", "characteristic_uuids", "descriptors", "service_data", "service_membership"}
 )
 
 
@@ -255,6 +256,12 @@ def main(argv: list[str] | None = None) -> int:
         emit_service_membership(root=repo, output_root=repo, command=command)
         emit_service_data(
             documents=_read_kind_documents(repo, DocumentKind.SERVICE_DATA_REMAINDER),
+            root=repo,
+            output_root=repo,
+            command=command,
+        )
+        emit_descriptors(
+            documents=_read_kind_documents(repo, DocumentKind.GATT_DESCRIPTOR),
             root=repo,
             output_root=repo,
             command=command,

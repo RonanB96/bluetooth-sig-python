@@ -1,0 +1,23 @@
+# Source: Environmental Sensing Service 1.0.1, Section 3.1.2.3, Tables 3.12 and 3.13.
+descriptor:
+  identifier: org.bluetooth.descriptor.es_configuration
+  name: Environmental Sensing Configuration
+  uuid: 0x290B
+  description: |-
+    Trigger logic that combines multiple Environmental Sensing Trigger Setting descriptors.
+  structure:
+    - field: Trigger Logic
+      type: uint8
+      size: "1"
+      description: |-
+        Boolean operator used to combine the conditions of multiple trigger settings.
+  fields:
+    - name: Trigger Logic
+      description: Trigger Logic codes.
+      values:
+        - value: "0x00"
+          description: Boolean AND
+        - value: "0x01"
+          description: Boolean OR
+        - value: "0x02-0xFF"
+          description: Reserved for future use

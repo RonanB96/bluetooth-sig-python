@@ -24,7 +24,7 @@ from tools.gss_ir.v1 import (
 
 from .arrays import array_field
 from .autoref import AutorefKind, autoref_targets
-from .field_builders import _fixed_uuid_field, _scalar, _subbyte_field, _utf8_field, _uuid_field
+from .field_builders import _attached_field, _fixed_uuid_field, _scalar, _subbyte_field, _utf8_field, _uuid_field
 from .field_name import parse_field_name
 from .fixed_size import parse_fixed_size, parse_total_size
 from .gatt_uuid import is_gatt_uuid_type
@@ -176,6 +176,9 @@ def _one_field(
     utf8 = parse_utf8_type(raw.type_text)
     if utf8 is not None:
         return _utf8_field(raw, utf8, units)
+    attached = _attached_field(raw)
+    if attached is not None:
+        return attached
     subbyte = parse_subbyte_type(raw.type_text)
     if subbyte is not None:
         return _subbyte_field(raw, subbyte, units)
@@ -291,6 +294,8 @@ def _gated_raw(raw: GssField, leader_name: str, position: int) -> tuple[GssField
     width = optional_size(raw.size)
     if width is None:
         return Unsupported(rule="presence", detail=f"size {raw.size!r} is not '0 or N' for a gated field")
+    if width == "n":
+        return replace(raw, size="n"), gate
     return replace(raw, size=width), gate
 
 

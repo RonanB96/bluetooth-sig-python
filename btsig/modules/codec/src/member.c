@@ -1,3 +1,4 @@
+#include "btsig/types/scalar.h"
 #include "btsig/types/uint128.h"
 #include "btsig/types/utf8_text.h"
 #include "btsig/types/uuid.h"
@@ -31,6 +32,8 @@ static size_t member_size(btsig_value_kind kind) {
         return sizeof(btsig_uuid);
     case BTSIG_VALUE_UINT128:
         return BTSIG_UINT128_OCTETS;
+    case BTSIG_VALUE_SCALAR:
+        return sizeof(btsig_scalar_value);
     }
     return 0;
 }
@@ -51,6 +54,8 @@ static size_t member_alignment(btsig_value_kind kind) {
         return _Alignof(uint64_t);
     case BTSIG_VALUE_DOUBLE:
         return _Alignof(double);
+    case BTSIG_VALUE_SCALAR:
+        return _Alignof(btsig_scalar_value);
     case BTSIG_VALUE_UTF8:
     case BTSIG_VALUE_UUID:
         return 0;
@@ -96,14 +101,14 @@ bool codec_member_storable(const btsig_field_descriptor* field) {
     case BTSIG_VALUE_UUID:
         return false;
     case BTSIG_VALUE_UINT128:
+    case BTSIG_VALUE_SCALAR:
         return true;
     }
     return false;
 }
 
-bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int64_t raw) {
-    uint8_t* address = base + field->member.offset;
-    switch (field->member.kind) {
+static bool store_typed(uint8_t* address, btsig_value_kind kind, const btsig_field_descriptor* field, int64_t raw) {
+    switch (kind) {
     case BTSIG_VALUE_UINT8: {
         const uint8_t stored = (uint8_t)raw;
         memcpy(address, &stored, sizeof stored);
@@ -147,9 +152,25 @@ bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int6
     case BTSIG_VALUE_UTF8:
     case BTSIG_VALUE_UUID:
     case BTSIG_VALUE_UINT128:
+    case BTSIG_VALUE_SCALAR:
         return false;
     }
     return false;
+}
+
+bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int64_t raw) {
+    uint8_t* address = base + field->member.offset;
+    if (field->member.kind != BTSIG_VALUE_SCALAR) {
+        return store_typed(address, field->member.kind, field, raw);
+    }
+    btsig_scalar_value stored = {.kind = field->scalar_kind};
+    uint8_t payload[sizeof stored.as] = {0};
+    if (!store_typed(payload, field->scalar_kind, field, raw)) {
+        return false;
+    }
+    memcpy(&stored.as, payload, sizeof stored.as);
+    memcpy(address, &stored, sizeof stored);
+    return true;
 }
 
 btsig_error codec_store_uint128(uint8_t* base, const btsig_field_descriptor* field, const btsig_uint128 value) {
@@ -220,7 +241,23 @@ btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, in
     case BTSIG_VALUE_UTF8:
     case BTSIG_VALUE_UUID:
     case BTSIG_VALUE_UINT128:
+    case BTSIG_VALUE_SCALAR:
         break;
     }
     return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
+}
+
+btsig_error codec_load_scalar(const uint8_t* base, const btsig_field_descriptor* field, int64_t* raw) {
+    btsig_scalar_value stored = {0};
+    if (base == NULL || raw == NULL || field->member.kind != BTSIG_VALUE_SCALAR) {
+        return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
+    }
+    memcpy(&stored, base + field->member.offset, sizeof stored);
+    if (stored.kind != field->scalar_kind) {
+        return codec_make_error(BTSIG_OUT_OF_RANGE, NULL, (btsig_bytes){0});
+    }
+    if (stored.kind == BTSIG_VALUE_DOUBLE) {
+        return codec_raw_from_scaled(stored.as.real, field, raw);
+    }
+    return codec_load_integer((const uint8_t*)&stored.as, stored.kind, raw);
 }

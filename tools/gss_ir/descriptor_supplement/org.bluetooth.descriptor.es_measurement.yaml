@@ -1,0 +1,148 @@
+# Source: Environmental Sensing Service 1.0.1, Section 3.1.2.1, Tables 3.3 to 3.9.
+descriptor:
+  identifier: org.bluetooth.descriptor.es_measurement
+  name: Environmental Sensing Measurement
+  uuid: 0x290C
+  description: |-
+    Additional measurement information for the associated Environmental Sensing characteristic.
+  structure:
+    - field: Flags
+      type: boolean[16]
+      size: "2"
+      description: |-
+        Bit field included to support future extensions. All bits shall be set to 0.
+    - field: Sampling Function
+      type: uint8
+      size: "1"
+      description: |-
+        Averaging operation or type of sampling function applying to the characteristic value.
+    - field: Measurement Period
+      type: uint24
+      size: "3"
+      description: |-
+        Base Unit: org.bluetooth.unit.time.second
+        Averaging time span, accumulation time, or measurement period in seconds.
+        0x000000: Not in use.
+        0x000001-0xFFFFFF: Time period in seconds.
+    - field: Update Interval
+      type: uint24
+      size: "3"
+      description: |-
+        Base Unit: org.bluetooth.unit.time.second
+        Interval in seconds between internal updates of the characteristic value.
+        0x000000: Not in use.
+        0x000001-0xFFFFFF: Time period in seconds.
+    - field: Application
+      type: uint8
+      size: "1"
+      description: |-
+        Intended application for which the characteristic is designed to be used.
+    - field: Measurement Uncertainty
+      type: uint8
+      size: "1"
+      description: |-
+        Base Unit: org.bluetooth.unit.percentage
+        Represented values: M = 1, d = 0, b = -1
+        Unit is percentage with a resolution of 0.5 percent.
+        Allowed range is: 0.0 to 127.0
+        A value of 0xFF represents "Information not available".
+  fields:
+    - name: Flags
+      description: Environmental Sensing Measurement flags.
+      values:
+        - bit: "0-15"
+          description: RFU
+    - name: Sampling Function
+      description: Sampling Function codes.
+      values:
+        - value: "0x00"
+          description: Unspecified
+        - value: "0x01"
+          description: Instantaneous
+        - value: "0x02"
+          description: Arithmetic Mean
+        - value: "0x03"
+          description: RMS
+        - value: "0x04"
+          description: Maximum
+        - value: "0x05"
+          description: Minimum
+        - value: "0x06"
+          description: Accumulated
+        - value: "0x07"
+          description: Count
+        - value: "0x08-0xFF"
+          description: Reserved for future use
+    - name: Application
+      description: Application codes.
+      values:
+        - value: "0x00"
+          description: Unspecified
+        - value: "0x01"
+          description: Air
+        - value: "0x02"
+          description: Water
+        - value: "0x03"
+          description: Barometric
+        - value: "0x04"
+          description: Soil
+        - value: "0x05"
+          description: Infrared
+        - value: "0x06"
+          description: Map Database
+        - value: "0x07"
+          description: Barometric Elevation Source
+        - value: "0x08"
+          description: GPS only Elevation Source
+        - value: "0x09"
+          description: GPS and Map database Elevation Source
+        - value: "0x0A"
+          description: Vertical datum Elevation Source
+        - value: "0x0B"
+          description: Onshore
+        - value: "0x0C"
+          description: Onboard vessel or vehicle
+        - value: "0x0D"
+          description: Front
+        - value: "0x0E"
+          description: Back/Rear
+        - value: "0x0F"
+          description: Upper
+        - value: "0x10"
+          description: Lower
+        - value: "0x11"
+          description: Primary
+        - value: "0x12"
+          description: Secondary
+        - value: "0x13"
+          description: Outdoor
+        - value: "0x14"
+          description: Indoor
+        - value: "0x15"
+          description: Top
+        - value: "0x16"
+          description: Bottom
+        - value: "0x17"
+          description: Main
+        - value: "0x18"
+          description: Backup
+        - value: "0x19"
+          description: Auxiliary
+        - value: "0x1A"
+          description: Supplementary
+        - value: "0x1B"
+          description: Inside
+        - value: "0x1C"
+          description: Outside
+        - value: "0x1D"
+          description: Left
+        - value: "0x1E"
+          description: Right
+        - value: "0x1F"
+          description: Internal
+        - value: "0x20"
+          description: External
+        - value: "0x21"
+          description: Solar
+        - value: "0x22-0xFF"
+          description: Reserved for future use

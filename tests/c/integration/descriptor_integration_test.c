@@ -12,7 +12,7 @@ static void test_concern_and_domain_contracts(void** state) {
         MACRO_OCTETS(BTSIG_CONCERN_DATA_SCALE(1, 0, 0)),  MACRO_OCTETS(BTSIG_CONCERN_DATA_UNIT(0)),
         MACRO_OCTETS(BTSIG_CONCERN_DATA_SENTINELS(0, 0)), MACRO_OCTETS(BTSIG_CONCERN_DATA_ALLOWED(0, 0)),
         MACRO_OCTETS(BTSIG_CONCERN_DATA_UTF8(0)),         MACRO_OCTETS(BTSIG_CONCERN_DATA_SLICE(0, 1)),
-        MACRO_OCTETS(BTSIG_CONCERN_DATA_ARRAY(1, 16, 1)),
+        MACRO_OCTETS(BTSIG_CONCERN_DATA_ARRAY(1, 16, 1)), MACRO_OCTETS(BTSIG_CONCERN_DATA_PRESENCE_CODES(0)),
     };
     int64_t minimum = 0;
     int64_t maximum = 0;
@@ -50,7 +50,7 @@ static void test_presence_and_packed_members(void** state) {
     btsig_test_init_descriptor(&descriptor, rows, 2, sizeof value);
     descriptor.tables.concern_data = concerns;
     descriptor.layout.concern_data_size = sizeof concerns;
-    btsig_test_assert_error(codec_measure_wire(&descriptor, &measured), BTSIG_OK);
+    btsig_test_assert_error(codec_measure_wire(&descriptor, NULL, &measured), BTSIG_OK);
     btsig_test_assert_error(
         btsig_codec_decode(&descriptor, (btsig_bytes){wire, sizeof wire}, NULL, value, sizeof value), BTSIG_OK);
     assert_int_equal(value[0], 0);

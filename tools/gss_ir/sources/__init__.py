@@ -11,6 +11,13 @@ from .assigned_number import (
 )
 from .battery_service import battery_service_table_path, read_battery_service_table_3_1_names
 from .characteristic_uuids import read_characteristic_records, read_characteristic_uuids
+from .descriptors import (
+    GattDescriptor,
+    descriptor_directory,
+    iter_descriptor_paths,
+    read_descriptor,
+    read_descriptors,
+)
 from .dp import DeviceProperty, read_device_properties
 from .errors import GssSourceError
 from .gss import STRUCT_TYPE, GssCharacteristic, GssField, GssValueTable, read_characteristic
@@ -37,11 +44,14 @@ __all__ = [
     "GssCharacteristic",
     "GssField",
     "GssSourceError",
+    "GattDescriptor",
     "GssValueTable",
     "PermittedCharacteristics",
     "STRUCT_TYPE",
     "ServiceDataRemainder",
     "battery_service_table_path",
+    "descriptor_directory",
+    "iter_descriptor_paths",
     "iter_permitted_characteristics_paths",
     "iter_service_data_remainder_paths",
     "read_ad_type",
@@ -50,6 +60,8 @@ __all__ = [
     "read_assigned_entries",
     "read_battery_service_table_3_1_names",
     "read_characteristic",
+    "read_descriptor",
+    "read_descriptors",
     "read_characteristic_records",
     "read_characteristic_uuids",
     "read_company_identifiers",

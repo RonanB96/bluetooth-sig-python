@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 #include "internal.h"
 
 FieldRefs codec_field_refs(const btsig_characteristic_descriptor* descriptor, const btsig_field_descriptor* field) {
@@ -53,12 +55,15 @@ btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning) {
     if (meaning == BTSIG_SENTINEL_OR_GREATER) {
         return BTSIG_OR_GREATER;
     }
+    if (meaning == BTSIG_SENTINEL_NOT_AVAILABLE) {
+        return BTSIG_NOT_AVAILABLE;
+    }
     return BTSIG_INVALID_ARGUMENT;
 }
 
 bool codec_is_sentinel_status(btsig_status status) {
     return status == BTSIG_NOT_KNOWN || status == BTSIG_NOT_VALID || status == BTSIG_NOT_CONFIGURED ||
-           status == BTSIG_OR_GREATER;
+           status == BTSIG_OR_GREATER || status == BTSIG_NOT_AVAILABLE;
 }
 
 bool codec_status_to_sentinel_meaning(btsig_status status, btsig_sentinel_meaning* meaning) {
@@ -81,7 +86,21 @@ bool codec_status_to_sentinel_meaning(btsig_status status, btsig_sentinel_meanin
         *meaning = BTSIG_SENTINEL_OR_GREATER;
         return true;
     }
+    if (status == BTSIG_NOT_AVAILABLE) {
+        *meaning = BTSIG_SENTINEL_NOT_AVAILABLE;
+        return true;
+    }
     return false;
+}
+
+bool codec_row_present(const btsig_field_descriptor* field, int64_t leading_raw) {
+    if (field->presence_codes != 0) {
+        if (leading_raw < 0 || leading_raw > PRESENCE_CODE_MAX) {
+            return false;
+        }
+        return (field->presence_codes & (uint16_t)(1U << leading_raw)) != 0;
+    }
+    return codec_present(field->wire.presence, leading_raw);
 }
 
 static bool in_range(int64_t raw, const btsig_field_descriptor* field) {
@@ -130,6 +149,28 @@ static uint8_t sentinel_meaning_mask(const btsig_sentinel* sentinels, uint16_t c
         }
     }
     return mask;
+}
+
+bool codec_sentinel_meaning_unique(const btsig_characteristic_descriptor* descriptor, btsig_sentinel_meaning meaning) {
+    if (descriptor == NULL || descriptor->tables.fields == NULL) {
+        return false;
+    }
+    size_t matches = 0;
+    for (size_t index = 0; index < descriptor->layout.field_count; ++index) {
+        btsig_field_descriptor field;
+        if (!codec_field_load(descriptor, index, &field)) {
+            continue;
+        }
+        const FieldRefs refs = codec_field_refs(descriptor, &field);
+        if (codec_find_sentinel_by_meaning(refs.sentinels, field.limits.sentinels.count, meaning) == NULL) {
+            continue;
+        }
+        matches++;
+        if (matches > 1) {
+            return false;
+        }
+    }
+    return matches == 1;
 }
 
 bool codec_sentinel_encode_needs_value(const btsig_characteristic_descriptor* descriptor) {

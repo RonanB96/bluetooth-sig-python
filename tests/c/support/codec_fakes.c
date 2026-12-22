@@ -68,8 +68,10 @@ size_t codec_fakes_nonwriting_encodes(void) {
     return nonwriting_encodes;
 }
 
-btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, MeasuredWire* measured) {
+btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, const btsig_context* context,
+                               MeasuredWire* measured) {
     (void)descriptor;
+    (void)context;
     ++measure_calls;
     *measured = (MeasuredWire){.fixed_octets = 1};
     return codec_make_error(measure_status, NULL, (btsig_bytes){0});

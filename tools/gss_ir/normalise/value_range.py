@@ -11,8 +11,10 @@ _RULE = "range"
 # A name gloss may follow either endpoint: "1 (January) to 12 (December)".
 # A gloss that itself contains "to" is a displayed restatement of a raw step count,
 # as in "0 to 253 (0s to 31.625s)", and is not part of the endpoint.
+# Hex comes first so "0xFFFFFFFF" is not read as decimal 0.
 _NAME_GLOSS = r"(?:\s*\((?![^)]*\bto\b)[^)]*\))?"
-_ENDPOINT = rf"[-+]?\d+(?:\.\d+)?{_NAME_GLOSS}"
+_NUMBER = r"(?:0x[0-9A-Fa-f]+|[-+]?\d+(?:\.\d+)?)"
+_ENDPOINT = rf"{_NUMBER}{_NAME_GLOSS}"
 _RANGE = re.compile(
     rf"(?:Allowed\s+range\s+is|Range)\s*:?\s*(?:from\s+)?"
     rf"(?P<lo>{_ENDPOINT})\s+to\s+"
@@ -20,8 +22,8 @@ _RANGE = re.compile(
     re.IGNORECASE,
 )
 _RAW_STEP_GLOSS = re.compile(r"\s*\([^)]*\bto\b", re.IGNORECASE)
-_MINIMUM = re.compile(r"(?m)^\s*Minimum(?:\s+value)?\s*:\s*(?P<value>[-+]?\d+(?:\.\d+)?)")
-_MAXIMUM = re.compile(r"(?m)^\s*Maximum(?:\s+value)?\s*:\s*(?P<value>[-+]?\d+(?:\.\d+)?)")
+_MINIMUM = re.compile(rf"(?m)^\s*Minimum(?:\s+value)?\s*:\s*(?P<value>{_NUMBER})")
+_MAXIMUM = re.compile(rf"(?m)^\s*Maximum(?:\s+value)?\s*:\s*(?P<value>{_NUMBER})")
 
 
 def round_ties_away_from_zero(value: Fraction) -> int:
@@ -62,7 +64,8 @@ def displayed_to_raw(token: str, coefficient: int, decimal_exponent: int, binary
     Returns:
         Raw integer, rounded with ties away from zero.
     """
-    endpoint = Fraction(token)
+    stripped = token.strip()
+    endpoint = Fraction(int(stripped, 16)) if stripped[:2].lower() == "0x" else Fraction(stripped)
     scale = Fraction(coefficient) * (Fraction(10) ** decimal_exponent) * (Fraction(2) ** binary_exponent)
     return round_ties_away_from_zero(endpoint / scale)
 

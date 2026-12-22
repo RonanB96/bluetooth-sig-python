@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { ATT_MAX_VALUE_OCTETS = 512 };
+enum { ATT_MAX_VALUE_OCTETS = 512, PRESENCE_CODE_MAX = 15 };
 
 // Wire layout of one descriptor.
 typedef struct MeasuredWire {
@@ -25,6 +25,7 @@ typedef struct MeasuredWire {
     // fixed_octets then counts only the rows that are always present.
     bool optional;
     uint16_t utf8_capacity;
+    const btsig_context* context;
 } MeasuredWire;
 
 // Descriptor tables that one field points into.
@@ -59,7 +60,14 @@ btsig_status codec_separate_reserved(int64_t raw, const btsig_field_descriptor* 
 bool codec_slice_valid(const btsig_characteristic_descriptor* descriptor, size_t index, uint64_t* occupied);
 
 // layout.c
-btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, MeasuredWire* measured);
+btsig_error codec_measure_wire(const btsig_characteristic_descriptor* descriptor, const btsig_context* context,
+                               MeasuredWire* measured);
+// Replace an attached-characteristic row with the attached scalar format. False when context is missing or the
+// attached descriptor is not one scalar field.
+bool codec_resolve_attached(const btsig_field_descriptor* field, const btsig_context* context,
+                            btsig_field_descriptor* resolved);
+// True when a row is on the wire, given the raw word of the leading field.
+bool codec_row_present(const btsig_field_descriptor* field, int64_t leading_raw);
 
 // field.c: stored rows to working views.
 // Fills `view` from row `index`. False means the row has an unknown concern bit, concern data outside the table, or a
@@ -94,6 +102,7 @@ bool codec_store_member(uint8_t* base, const btsig_field_descriptor* field, int6
 btsig_error codec_store_uint128(uint8_t* base, const btsig_field_descriptor* field, const btsig_uint128 value);
 btsig_error codec_load_uint128(const uint8_t* base, const btsig_field_descriptor* field, btsig_uint128 value);
 btsig_error codec_load_integer(const uint8_t* address, btsig_value_kind kind, int64_t* raw);
+btsig_error codec_load_scalar(const uint8_t* base, const btsig_field_descriptor* field, int64_t* raw);
 
 // Counted byte members store a uint16_t length immediately before their octets.
 btsig_error codec_decode_octets(btsig_bytes input, uint8_t* output, const btsig_field_descriptor* field,
@@ -120,5 +129,8 @@ btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descripto
                                 const uint8_t* base, const CodecSink* sink, const MeasuredWire* measured,
                                 size_t* produced);
 bool codec_sentinel_encode_needs_value(const btsig_characteristic_descriptor* descriptor);
+// True when exactly one field declares `meaning`, so encode_sentinel may stamp that
+// field even if the caller's value is not already the sentinel raw.
+bool codec_sentinel_meaning_unique(const btsig_characteristic_descriptor* descriptor, btsig_sentinel_meaning meaning);
 
 #endif
