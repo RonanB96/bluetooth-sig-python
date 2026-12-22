@@ -85,6 +85,109 @@ static void test_battery_level_status_optional_fields_follow_flags(void** state)
     assert_memory_equal(encoded, all_optional, sizeof all_optional);
 }
 
+static void test_battery_level_status_rejects_truncated_optional_fields(void** state) {
+    const uint8_t missing_identifier[] = {0x01, 0x15, 0x00};
+    const uint8_t short_identifier[] = {0x01, 0x15, 0x00, 0xA1};
+    const uint8_t missing_level[] = {0x02, 0x15, 0x00};
+    const uint8_t missing_additional[] = {0x04, 0x15, 0x00};
+    btsig_battery_level_status value = {0};
+    (void)state;
+
+    value.identifier = 9;
+    btsig_test_assert_error(
+        btsig_decode_battery_level_status((btsig_bytes){missing_identifier, sizeof missing_identifier}, NULL, &value),
+        BTSIG_INSUFFICIENT_DATA);
+    assert_int_equal(value.identifier, 9);
+    btsig_test_assert_error(
+        btsig_decode_battery_level_status((btsig_bytes){short_identifier, sizeof short_identifier}, NULL, &value),
+        BTSIG_INSUFFICIENT_DATA);
+    assert_int_equal(value.identifier, 9);
+
+    value.battery_level = 7;
+    btsig_test_assert_error(
+        btsig_decode_battery_level_status((btsig_bytes){missing_level, sizeof missing_level}, NULL, &value),
+        BTSIG_INSUFFICIENT_DATA);
+    assert_int_equal(value.battery_level, 7);
+
+    value.service_required = BTSIG_SERVICE_REQUIRED_UNKNOWN;
+    btsig_test_assert_error(
+        btsig_decode_battery_level_status((btsig_bytes){missing_additional, sizeof missing_additional}, NULL, &value),
+        BTSIG_INSUFFICIENT_DATA);
+    assert_int_equal(value.service_required, BTSIG_SERVICE_REQUIRED_UNKNOWN);
+}
+
+static void test_battery_level_status_level_zero_and_one_hundred(void** state) {
+    const uint8_t empty[] = {0x02, 0x15, 0x00, 0x00};
+    const uint8_t full[] = {0x02, 0x15, 0x00, 0x64};
+    btsig_battery_level_status value = {0};
+    uint8_t encoded[sizeof full] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(btsig_decode_battery_level_status((btsig_bytes){empty, sizeof empty}, NULL, &value),
+                            BTSIG_OK);
+    assert_int_equal(value.battery_level, 0);
+    btsig_test_assert_error(btsig_encode_battery_level_status(&value, encoded, sizeof encoded, &written), BTSIG_OK);
+    assert_int_equal(written, sizeof empty);
+    assert_memory_equal(encoded, empty, sizeof empty);
+
+    btsig_test_assert_error(btsig_decode_battery_level_status((btsig_bytes){full, sizeof full}, NULL, &value),
+                            BTSIG_OK);
+    assert_int_equal(value.battery_level, 100);
+    written = 0;
+    btsig_test_assert_error(btsig_encode_battery_level_status(&value, encoded, sizeof encoded, &written), BTSIG_OK);
+    assert_int_equal(written, sizeof full);
+    assert_memory_equal(encoded, full, sizeof full);
+}
+
+static void test_battery_level_status_rejects_charging_type_rfu(void** state) {
+    const uint8_t charging_type_five[] = {0x00, 0x15, 0x0A};
+    const uint8_t charging_type_seven[] = {0x00, 0x15, 0x0E};
+    btsig_battery_level_status value = {0};
+    btsig_battery_level_status encoded_value = {0};
+    uint8_t encoded[sizeof charging_type_five] = {0xAA, 0xAA, 0xAA};
+    const uint8_t unchanged[sizeof charging_type_five] = {0xAA, 0xAA, 0xAA};
+    size_t written = 19;
+    (void)state;
+
+    value.charging_type = BTSIG_CHARGING_TYPE_FLOAT_VALUE;
+    btsig_test_assert_error(
+        btsig_decode_battery_level_status((btsig_bytes){charging_type_five, sizeof charging_type_five}, NULL, &value),
+        BTSIG_OUT_OF_RANGE);
+    assert_int_equal(value.charging_type, BTSIG_CHARGING_TYPE_FLOAT_VALUE);
+    btsig_test_assert_error(
+        btsig_decode_battery_level_status((btsig_bytes){charging_type_seven, sizeof charging_type_seven}, NULL, &value),
+        BTSIG_OUT_OF_RANGE);
+    assert_int_equal(value.charging_type, BTSIG_CHARGING_TYPE_FLOAT_VALUE);
+
+    fill_unknown_power_state(&encoded_value);
+    encoded_value.charging_type = (enum btsig_charging_type)5;
+    btsig_test_assert_error(btsig_encode_battery_level_status(&encoded_value, encoded, sizeof encoded, &written),
+                            BTSIG_OUT_OF_RANGE);
+    assert_int_equal(written, 19);
+    assert_memory_equal(encoded, unchanged, sizeof encoded);
+    encoded_value.charging_type = (enum btsig_charging_type)7;
+    btsig_test_assert_error(btsig_encode_battery_level_status(&encoded_value, encoded, sizeof encoded, &written),
+                            BTSIG_OUT_OF_RANGE);
+    assert_int_equal(written, 19);
+    assert_memory_equal(encoded, unchanged, sizeof encoded);
+}
+
+static void test_battery_level_status_service_required_rfu(void** state) {
+    const uint8_t wire[] = {0x04, 0x15, 0x00, 0x03};
+    btsig_battery_level_status value = {0};
+    uint8_t encoded[sizeof wire] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(btsig_decode_battery_level_status((btsig_bytes){wire, sizeof wire}, NULL, &value),
+                            BTSIG_OK);
+    assert_int_equal(value.service_required, BTSIG_SERVICE_REQUIRED_RFU);
+    btsig_test_assert_error(btsig_encode_battery_level_status(&value, encoded, sizeof encoded, &written), BTSIG_OK);
+    assert_int_equal(written, sizeof wire);
+    assert_memory_equal(encoded, wire, sizeof wire);
+}
+
 static void test_battery_level_status_rejects_level_above_one_hundred(void** state) {
     const uint8_t wire[] = {0x02, 0x15, 0x00, 0x65};
     btsig_battery_level_status value = {0};
@@ -142,7 +245,8 @@ static void test_descriptor_value_changed_uuid16_and_uuid128(void** state) {
     assert_int_equal(written, sizeof uuid128_wire);
     assert_memory_equal(encoded, uuid128_wire, sizeof uuid128_wire);
 
-    // KC-002: a non-zero reserved span is retained; Table 3.16 still places bit 5 in that span.
+    // KC-002: a non-zero reserved span is retained; Table 3.16 still places bit 5
+    // in that span.
     btsig_test_assert_error(
         btsig_decode_descriptor_value_changed((btsig_bytes){reserved_rfu, sizeof reserved_rfu}, NULL, &value),
         BTSIG_OK);
@@ -161,6 +265,10 @@ static void test_descriptor_value_changed_uuid16_and_uuid128(void** state) {
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_battery_level_status_optional_fields_follow_flags),
+        cmocka_unit_test(test_battery_level_status_rejects_truncated_optional_fields),
+        cmocka_unit_test(test_battery_level_status_level_zero_and_one_hundred),
+        cmocka_unit_test(test_battery_level_status_rejects_charging_type_rfu),
+        cmocka_unit_test(test_battery_level_status_service_required_rfu),
         cmocka_unit_test(test_battery_level_status_rejects_level_above_one_hundred),
         cmocka_unit_test(test_descriptor_value_changed_uuid16_and_uuid128),
     };

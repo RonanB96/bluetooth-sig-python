@@ -1,4 +1,5 @@
 #include "btsig/battery_level.h"
+#include "btsig/battery_level_status.h"
 #include "btsig/characteristic_uuids/characteristic_uuids.h"
 #include "btsig/co2_concentration.h"
 #include "btsig/codec/codec.h"
@@ -15,6 +16,7 @@ enum {
     humidity_uuid = 0x2A6F,
     pressure_uuid = 0x2A6D,
     battery_level_uuid = 0x2A19,
+    battery_level_status_uuid = 0x2BED,
     battery_time_status_uuid = 0x2BEE,
     co2_concentration_uuid = 0x2B8C,
     voc_concentration_uuid = 0x2BE7,
@@ -43,12 +45,14 @@ static void test_lookup_decodes_the_thingy_sig_characteristics(void** state) {
     const btsig_uuid humidity = uuid16(humidity_uuid);
     const btsig_uuid pressure = uuid16(pressure_uuid);
     const btsig_uuid battery_level = uuid16(battery_level_uuid);
+    const btsig_uuid battery_level_status = uuid16(battery_level_status_uuid);
     const btsig_uuid co2 = uuid16(co2_concentration_uuid);
     const btsig_uuid voc = uuid16(voc_concentration_uuid);
     const uint8_t temperature_wire[] = {0x29, 0x09};
     const uint8_t humidity_wire[] = {0x5A, 0x18};
     const uint8_t pressure_wire[] = {0x95, 0xD0, 0x03, 0x00};
     const uint8_t battery_wire[] = {0x2A};
+    const uint8_t battery_level_status_wire[] = {0x00, 0x15, 0x00};
     const uint8_t co2_wire[] = {0x9C, 0x01};
     const uint8_t voc_wire[] = {0xB4, 0x00};
     const btsig_characteristic_descriptor* descriptor = NULL;
@@ -56,6 +60,7 @@ static void test_lookup_decodes_the_thingy_sig_characteristics(void** state) {
     btsig_humidity humidity_value = {0};
     btsig_pressure pressure_value = {0};
     btsig_battery_level battery_value = {0};
+    btsig_battery_level_status battery_level_status_value = {0};
     btsig_co2_concentration co2_value = {0};
     btsig_voc_concentration voc_value = {0};
     btsig_uuid temperature_128 = {.kind = BTSIG_UUID_KIND_128};
@@ -95,6 +100,15 @@ static void test_lookup_decodes_the_thingy_sig_characteristics(void** state) {
                                                &battery_value, sizeof battery_value),
                             BTSIG_OK);
     assert_int_equal(battery_value.battery_level, sample_battery_level);
+
+    btsig_test_assert_error(btsig_characteristic_descriptor_by_uuid(&battery_level_status, &descriptor), BTSIG_OK);
+    assert_int_equal(descriptor->identity.uuid, battery_level_status_uuid);
+    btsig_test_assert_error(
+        btsig_codec_decode(descriptor, (btsig_bytes){battery_level_status_wire, sizeof battery_level_status_wire}, NULL,
+                           &battery_level_status_value, sizeof battery_level_status_value),
+        BTSIG_OK);
+    assert_int_equal(battery_level_status_value.flags, 0);
+    assert_int_equal(battery_level_status_value.power_state, BTSIG_POWER_STATE_BATTERY_PRESENT);
 
     btsig_test_assert_error(btsig_characteristic_descriptor_by_uuid(&co2, &descriptor), BTSIG_OK);
     assert_int_equal(descriptor->identity.uuid, co2_concentration_uuid);
