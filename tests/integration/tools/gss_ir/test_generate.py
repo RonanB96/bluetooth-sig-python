@@ -403,12 +403,15 @@ def test_emitted_code_calls_the_handwritten_codec(tmp_path: Path) -> None:
     assert "@brief Encode temperature characteristic data." in header
     assert "@param[in] input Characteristic data to decode." in header
     assert "@param[in] context Reserved; may be NULL." in header
-    assert "@param[out] value Decoded value." in header
+    assert "@param[out] value Decoded value. A single-field sentinel leaves this unchanged." in header
+    assert "Compound decode stores each field schema value, including a declared special." in header
     assert (
         "@param[in] status @ref BTSIG_OK to encode the typed value, or a sentinel status declared by the schema."
         in header
     )
-    assert "@param[in] value Value to encode." in header
+    assert "@param[in] value Typed value to encode. May be NULL only when status is a declared sentinel" in header
+    assert "and every field declares that meaning. Mixed members keep known values and put the schema" in header
+    assert "special in each unknown field." in header
     assert "btsig_status status, const btsig_temperature* value" in header
     assert "@param[out] out Buffer receiving characteristic data." in header
     assert "@param[in] out_size Buffer capacity in bytes." in header

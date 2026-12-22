@@ -81,6 +81,7 @@ const btsig_sentinel* codec_find_sentinel_by_meaning(const btsig_sentinel* senti
                                                      btsig_sentinel_meaning meaning);
 btsig_status codec_sentinel_status(btsig_sentinel_meaning meaning);
 bool codec_status_to_sentinel_meaning(btsig_status status, btsig_sentinel_meaning* meaning);
+bool codec_is_sentinel_status(btsig_status status);
 bool codec_value_accepted(int64_t raw, const btsig_field_descriptor* field, const int64_t* allowed);
 // True when a row with this presence gate is on the wire, given the raw word of the leading field.
 bool codec_present(uint8_t presence, int64_t leading_raw);

@@ -5,6 +5,7 @@
 #include "btsig/longitude.h"
 #include "btsig/pressure.h"
 #include "btsig/temperature.h"
+#include "btsig/temperature_range.h"
 
 #include <string.h>
 
@@ -125,12 +126,19 @@ static void test_longitude_not_configured_round_trip(void** state) {
 
 static void test_date_of_birth_unknown_year_known_day(void** state) {
     const uint8_t wire[] = {0x00, 0x00, 0x01, 0x0F};
+    const uint8_t invalid_day[] = {0x00, 0x00, 0x01, 0x63};
     btsig_date_of_birth value = {
         .year = 0,
         .month = BTSIG_MONTH_JANUARY,
         .day = 15,
     };
+    btsig_date_of_birth decoded = {
+        .year = 1999,
+        .month = BTSIG_MONTH_DECEMBER,
+        .day = 31,
+    };
     uint8_t encoded[4] = {0};
+    uint8_t untouched[4] = {0xAA, 0xAA, 0xAA, 0xAA};
     size_t written = 0;
     (void)state;
 
@@ -144,6 +152,73 @@ static void test_date_of_birth_unknown_year_known_day(void** state) {
                             BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(encoded, wire, sizeof wire);
+
+    written = 19;
+    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_NOT_KNOWN, NULL, untouched, sizeof untouched, &written),
+                            BTSIG_INVALID_ARGUMENT);
+    assert_int_equal(written, 19);
+
+    btsig_test_assert_error(btsig_decode_date_of_birth((btsig_bytes){wire, sizeof wire}, NULL, &decoded),
+                            BTSIG_NOT_KNOWN);
+    assert_int_equal(decoded.year, 0);
+    assert_int_equal(decoded.month, BTSIG_MONTH_JANUARY);
+    assert_int_equal(decoded.day, 15);
+
+    memset(encoded, 0, sizeof encoded);
+    written = 0;
+    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_OK, &decoded, encoded, sizeof encoded, &written), BTSIG_OK);
+    assert_memory_equal(encoded, wire, sizeof wire);
+    written = 0;
+    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_NOT_KNOWN, &decoded, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
+    assert_memory_equal(encoded, wire, sizeof wire);
+
+    decoded.year = 1999;
+    decoded.month = BTSIG_MONTH_DECEMBER;
+    decoded.day = 31;
+    btsig_test_assert_error(btsig_decode_date_of_birth((btsig_bytes){invalid_day, sizeof invalid_day}, NULL, &decoded),
+                            BTSIG_OUT_OF_RANGE);
+    assert_int_equal(decoded.year, 1999);
+    assert_int_equal(decoded.day, 31);
+}
+
+static void test_temperature_range_unknown_minimum_known_maximum(void** state) {
+    const uint8_t wire[] = {0x00, 0x80, 0x66, 0x08};
+    btsig_temperature_range value = {
+        .minimum = -327.68,
+        .maximum = 21.50,
+    };
+    btsig_temperature_range decoded = {
+        .minimum = 1.0,
+        .maximum = 2.0,
+    };
+    uint8_t encoded[4] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(btsig_encode_temperature_range(BTSIG_NOT_KNOWN, &value, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
+    assert_int_equal(written, sizeof wire);
+    assert_memory_equal(encoded, wire, sizeof wire);
+
+    btsig_test_assert_error(btsig_decode_temperature_range((btsig_bytes){wire, sizeof wire}, NULL, &decoded),
+                            BTSIG_NOT_KNOWN);
+    assert_true(decoded.minimum == -327.68);
+    assert_true(decoded.maximum == 21.50);
+
+    memset(encoded, 0, sizeof encoded);
+    written = 0;
+    btsig_test_assert_error(btsig_encode_temperature_range(BTSIG_NOT_KNOWN, &decoded, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
+    assert_memory_equal(encoded, wire, sizeof wire);
+
+    written = 0;
+    btsig_test_assert_error(btsig_encode_temperature_range(BTSIG_NOT_KNOWN, NULL, encoded, sizeof encoded, &written),
+                            BTSIG_OK);
+    assert_int_equal(encoded[0], 0x00);
+    assert_int_equal(encoded[1], 0x80);
+    assert_int_equal(encoded[2], 0x00);
+    assert_int_equal(encoded[3], 0x80);
 }
 
 static void test_numeric_measurement_encode_matches_wire(void** state) {
@@ -180,6 +255,7 @@ int main(void) {
         cmocka_unit_test(test_longitude_not_configured_round_trip),
         cmocka_unit_test(test_undeclared_sentinel_status_fails),
         cmocka_unit_test(test_date_of_birth_unknown_year_known_day),
+        cmocka_unit_test(test_temperature_range_unknown_minimum_known_maximum),
         cmocka_unit_test(test_numeric_measurement_encode_matches_wire),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);

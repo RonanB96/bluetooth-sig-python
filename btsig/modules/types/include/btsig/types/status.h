@@ -3,7 +3,8 @@
  * @brief Common characteristic data and operation results.
  *
  * @par Generated API conventions
- * Decode and encode require value; encode also requires written.
+ * Decode requires value. Encode requires written. Encode value may be NULL only for a declared
+ * sentinel status when every field declares that meaning.
  * Data pointers may be NULL only with zero size or capacity; context may be NULL.
  * Source data must remain stable during a call. Source, destination and byte-count storage must not overlap.
  * Failed decode preserves the value; failed encode preserves the byte count.

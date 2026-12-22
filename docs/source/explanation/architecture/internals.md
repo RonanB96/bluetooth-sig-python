@@ -10,6 +10,8 @@ checks include:
 - integer, scaled and real conversion;
 - range, sentinel and allowed-value checks, including encode of a declared sentinel status from
   the same generated sentinel table that decode uses;
+- compound decode that stores later field values after a field sentinel and still returns that
+  status;
 - UTF-8 or array capacity;
 - UUID, UTF-8 and byte-tail copying.
 
