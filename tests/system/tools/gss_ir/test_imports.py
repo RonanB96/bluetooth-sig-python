@@ -19,12 +19,17 @@ _SERVICE_DATA = (
     "tools.gss_ir.normalise",
     "tools.gss_ir.service_data",
 )
-_GENERATOR = ("tools.gss_ir", "tools.gss_ir.v1", "tools.gss_ir.normalise", "tools.gss_ir.sources")
+_GENERATOR = (
+    "tools.gss_ir",
+    "tools.gss_ir.v1",
+    "tools.gss_ir.normalise",
+    "tools.gss_ir.sources",
+    "tools.gss_ir.service_data",
+)
 _EMITTER = (
     "tools.gss_ir",
     "tools.gss_ir.v1",
     "tools.gss_ir.assigned_numbers",
-    "tools.gss_ir.service_data",
     "tools.gss_ir.service_membership",
 )
 _KCONFIG = ("kconfiglib",)

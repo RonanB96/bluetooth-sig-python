@@ -82,18 +82,24 @@ def _read_documents(destination: Path, blocked: frozenset[str]) -> tuple[IrDocum
     return tuple(documents)
 
 
-def _read_ad_documents(destination: Path) -> tuple[IrDocument, ...]:
+def _read_kind_documents(destination: Path, kind: DocumentKind) -> tuple[IrDocument, ...]:
     directory = destination / f"generated/ir/{IR_VERSION}"
     documents: list[IrDocument] = []
+    if not directory.is_dir():
+        return ()
     for path in sorted(directory.glob("*.json")):
         data = path.read_bytes()
         try:
             document = decode_ir(data, require_canonical=True)
         except IrContractError as error:
             raise EmitError(f"IR for {path.stem} is not canonical schema version {IR_VERSION}: {error}") from error
-        if document.kind is DocumentKind.AD_TYPE:
+        if document.kind is kind:
             documents.append(document)
     return tuple(documents)
+
+
+def _read_ad_documents(destination: Path) -> tuple[IrDocument, ...]:
+    return _read_kind_documents(destination, DocumentKind.AD_TYPE)
 
 
 def emit_characteristics(
@@ -247,7 +253,12 @@ def main(argv: list[str] | None = None) -> int:
         emit_advertising()
         emit_assigned_numbers(root=repo, output_root=repo, command=command)
         emit_service_membership(root=repo, output_root=repo, command=command)
-        emit_service_data(root=repo, output_root=repo, command=command)
+        emit_service_data(
+            documents=_read_kind_documents(repo, DocumentKind.SERVICE_DATA_REMAINDER),
+            root=repo,
+            output_root=repo,
+            command=command,
+        )
     except EmitError as error:
         print(error.detail)
         return 1

@@ -4,16 +4,23 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tools.gss_ir.normalise.assemble import _build_fields
+from tools.gss_ir.normalise.assemble import build_fields
 from tools.gss_ir.normalise.result import Unsupported
 from tools.gss_ir.normalise.source_paths import _assigned_numbers
 from tools.gss_ir.normalise.value_tables import _defined, _value_tables
 from tools.gss_ir.sources import GssSourceError, read_assigned_entries, read_service_data_remainders
-from tools.gss_ir.v1 import IR_VERSION, DocumentKind, IrDocument, Provenance
+from tools.gss_ir.v1 import (
+    IR_VERSION,
+    SERVICE_DATA_PREFIX,
+    DocumentKind,
+    IrContractError,
+    IrDocument,
+    Provenance,
+    validate_ir,
+)
 
 from .model import ServiceDataRemainderSchema
 
-SERVICE_DATA_PREFIX = "org.bluetooth.service_data."
 _SERVICE_UUIDS = Path("bluetooth_sig/assigned_numbers/uuids/service_uuids.yaml")
 
 
@@ -38,6 +45,8 @@ def normalise_service_data(root: Path) -> tuple[ServiceDataRemainderSchema, ...]
         OSError: If a source file cannot be read.
     """
     rows = read_service_data_remainders(root)
+    if not rows:
+        return ()
     services = {
         record.identifier: record for record in read_assigned_entries(root / _SERVICE_UUIDS, key_name="service UUID")
     }
@@ -56,7 +65,7 @@ def normalise_service_data(root: Path) -> tuple[ServiceDataRemainderSchema, ...]
         tables = _value_tables(row.structure.value_tables)
         if isinstance(tables, Unsupported):
             raise GssSourceError(tables.detail)
-        fields = _build_fields(
+        fields = build_fields(
             row.fields,
             tables,
             root=root,
@@ -75,10 +84,12 @@ def normalise_service_data(root: Path) -> tuple[ServiceDataRemainderSchema, ...]
             provenance=Provenance(source_path=row.source_path, source_identifier=identifier),
             fields=tuple(fields),
             description=row.description,
-            kind=DocumentKind.CHARACTERISTIC,
+            kind=DocumentKind.SERVICE_DATA_REMAINDER,
         )
-        if not document.fields:
-            raise GssSourceError(f"{row.identifier} remainder has no fields")
+        try:
+            validate_ir(document)
+        except IrContractError as error:
+            raise GssSourceError(f"{row.identifier}: {error.detail}") from error
         schemas.append(
             ServiceDataRemainderSchema(
                 identifier=row.identifier,

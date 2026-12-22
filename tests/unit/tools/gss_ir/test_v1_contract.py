@@ -10,6 +10,7 @@ import pytest
 from tests.unit.support.test_fakes import make_ir_document
 from tools.gss_ir import IrContractError, IrErrorCode, decode_ir, encode_ir
 from tools.gss_ir.v1 import (
+    SERVICE_DATA_PREFIX,
     DocumentKind,
     Enumerator,
     IrDocument,
@@ -179,6 +180,37 @@ def test_flag_that_is_not_one_bit_is_rejected() -> None:
         encode_ir(document)
 
     assert error.value.code is IrErrorCode.SEMANTIC_VIOLATION
+
+
+def test_service_data_remainder_kind_round_trips_and_rejects_characteristic_prefix() -> None:
+    identifier = f"{SERVICE_DATA_PREFIX}environmental_sensing_service_data"
+    document = IrDocument(
+        schema_version=1,
+        identifier=identifier,
+        uuid=0x181A,
+        provenance=Provenance(source_path="contract-test", source_identifier=identifier),
+        fields=(ScalarField(name="change_index", wire_type=WireType.UINT16, minimum=0, maximum=65535),),
+        kind=DocumentKind.SERVICE_DATA_REMAINDER,
+    )
+
+    encoded = encode_ir(document)
+    assert decode_ir(encoded, require_canonical=True) == document
+    assert b'"kind":"service_data_remainder"' in encoded
+
+    with pytest.raises(IrContractError, match="Service Data remainder prefix"):
+        encode_ir(
+            IrDocument(
+                schema_version=1,
+                identifier="org.bluetooth.characteristic.change_index",
+                uuid=0x181A,
+                provenance=Provenance(
+                    source_path="contract-test",
+                    source_identifier="org.bluetooth.characteristic.change_index",
+                ),
+                fields=document.fields,
+                kind=DocumentKind.SERVICE_DATA_REMAINDER,
+            )
+        )
 
 
 def test_checked_in_characteristic_ir_stays_canonical() -> None:

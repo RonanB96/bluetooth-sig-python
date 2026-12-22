@@ -6,8 +6,7 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from tools.gss_ir.service_data import ServiceDataRemainderSchema, normalise_service_data
-from tools.gss_ir.sources import GssSourceError
+from tools.gss_ir.v1 import SERVICE_DATA_PREFIX, DocumentKind, IrDocument
 
 from .descriptor import _translation_unit
 from .enumerations import _shared_enum_header, _shared_enum_members, _shared_enum_source
@@ -19,23 +18,28 @@ from .names import _enum_names
 from .text import _banner, _guard
 
 
-def _remainder_layouts(schemas: tuple[ServiceDataRemainderSchema, ...]) -> tuple[_Characteristic, ...]:
-    documents = tuple(schema.document for schema in schemas)
+def _remainder_layouts(documents: tuple[IrDocument, ...]) -> tuple[_Characteristic, ...]:
     enum_names, shared_enums = _enum_names(documents)
     return tuple(replace(_layout(document, enum_names, shared_enums), remainder=True) for document in documents)
 
 
-def _payload_header(item: _Characteristic, schema: ServiceDataRemainderSchema) -> str:
+def _remainder_display_name(identifier: str) -> str:
+    slug = identifier.removeprefix(SERVICE_DATA_PREFIX).removesuffix("_service_data")
+    return slug.replace("_", " ").title()
+
+
+def _payload_header(item: _Characteristic, uuid: int) -> str:
     payload = f"{item.c_struct}_payload"
+    name = _remainder_display_name(item.identifier)
     return f"""
-/** Service Data payload for {schema.name}: the service UUID plus the remainder fields. */
+/** Service Data payload for {name}: the service UUID plus the remainder fields. */
 typedef struct {payload} {{
     btsig_uuid16 service_uuid;
     {item.c_struct} remainder;
 }} {payload};
 
 /**
- * Decode a 16-bit Service Data value whose UUID is 0x{schema.uuid:04X}.
+ * Decode a 16-bit Service Data value whose UUID is 0x{uuid:04X}.
  *
  * The remainder after the UUID must match this mapping's remainder schema.
  */
@@ -50,7 +54,7 @@ btsig_error btsig_encode_{item.name}_payload(
 """
 
 
-def _payload_source(item: _Characteristic, schema: ServiceDataRemainderSchema) -> str:
+def _payload_source(item: _Characteristic, uuid: int) -> str:
     payload = f"{item.c_struct}_payload"
     return f"""
 btsig_error btsig_decode_{item.name}_payload(
@@ -62,7 +66,7 @@ btsig_error btsig_decode_{item.name}_payload(
     if (input.size < BTSIG_UUID16_OCTETS) {{
         return btsig_error_from_status(BTSIG_INSUFFICIENT_DATA);
     }}
-    if (btsig_uuid16_read(input.data) != 0x{schema.uuid:04X}) {{
+    if (btsig_uuid16_read(input.data) != 0x{uuid:04X}) {{
         return btsig_error_from_status(BTSIG_OUT_OF_RANGE);
     }}
     error = btsig_decode_{item.name}(
@@ -71,7 +75,7 @@ btsig_error btsig_decode_{item.name}_payload(
     if (error.status != BTSIG_OK) {{
         return error;
     }}
-    value->service_uuid = 0x{schema.uuid:04X};
+    value->service_uuid = 0x{uuid:04X};
     return error;
 }}
 
@@ -82,7 +86,7 @@ btsig_error btsig_encode_{item.name}_payload(
     if (value == NULL || written == NULL || (out == NULL && out_size != 0)) {{
         return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }}
-    if (value->service_uuid != 0x{schema.uuid:04X}) {{
+    if (value->service_uuid != 0x{uuid:04X}) {{
         return btsig_error_from_status(BTSIG_OUT_OF_RANGE);
     }}
     if (out_size < BTSIG_UUID16_OCTETS) {{
@@ -176,21 +180,20 @@ btsig_error btsig_encode_service_data_remainder(
 """
 
 
-def _mapping_source(rows: tuple[tuple[ServiceDataRemainderSchema, _Characteristic], ...], command: str) -> str:
-    includes = "\n".join(f'#include "btsig/service_data/{item.name}.h"' for _, item in rows)
+def _mapping_source(items: tuple[_Characteristic, ...], command: str) -> str:
+    includes = "\n".join(f'#include "btsig/service_data/{item.name}.h"' for item in items)
     entries = "\n".join(
-        f"    {{0x{schema.uuid:04X}, btsig_service_data_remainder_descriptor_{item.name}}}," for schema, item in rows
+        f"    {{0x{item.uuid:04X}, btsig_service_data_remainder_descriptor_{item.name}}}," for item in items
     )
     table = (
         f"static const service_data_remainder_row remainder_rows[] = {{\n{entries}\n    {{0, NULL}},\n}};"
-        if rows
+        if items
         else "static const service_data_remainder_row remainder_rows[] = {\n    {0, NULL},\n};"
     )
     return f"""{_banner(command)}#include "btsig/service_data/service_data.h"
 
 #include "btsig/codec/codec.h"
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -203,22 +206,6 @@ typedef struct service_data_remainder_row {{
 
 {table}
 
-static bool uuid_as_uuid16(const btsig_uuid* uuid, uint16_t* value) {{
-    if (uuid->kind == BTSIG_UUID_KIND_16) {{
-        *value = uuid->as.u16;
-        return true;
-    }}
-    if (uuid->kind == BTSIG_UUID_KIND_32 && uuid->as.u32 <= UINT16_MAX) {{
-        *value = (uint16_t)uuid->as.u32;
-        return true;
-    }}
-    if (uuid->kind == BTSIG_UUID_KIND_128 && btsig_uuid128_on_base(uuid->as.u128)) {{
-        *value = btsig_uuid16_read(uuid->as.u128 + BTSIG_BASE_UUID_16_OFFSET);
-        return true;
-    }}
-    return false;
-}}
-
 btsig_error btsig_service_data_remainder_descriptor(
     const btsig_uuid* uuid, const btsig_schema_descriptor** descriptor) {{
     uint16_t value = 0;
@@ -227,7 +214,7 @@ btsig_error btsig_service_data_remainder_descriptor(
     if (uuid == NULL || descriptor == NULL) {{
         return btsig_error_from_status(BTSIG_INVALID_ARGUMENT);
     }}
-    if (!uuid_as_uuid16(uuid, &value)) {{
+    if (!btsig_uuid_as_uuid16(uuid, &value)) {{
         return btsig_error_from_status(BTSIG_UNKNOWN_UUID);
     }}
     while (low < high) {{
@@ -267,11 +254,18 @@ btsig_error btsig_encode_service_data_remainder(
 """
 
 
-def emit_service_data(*, root: Path, output_root: Path, command: str) -> dict[str, bytes]:
+def emit_service_data(
+    *,
+    documents: tuple[IrDocument, ...],
+    root: Path,
+    output_root: Path,
+    command: str,
+) -> dict[str, bytes]:
     """Emit generated Service Data remainder codecs and the UUID mapping.
 
     Args:
-        root: Repository root used to read remainder layouts and Assigned Numbers.
+        documents: Canonical remainder IR documents. Other kinds are ignored.
+        root: Repository root used for clang-format style.
         output_root: Directory that receives ``btsig/generated/service_data``.
         command: Generator command recorded in the generated banner.
 
@@ -279,24 +273,32 @@ def emit_service_data(*, root: Path, output_root: Path, command: str) -> dict[st
         Output path relative to ``output_root`` mapped to written bytes.
 
     Raises:
-        EmitError: If a remainder layout cannot be normalised or formatting fails.
+        EmitError: If a remainder layout cannot be emitted or formatting fails.
     """
+    remainders = tuple(
+        sorted(
+            (document for document in documents if document.kind is DocumentKind.SERVICE_DATA_REMAINDER),
+            key=lambda document: document.uuid or 0,
+        )
+    )
+    seen: set[int] = set()
+    for document in remainders:
+        if document.uuid is None:
+            raise EmitError(f"{document.identifier} remainder has no service UUID")
+        if document.uuid in seen:
+            raise EmitError(f"duplicate Service Data UUID 0x{document.uuid:04X}")
+        seen.add(document.uuid)
     try:
-        schemas = normalise_service_data(root)
-        items = _remainder_layouts(schemas)
-    except (GssSourceError, OSError) as error:
-        detail = error.detail if isinstance(error, GssSourceError) else str(error)
-        raise EmitError(f"Service Data: {detail}") from error
+        items = _remainder_layouts(remainders)
     except KeyError as error:
         raise EmitError(f"Service Data remainder layout cannot be emitted completely: {error}") from error
     relative_root = Path("btsig/generated/service_data")
     generated = output_root / relative_root
     if generated.is_dir():
         shutil.rmtree(generated)
-    rows = tuple(zip(schemas, items, strict=True))
     files: dict[Path, str] = {
         relative_root / "include/btsig/service_data/service_data.h": _mapping_header(command),
-        relative_root / "src/service_data.c": _mapping_source(rows, command),
+        relative_root / "src/service_data.c": _mapping_source(items, command),
         relative_root / "CMakeLists.txt": _root_cmake(items, enumerations=bool(_shared_enum_members(items))),
     }
     shared_members = _shared_enum_members(items)
@@ -308,14 +310,15 @@ def emit_service_data(*, root: Path, output_root: Path, command: str) -> dict[st
             shared_members, command
         )
         files[relative_root / "enumerations/CMakeLists.txt"] = _enumerations_cmake()
-    for schema, item in rows:
+    for document, item in zip(remainders, items, strict=True):
+        assert document.uuid is not None
         unit = relative_root / item.name
         header = _c_header(item, command)
         marker = "#ifdef __cplusplus\n}\n#endif\n"
         if marker not in header:
             raise EmitError(f"{item.name}: generated header is missing the C++ close")
-        header = header.replace(marker, f"{_payload_header(item, schema)}\n{marker}", 1)
-        source = _translation_unit(item, command) + _payload_source(item, schema)
+        header = header.replace(marker, f"{_payload_header(item, document.uuid)}\n{marker}", 1)
+        source = _translation_unit(item, command) + _payload_source(item, document.uuid)
         files[unit / f"include/btsig/service_data/{item.name}.h"] = header
         files[unit / f"src/{item.name}.c"] = source
         files[unit / "CMakeLists.txt"] = _unit_cmake(item.name)

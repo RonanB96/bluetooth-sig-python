@@ -45,7 +45,13 @@ from .utf8 import parse_utf8_type
 from .value_tables import _defined, _resolve_value_table, _value_tables, unapplied_prose_table
 from .wire_type import integer_domain, outside_wire_detail, parse_wire_type
 
-__all__ = ["iter_characteristic_paths", "normalise_identifier", "normalise_path", "repository_root"]
+__all__ = [
+    "build_fields",
+    "iter_characteristic_paths",
+    "normalise_identifier",
+    "normalise_path",
+    "repository_root",
+]
 
 CHARACTERISTIC_UUID_RULE = "characteristic_uuid"
 
@@ -294,7 +300,7 @@ def _gated_raw(raw: GssField, leader_name: str, position: int) -> tuple[GssField
     return replace(raw, size=width), gate
 
 
-def _build_fields(
+def build_fields(
     raw_fields: tuple[GssField, ...],
     tables: dict[str, GssValueTable],
     *,
@@ -304,6 +310,20 @@ def _build_fields(
     identifier: str,
     defined: frozenset[str],
 ) -> tuple[ScalarField, ...] | Unsupported:
+    """Build IR scalar fields from GSS field rows and resolved value tables.
+
+    Args:
+        raw_fields: Ordered GSS field rows from the source document.
+        tables: Named value tables cited by those fields.
+        root: Repository root used to resolve referenced characteristics.
+        units: Assigned unit identifier to UUID map.
+        stack: Characteristic identifiers already on the struct-ref path.
+        identifier: Document identifier used in diagnostics.
+        defined: Local names defined by this document's value tables.
+
+    Returns:
+        Ordered scalar fields, or the first unsupported rule.
+    """
     fields: list[ScalarField] = []
     gaps: list[Unsupported] = []
     leader = parse_field_name(raw_fields[0].field)
@@ -389,7 +409,7 @@ def normalise_path(
     tables = _value_tables(characteristic.value_tables)
     if isinstance(tables, Unsupported):
         return tables
-    fields = _build_fields(
+    fields = build_fields(
         characteristic.fields,
         tables,
         root=repo,

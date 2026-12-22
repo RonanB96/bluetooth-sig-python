@@ -20,7 +20,7 @@ from tools.gss_ir.v1 import (
     with_array,
 )
 
-from .assemble import _build_fields
+from .assemble import build_fields
 from .result import Unsupported
 from .source_paths import _assigned_numbers, _relative, repository_root
 from .value_tables import _defined, _value_tables
@@ -138,7 +138,7 @@ def normalise_ad_path(path: Path, *, root: Path | None = None) -> IrDocument | U
     tables = _value_tables(ad_type.value_tables)
     if isinstance(tables, Unsupported):
         return tables
-    fields = _build_fields(
+    fields = build_fields(
         ad_type.fields,
         tables,
         root=repo,

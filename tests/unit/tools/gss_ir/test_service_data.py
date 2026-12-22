@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tools.gss_ir.emission.service_data import emit_service_data
+from tools.gss_ir.generate import generate_characteristics
 from tools.gss_ir.service_data import ServiceDataRemainderSchema, normalise_service_data
 from tools.gss_ir.sources import (
     GssSourceError,
@@ -16,7 +17,12 @@ from tools.gss_ir.sources import (
     read_service_data_remainders,
     service_data_directory,
 )
-from tools.gss_ir.v1 import WireType
+from tools.gss_ir.v1 import (
+    IR_VERSION,
+    DocumentKind,
+    WireType,
+    encode_ir,
+)
 
 ROOT = Path(__file__).resolve().parents[4]
 ESS_IDENTIFIER = "org.bluetooth.service.environmental_sensing"
@@ -63,6 +69,13 @@ def _schema_by_uuid(schemas: tuple[ServiceDataRemainderSchema, ...], uuid: int) 
     return matches[0]
 
 
+def _write_remainder_ir(destination: Path, schemas: tuple[ServiceDataRemainderSchema, ...]) -> None:
+    directory = destination / f"generated/ir/{IR_VERSION}"
+    directory.mkdir(parents=True, exist_ok=True)
+    for schema in schemas:
+        (directory / f"{schema.document.identifier}.json").write_bytes(encode_ir(schema.document))
+
+
 def _copy_assigned_numbers(root: Path) -> None:
     (root / "bluetooth_sig").symlink_to(ROOT / "bluetooth_sig", target_is_directory=True)
     clang_dir = root / "btsig"
@@ -100,6 +113,8 @@ def test_normalised_ess_remainder_is_one_uint16_change_index() -> None:
 
     assert schema.identifier == ESS_IDENTIFIER
     assert schema.document.uuid == ESS_UUID
+    assert schema.document.kind is DocumentKind.SERVICE_DATA_REMAINDER
+    assert schema.document.identifier == "org.bluetooth.service_data.environmental_sensing_service_data"
     assert [(field.name, field.wire_type) for field in schema.document.fields] == [
         ("change_index", WireType.UINT16),
     ]
@@ -137,9 +152,36 @@ def test_remainder_reader_rejects_filename_mismatch_and_duplicate_uuid(tmp_path:
         read_service_data_remainders(root)
 
 
+def test_generate_writes_validated_remainder_ir(tmp_path: Path) -> None:
+    generated = generate_characteristics(
+        ROOT / "tools/gss_ir/characteristics.json",
+        root=ROOT,
+        output_root=tmp_path,
+    )
+    relative = "generated/ir/1/org.bluetooth.service_data.environmental_sensing_service_data.json"
+    ess = _schema_by_uuid(normalise_service_data(ROOT), ESS_UUID)
+
+    assert encode_ir(ess.document) == generated[relative]
+
+
 def test_service_data_emission_is_deterministic_and_table_driven(tmp_path: Path) -> None:
-    first = emit_service_data(root=ROOT, output_root=tmp_path / "first", command="python -m tools.gss_ir.emit_cpp")
-    second = emit_service_data(root=ROOT, output_root=tmp_path / "second", command="python -m tools.gss_ir.emit_cpp")
+    schemas = normalise_service_data(ROOT)
+    first_root = tmp_path / "first"
+    second_root = tmp_path / "second"
+    _write_remainder_ir(first_root, schemas)
+    _write_remainder_ir(second_root, schemas)
+    first = emit_service_data(
+        documents=tuple(schema.document for schema in schemas),
+        root=ROOT,
+        output_root=first_root,
+        command="python -m tools.gss_ir.emit_cpp",
+    )
+    second = emit_service_data(
+        documents=tuple(schema.document for schema in schemas),
+        root=ROOT,
+        output_root=second_root,
+        command="python -m tools.gss_ir.emit_cpp",
+    )
 
     assert first == second
     source = first["btsig/generated/service_data/src/service_data.c"].decode()
@@ -154,12 +196,21 @@ def test_service_data_emission_is_deterministic_and_table_driven(tmp_path: Path)
     assert "btsig_encode_service_data_remainder" in header
     assert "uint16_t change_index;" in remainder
     assert "btsig_service_data_remainder_descriptor_environmental_sensing_service_data" in source
+    assert "btsig_uuid_as_uuid16" in source
+    assert "static bool uuid_as_uuid16" not in source
 
 
 def test_second_complete_remainder_emits_without_generator_change(tmp_path: Path) -> None:
     root = _fixture_root(tmp_path)
     schemas = normalise_service_data(root)
-    emitted = emit_service_data(root=root, output_root=tmp_path / "emitted", command="python -m tools.gss_ir.emit_cpp")
+    emitted_root = tmp_path / "emitted"
+    _write_remainder_ir(emitted_root, schemas)
+    emitted = emit_service_data(
+        documents=tuple(schema.document for schema in schemas),
+        root=root,
+        output_root=emitted_root,
+        command="python -m tools.gss_ir.emit_cpp",
+    )
     source = emitted["btsig/generated/service_data/src/service_data.c"].decode()
     heart_rate = emitted[
         "btsig/generated/service_data/heart_rate_service_data/include/btsig/service_data/heart_rate_service_data.h"

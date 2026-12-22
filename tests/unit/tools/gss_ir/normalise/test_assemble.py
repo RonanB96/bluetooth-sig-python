@@ -12,7 +12,7 @@ from tools.gss_ir.sources.gss import GssField
 
 
 def _build(unit_files: FakeFileTree, *fields: GssField) -> object:
-    return assemble._build_fields(
+    return assemble.build_fields(
         fields,
         {},
         root=unit_files.root,
