@@ -25,7 +25,8 @@ The library deliberately stops at schema interpretation:
 
 - a BLE stack supplies bytes and handles discovery and transport;
 - generated C values are owned by the application;
-- service membership, profiles and connection state are outside the current runtime.
+- profiles and connection state are outside the current runtime.
+- service membership is a generated table lookup. The codec does not hardcode a service.
 
 This boundary allows the same codec to be linked into host and embedded C/C++ consumers without
 putting a transport backend below `btsig/`.

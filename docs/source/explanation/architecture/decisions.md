@@ -8,8 +8,8 @@ current implementation guidance.
 As of 2026-12-15:
 
 - ADR-012 to ADR-014 are implemented as the C11 build and generation architecture.
-- ADR-015 is accepted as the product contract, but full characteristic coverage, service membership
-  schemas and public UUID dispatch remain incomplete.
+- ADR-015 is accepted as the product contract. Service membership tables and the membership
+  helper are generated. Full characteristic coverage and public UUID dispatch remain incomplete.
 - ADR-016 remains proposed. Significant parts are implemented, but the decision has not been
   reviewed to accepted status.
 - ADR-017 is accepted. Its iterator, parser, builder and selected generated AD payload codecs are
@@ -152,7 +152,9 @@ Transport, connection, profile and application service behaviour remain outside 
 - Descriptors carry assigned UUIDs.
 - Public characteristic UUID-to-codec dispatch is not implemented.
 - Service UUID name lookup is generated.
-- Service membership and permitted-characteristic schemas are not emitted.
+- Service UUID rows and permitted-characteristic membership tables are generated.
+- A public helper accepts a service UUID and characteristic UUID when the membership
+  table permits that pair.
 
 ### Consequence
 

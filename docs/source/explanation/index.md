@@ -11,7 +11,8 @@ These pages explain the supported C11 product and its design boundaries.
   unresolved.
 
 An assigned characteristic UUID is available to the generator and descriptors. Public
-characteristic lookup by UUID is not implemented.
+characteristic lookup by UUID is not implemented. The membership helper checks whether a
+generated table permits a characteristic UUID on a service UUID.
 
 ```{toctree}
 :maxdepth: 1

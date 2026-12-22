@@ -27,5 +27,4 @@ gate. Do not hand-copy field layouts.
 ## Services
 
 Service UUID name lookup is generated from `assigned_numbers/uuids/service_uuids.yaml`. GATT
-service membership and `*_permitted_characteristics.yaml` output are not emitted yet
-(`.tmp/plan.md`).
+service membership tables are generated from `*_permitted_characteristics.yaml`.

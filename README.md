@@ -21,7 +21,7 @@ without an explicit confirmation from the maintainer.
 | Advertising payload codecs | Partial; the generated coverage reference records the assigned types covered |
 | Advertising APIs | Implemented: LTV iterator, parsed payload, and allocation-free builder |
 | Assigned-number names | Implemented for company identifiers, service UUIDs and Appearance values |
-| Service membership schemas | Not emitted |
+| Service membership schemas | Generated service UUID rows, permitted-characteristic tables, and a membership helper |
 | Public characteristic UUID dispatch | Not implemented |
 | Former Python package | Archived under `archived/python-lib/` |
 

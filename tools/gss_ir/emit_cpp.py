@@ -22,13 +22,14 @@ from tools.gss_ir.emission.kconfig import _characteristic_kconfig, _kconfig_inde
 from tools.gss_ir.emission.layout import _layout
 from tools.gss_ir.emission.model import EmitError
 from tools.gss_ir.emission.names import _enum_names
+from tools.gss_ir.emission.service_membership import emit_service_membership
 from tools.gss_ir.v1 import IR_VERSION, DocumentKind, IrContractError, IrDocument, decode_ir
 
 __all__ = ["EmitError", "concern_data_octets", "emit_characteristics", "main", "repository_root", "wire_domain"]
 
 _FORMATTED_SUFFIXES = {".c", ".h"}
-# Generated trees owned by emit_advertising and emit_assigned_numbers.
-_SEPARATELY_EMITTED = frozenset({"ad", "assigned_numbers"})
+# Generated trees owned by emit_advertising, emit_assigned_numbers, and emit_service_membership.
+_SEPARATELY_EMITTED = frozenset({"ad", "assigned_numbers", "service_membership"})
 
 
 def repository_root() -> Path:
@@ -240,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         emit_characteristics(args.characteristics)
         emit_advertising()
         emit_assigned_numbers(root=repo, output_root=repo, command=command)
+        emit_service_membership(root=repo, output_root=repo, command=command)
     except EmitError as error:
         print(error.detail)
         return 1
