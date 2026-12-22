@@ -227,7 +227,7 @@ def test_descriptor_emission_is_deterministic_and_table_driven(tmp_path: Path) -
     index = first["btsig/generated/descriptors/Kconfig"].decode()
     assert "CONFIG_BTSIG_DESC_CLIENT_CHARACTERISTIC_CONFIGURATION" in cmake
     assert "config BTSIG_DESC_CLIENT_CHARACTERISTIC_CONFIGURATION" in kconfig
-    assert "default y" in kconfig
+    assert "default y if BTSIG_HOST_CATALOGUE" in kconfig
     assert 'rsource "client_characteristic_configuration/Kconfig"' in index
     assert "CONFIG_BTSIG_DESC_CLIENT_CHARACTERISTIC_CONFIGURATION" in source
 
