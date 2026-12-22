@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tools.gss_ir.normalise.assemble import build_fields
+from tools.gss_ir.normalise.assemble import _build_fields
 from tools.gss_ir.normalise.result import Unsupported
 from tools.gss_ir.normalise.source_paths import _assigned_numbers
 from tools.gss_ir.normalise.value_tables import _defined, _value_tables
@@ -53,7 +53,7 @@ def normalise_descriptors(root: Path) -> tuple[GattDescriptorSchema, ...]:
         tables = _value_tables(row.structure.value_tables)
         if isinstance(tables, Unsupported):
             raise GssSourceError(tables.detail)
-        fields = build_fields(
+        fields = _build_fields(
             row.fields,
             tables,
             root=root,
