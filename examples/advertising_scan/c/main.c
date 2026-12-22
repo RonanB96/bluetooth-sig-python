@@ -230,6 +230,7 @@ static void print_remainder_integer(btsig_value_kind kind, const uint8_t* addres
     case BTSIG_VALUE_UTF8:
     case BTSIG_VALUE_UUID:
     case BTSIG_VALUE_UINT128:
+    case BTSIG_VALUE_SCALAR:
         break;
     }
     printf("?");
