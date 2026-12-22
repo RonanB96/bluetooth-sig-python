@@ -2,4 +2,4 @@ btsig_add_system_test(
     btsig_public_api_system public_api_system_test.c public_api_consumer.c)
 btsig_add_system_test(btsig_sentinel_codec_system sentinel_codec_system_test.c)
 btsig_add_system_test(btsig_co2_voc_codec_system co2_voc_codec_system_test.c)
-btsig_add_system_test(btsig_thingy_char_vectors_system thingy_char_vectors_system_test.c)
+btsig_add_system_test(btsig_characteristic_vectors_system characteristic_vectors_system_test.c)

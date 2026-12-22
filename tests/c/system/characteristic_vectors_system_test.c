@@ -88,8 +88,10 @@ static void test_temperature_not_known_and_prohibited(void** state) {
     btsig_test_assert_error(btsig_decode_temperature((btsig_bytes){prohibited, sizeof prohibited}, NULL, &value),
                             BTSIG_OUT_OF_RANGE);
     btsig_test_assert_error(btsig_decode_temperature((btsig_bytes){NULL, 0}, NULL, &value), BTSIG_INSUFFICIENT_DATA);
+    assert_float_equal(value.temperature, 12.34, 0.0);
     btsig_test_assert_error(btsig_decode_temperature((btsig_bytes){extra, sizeof extra}, NULL, &value),
                             BTSIG_LENGTH_MISMATCH);
+    assert_float_equal(value.temperature, 12.34, 0.0);
 
     encoded[0] = 0xAA;
     encoded[1] = 0xAA;
@@ -136,6 +138,7 @@ static void test_humidity_numeric_vectors(void** state) {
 static void test_humidity_not_known_and_prohibited(void** state) {
     const uint8_t not_known[] = {0xFF, 0xFF};
     const uint8_t above_maximum[] = {0x11, 0x27};
+    const uint8_t extra[] = {0x00, 0x00, 0x00};
     btsig_humidity value = {.humidity = 12.34};
     btsig_humidity above = {.humidity = 100.01};
     uint8_t encoded[humidity_octets] = {0xAA, 0xAA};
@@ -154,6 +157,11 @@ static void test_humidity_not_known_and_prohibited(void** state) {
 
     btsig_test_assert_error(btsig_decode_humidity((btsig_bytes){above_maximum, sizeof above_maximum}, NULL, &value),
                             BTSIG_OUT_OF_RANGE);
+    assert_float_equal(value.humidity, 12.34, 0.0);
+    btsig_test_assert_error(btsig_decode_humidity((btsig_bytes){NULL, 0}, NULL, &value), BTSIG_INSUFFICIENT_DATA);
+    assert_float_equal(value.humidity, 12.34, 0.0);
+    btsig_test_assert_error(btsig_decode_humidity((btsig_bytes){extra, sizeof extra}, NULL, &value),
+                            BTSIG_LENGTH_MISMATCH);
     assert_float_equal(value.humidity, 12.34, 0.0);
 
     encoded[0] = 0xAA;
@@ -205,6 +213,7 @@ static void test_pressure_numeric_vectors(void** state) {
     assert_float_equal(value.pressure, 1.0, 0.0);
     btsig_test_assert_error(btsig_decode_pressure((btsig_bytes){extra, sizeof extra}, NULL, &value),
                             BTSIG_LENGTH_MISMATCH);
+    assert_float_equal(value.pressure, 1.0, 0.0);
 
     written = 19;
     assert_encode_preserves_on_failure(btsig_encode_pressure(&negative, rejected, sizeof rejected, &written), &written,
@@ -212,11 +221,12 @@ static void test_pressure_numeric_vectors(void** state) {
 }
 
 static void test_battery_level_numeric_vectors(void** state) {
-    const uint8_t empty[] = {0x00};
+    const uint8_t zero[] = {0x00};
     const uint8_t sample[] = {0x2A};
     const uint8_t full[] = {0x64};
     const uint8_t reserved[] = {0x65};
     const uint8_t reserved_max[] = {0xFF};
+    const uint8_t extra[] = {0x00, 0x00};
     btsig_battery_level value = {.battery_level = 7};
     btsig_battery_level reserved_value = {.battery_level = 101};
     uint8_t encoded[battery_level_octets] = {0};
@@ -225,11 +235,11 @@ static void test_battery_level_numeric_vectors(void** state) {
     size_t written = 0;
     (void)state;
 
-    btsig_test_assert_error(btsig_decode_battery_level((btsig_bytes){empty, sizeof empty}, NULL, &value), BTSIG_OK);
+    btsig_test_assert_error(btsig_decode_battery_level((btsig_bytes){zero, sizeof zero}, NULL, &value), BTSIG_OK);
     assert_int_equal(value.battery_level, 0);
     btsig_test_assert_error(btsig_encode_battery_level(&value, encoded, sizeof encoded, &written), BTSIG_OK);
-    assert_int_equal(written, sizeof empty);
-    assert_memory_equal(encoded, empty, sizeof empty);
+    assert_int_equal(written, sizeof zero);
+    assert_memory_equal(encoded, zero, sizeof zero);
 
     btsig_test_assert_error(btsig_decode_battery_level((btsig_bytes){sample, sizeof sample}, NULL, &value), BTSIG_OK);
     assert_int_equal(value.battery_level, 42);
@@ -250,6 +260,11 @@ static void test_battery_level_numeric_vectors(void** state) {
     btsig_test_assert_error(btsig_decode_battery_level((btsig_bytes){reserved_max, sizeof reserved_max}, NULL, &value),
                             BTSIG_OUT_OF_RANGE);
     assert_int_equal(value.battery_level, 7);
+    btsig_test_assert_error(btsig_decode_battery_level((btsig_bytes){NULL, 0}, NULL, &value), BTSIG_INSUFFICIENT_DATA);
+    assert_int_equal(value.battery_level, 7);
+    btsig_test_assert_error(btsig_decode_battery_level((btsig_bytes){extra, sizeof extra}, NULL, &value),
+                            BTSIG_LENGTH_MISMATCH);
+    assert_int_equal(value.battery_level, 7);
 
     written = 19;
     assert_encode_preserves_on_failure(btsig_encode_battery_level(&reserved_value, rejected, sizeof rejected, &written),
@@ -262,6 +277,7 @@ static void test_co2_concentration_vectors(void** state) {
     const uint8_t maximum[] = {0xFD, 0xFF};
     const uint8_t or_greater[] = {0xFE, 0xFF};
     const uint8_t not_known[] = {0xFF, 0xFF};
+    const uint8_t extra[] = {0x00, 0x00, 0x00};
     btsig_co2_concentration value = {.co2_concentration = 7};
     btsig_co2_concentration undeclared = {.co2_concentration = 65534};
     uint8_t encoded[concentration_octets] = {0};
@@ -306,6 +322,14 @@ static void test_co2_concentration_vectors(void** state) {
                             BTSIG_OK);
     assert_memory_equal(encoded, not_known, sizeof not_known);
 
+    value.co2_concentration = 7;
+    btsig_test_assert_error(btsig_decode_co2_concentration((btsig_bytes){NULL, 0}, NULL, &value),
+                            BTSIG_INSUFFICIENT_DATA);
+    assert_int_equal(value.co2_concentration, 7);
+    btsig_test_assert_error(btsig_decode_co2_concentration((btsig_bytes){extra, sizeof extra}, NULL, &value),
+                            BTSIG_LENGTH_MISMATCH);
+    assert_int_equal(value.co2_concentration, 7);
+
     written = 19;
     assert_encode_preserves_on_failure(btsig_encode_co2_concentration(&undeclared, rejected, sizeof rejected, &written),
                                        &written, rejected, unchanged, sizeof rejected);
@@ -317,6 +341,7 @@ static void test_voc_concentration_vectors(void** state) {
     const uint8_t maximum[] = {0xFD, 0xFF};
     const uint8_t or_greater[] = {0xFE, 0xFF};
     const uint8_t not_known[] = {0xFF, 0xFF};
+    const uint8_t extra[] = {0x00, 0x00, 0x00};
     btsig_voc_concentration value = {.voc_concentration = 7};
     btsig_voc_concentration undeclared = {.voc_concentration = 65534};
     uint8_t encoded[concentration_octets] = {0};
@@ -360,6 +385,14 @@ static void test_voc_concentration_vectors(void** state) {
     btsig_test_assert_error(btsig_encode_sentinel_voc_concentration(BTSIG_NOT_KNOWN, encoded, sizeof encoded, &written),
                             BTSIG_OK);
     assert_memory_equal(encoded, not_known, sizeof not_known);
+
+    value.voc_concentration = 7;
+    btsig_test_assert_error(btsig_decode_voc_concentration((btsig_bytes){NULL, 0}, NULL, &value),
+                            BTSIG_INSUFFICIENT_DATA);
+    assert_int_equal(value.voc_concentration, 7);
+    btsig_test_assert_error(btsig_decode_voc_concentration((btsig_bytes){extra, sizeof extra}, NULL, &value),
+                            BTSIG_LENGTH_MISMATCH);
+    assert_int_equal(value.voc_concentration, 7);
 
     written = 19;
     assert_encode_preserves_on_failure(btsig_encode_voc_concentration(&undeclared, rejected, sizeof rejected, &written),
