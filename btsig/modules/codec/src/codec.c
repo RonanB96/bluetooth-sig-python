@@ -200,5 +200,8 @@ btsig_error btsig_codec_encode_sentinel(const btsig_characteristic_descriptor* d
     if (status == BTSIG_OK) {
         return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
     }
+    if (value == NULL && codec_sentinel_encode_needs_value(descriptor)) {
+        return codec_make_error(BTSIG_INVALID_ARGUMENT, NULL, (btsig_bytes){0});
+    }
     return encode_checked(descriptor, status, value, value_size, out, out_size, written);
 }

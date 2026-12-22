@@ -22,7 +22,7 @@ set(CODEC_HELPERS
     "${CODEC_SRC}/tail.c")
 
 btsig_add_unit_test(btsig_codec_error_unit "${CODEC_SRC}/error.c" error_test.c)
-btsig_add_unit_test(btsig_codec_check_unit "${CODEC_SRC}/check.c" check_test.c)
+btsig_add_unit_test(btsig_codec_check_unit "${CODEC_SRC}/check.c" check_test.c "${CODEC_SRC}/error.c")
 btsig_add_unit_test(btsig_codec_scale_unit "${CODEC_SRC}/scale.c" scale_test.c
                     "${CODEC_SRC}/error.c" "${WIRE_SRC}/decimal.c")
 btsig_add_unit_test(btsig_codec_member_unit "${CODEC_SRC}/member.c" member_test.c
@@ -45,4 +45,4 @@ btsig_add_unit_test(btsig_codec_decode_unit "${CODEC_SRC}/decode.c" decode_test.
 btsig_add_unit_test(btsig_codec_encode_unit "${CODEC_SRC}/encode.c" encode_test.c
                     ${CODEC_HELPERS} ${WIRE_RUNTIME})
 btsig_add_unit_test(btsig_codec_codec_unit "${CODEC_SRC}/codec.c" codec_test.c
-                    "${CODEC_SRC}/error.c")
+                    "${CODEC_SRC}/check.c" "${CODEC_SRC}/error.c")

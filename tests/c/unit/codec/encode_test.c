@@ -145,6 +145,30 @@ static void test_encode_stamps_only_matching_sentinel_fields(void** state) {
                             BTSIG_OUT_OF_RANGE);
 }
 
+static void test_sentinel_encode_needs_value_when_any_field_omits_schema_meaning(void** state) {
+    static const btsig_sentinel sentinels[] = {{0, BTSIG_SENTINEL_NOT_KNOWN}, {0, BTSIG_SENTINEL_NOT_KNOWN}};
+    static const uint8_t concerns[] = {BTSIG_CONCERN_DATA_SENTINELS(0, 1), BTSIG_CONCERN_DATA_SENTINELS(1, 1)};
+    btsig_field_row rows[] = {
+        {.member_kind = BTSIG_VALUE_UINT8, .wire_type = BTSIG_WIRE_UINT8, .concerns = BTSIG_CONCERN_SENTINELS},
+        {.member_kind = BTSIG_VALUE_UINT8,
+         .member_offset = 1,
+         .concern_data_offset = 4,
+         .wire_type = BTSIG_WIRE_UINT8},
+    };
+    btsig_characteristic_descriptor descriptor;
+    (void)state;
+    btsig_test_init_descriptor(&descriptor, rows, 2, 2);
+    descriptor.tables.sentinels = sentinels;
+    descriptor.tables.concern_data = concerns;
+    descriptor.layout.concern_data_size = sizeof concerns;
+    assert_true(codec_sentinel_encode_needs_value(&descriptor));
+    btsig_test_init_descriptor(&descriptor, rows, 1, 1);
+    descriptor.tables.sentinels = sentinels;
+    descriptor.tables.concern_data = concerns;
+    descriptor.layout.concern_data_size = sizeof concerns;
+    assert_false(codec_sentinel_encode_needs_value(&descriptor));
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_encodes_scalar),
@@ -153,6 +177,7 @@ int main(void) {
         cmocka_unit_test(test_encode_rejects_undeclared_status),
         cmocka_unit_test(test_encode_writes_own_sentinel_raw),
         cmocka_unit_test(test_encode_stamps_only_matching_sentinel_fields),
+        cmocka_unit_test(test_sentinel_encode_needs_value_when_any_field_omits_schema_meaning),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

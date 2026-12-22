@@ -119,5 +119,6 @@ btsig_error codec_decode_fields(const btsig_characteristic_descriptor* descripto
 btsig_error codec_encode_fields(const btsig_characteristic_descriptor* descriptor, btsig_status status,
                                 const uint8_t* base, const CodecSink* sink, const MeasuredWire* measured,
                                 size_t* produced);
+bool codec_sentinel_encode_needs_value(const btsig_characteristic_descriptor* descriptor);
 
 #endif

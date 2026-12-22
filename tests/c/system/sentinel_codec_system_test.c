@@ -130,14 +130,14 @@ static void test_date_of_birth_unknown_year_known_day(void** state) {
     size_t written = 0;
     (void)state;
 
-    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_OK, &value, encoded, sizeof encoded, &written), BTSIG_OK);
+    btsig_test_assert_error(btsig_encode_date_of_birth(&value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(encoded, wire, sizeof wire);
 
     memset(encoded, 0, sizeof encoded);
     written = 0;
-    btsig_test_assert_error(btsig_encode_date_of_birth(BTSIG_NOT_KNOWN, &value, encoded, sizeof encoded, &written),
-                            BTSIG_OK);
+    btsig_test_assert_error(
+        btsig_encode_sentinel_date_of_birth(BTSIG_NOT_KNOWN, &value, encoded, sizeof encoded, &written), BTSIG_OK);
     assert_int_equal(written, sizeof wire);
     assert_memory_equal(encoded, wire, sizeof wire);
 
@@ -235,9 +235,19 @@ static void test_numeric_measurement_encode_matches_wire(void** state) {
     assert_memory_equal(encoded, battery_wire, sizeof battery_wire);
 }
 
+static void test_date_of_birth_sentinel_rejects_null_value(void** state) {
+    uint8_t encoded[4] = {0};
+    size_t written = 0;
+    (void)state;
+
+    btsig_test_assert_error(
+        btsig_encode_sentinel_date_of_birth(BTSIG_NOT_KNOWN, NULL, encoded, sizeof encoded, &written),
+        BTSIG_INVALID_ARGUMENT);
+}
+
 static void test_mixed_field_sentinel_keeps_measurement_fields(void** state) {
-    const uint8_t mixed[] = {0x00, 0x00, 0x06, 0x00};
-    btsig_date_of_birth value = {.year = 1990, .month = 6, .day = 15};
+    const uint8_t mixed[] = {0x00, 0x00, 0x06, 0x0F};
+    btsig_date_of_birth value = {.year = 0, .month = 6, .day = 15};
     uint8_t encoded[4] = {0};
     size_t written = 0;
     (void)state;
@@ -258,6 +268,7 @@ int main(void) {
         cmocka_unit_test(test_date_of_birth_unknown_year_known_day),
         cmocka_unit_test(test_temperature_range_unknown_minimum_known_maximum),
         cmocka_unit_test(test_numeric_measurement_encode_matches_wire),
+        cmocka_unit_test(test_date_of_birth_sentinel_rejects_null_value),
         cmocka_unit_test(test_mixed_field_sentinel_keeps_measurement_fields),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
