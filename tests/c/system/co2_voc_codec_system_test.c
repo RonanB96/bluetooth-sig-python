@@ -134,11 +134,12 @@ static void test_voc_numeric_and_sentinel_vectors(void** state) {
     assert_int_equal(written, 19);
 }
 
-static void test_or_greater_is_rejected_when_undeclared_or_numeric(void** state) {
+static void test_or_greater_status_and_own_sentinel_raw(void** state) {
     btsig_temperature temperature = {.temperature = 21.50};
     btsig_co2_concentration co2 = {.co2_concentration = 65534};
     uint8_t encoded[2] = {0xAA, 0xAA};
     const uint8_t unchanged[2] = {0xAA, 0xAA};
+    const uint8_t or_greater[] = {0xFE, 0xFF};
     size_t written = 19;
     (void)state;
 
@@ -147,17 +148,18 @@ static void test_or_greater_is_rejected_when_undeclared_or_numeric(void** state)
     assert_int_equal(written, 19);
     assert_memory_equal(encoded, unchanged, sizeof encoded);
 
+    written = 0;
     btsig_test_assert_error(btsig_encode_co2_concentration(BTSIG_OK, &co2, encoded, sizeof encoded, &written),
-                            BTSIG_OUT_OF_RANGE);
-    assert_int_equal(written, 19);
-    assert_memory_equal(encoded, unchanged, sizeof encoded);
+                            BTSIG_OK);
+    assert_int_equal(written, sizeof or_greater);
+    assert_memory_equal(encoded, or_greater, sizeof or_greater);
 }
 
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_co2_numeric_and_sentinel_vectors),
         cmocka_unit_test(test_voc_numeric_and_sentinel_vectors),
-        cmocka_unit_test(test_or_greater_is_rejected_when_undeclared_or_numeric),
+        cmocka_unit_test(test_or_greater_status_and_own_sentinel_raw),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }
