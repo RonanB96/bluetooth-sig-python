@@ -9,7 +9,7 @@ import pytest
 
 from tools.gss_ir.emit_cpp import emit_characteristics
 from tools.gss_ir.normalise import Unsupported, normalise_identifier
-from tools.gss_ir.normalise.assemble import _resolve_value_table, _value_tables, build_fields
+from tools.gss_ir.normalise.assemble import _build_fields, _resolve_value_table, _value_tables
 from tools.gss_ir.normalise.named_values import apply_named_values
 from tools.gss_ir.normalise.wire_type import implicit_raw_domain, parse_wire_type
 from tools.gss_ir.sources.gss import GssField, GssNamedValue, GssValueTable, read_characteristic
@@ -187,7 +187,7 @@ def test_compiled_generated_packed_characteristics(tmp_path: Path) -> None:
             head,
         ),
     )
-    array_fields = build_fields(
+    array_fields = _build_fields(
         (
             GssField(field="Count", type_text="uint8", size="1", description=""),
             GssField(field="Codes", type_text="uint32[Count]", size="Count * 4", description=""),

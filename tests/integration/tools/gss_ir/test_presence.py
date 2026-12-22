@@ -10,7 +10,7 @@ import pytest
 
 from tools.gss_ir.emit_cpp import emit_characteristics
 from tools.gss_ir.normalise import Unsupported, normalise_identifier
-from tools.gss_ir.normalise.assemble import build_fields
+from tools.gss_ir.normalise.assemble import _build_fields
 from tools.gss_ir.sources.gss import GssField
 from tools.gss_ir.v1 import (
     Enumerator,
@@ -37,7 +37,7 @@ def _gated(name: str, size: str, condition: str, type_text: str = "uint16") -> G
 
 
 def _build(*fields: GssField) -> tuple[ScalarField, ...] | Unsupported:
-    return build_fields(
+    return _build_fields(
         fields,
         {},
         root=ROOT,

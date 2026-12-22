@@ -9,7 +9,7 @@ from pytest import MonkeyPatch
 
 from tests.unit.support.test_fakes import FakeFileTree, make_characteristic, make_value_table
 from tools.gss_ir.normalise import Unsupported, value_tables
-from tools.gss_ir.normalise.assemble import _resolve_value_table, build_fields
+from tools.gss_ir.normalise.assemble import _build_fields, _resolve_value_table
 from tools.gss_ir.normalise.value_tables import unapplied_prose_table
 from tools.gss_ir.sources.gss import GssCharacteristic, GssField, GssValueTable
 from tools.gss_ir.v1 import ValueSet
@@ -38,7 +38,7 @@ def test_referenced_table_reused_by_abstract_members(unit_files: FakeFileTree) -
     fields = tuple(
         GssField(field=name, type_text="uint1", size="1", description=description) for name in ("First", "Second")
     )
-    result = build_fields(
+    result = _build_fields(
         fields,
         {"state": table},
         root=unit_files.root,

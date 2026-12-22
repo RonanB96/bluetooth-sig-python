@@ -45,13 +45,7 @@ from .utf8 import parse_utf8_type
 from .value_tables import _defined, _resolve_value_table, _value_tables, unapplied_prose_table
 from .wire_type import integer_domain, outside_wire_detail, parse_wire_type
 
-__all__ = [
-    "build_fields",
-    "iter_characteristic_paths",
-    "normalise_identifier",
-    "normalise_path",
-    "repository_root",
-]
+__all__ = ["iter_characteristic_paths", "normalise_identifier", "normalise_path", "repository_root"]
 
 CHARACTERISTIC_UUID_RULE = "characteristic_uuid"
 
@@ -300,7 +294,7 @@ def _gated_raw(raw: GssField, leader_name: str, position: int) -> tuple[GssField
     return replace(raw, size=width), gate
 
 
-def build_fields(
+def _build_fields(
     raw_fields: tuple[GssField, ...],
     tables: dict[str, GssValueTable],
     *,
@@ -409,7 +403,7 @@ def normalise_path(
     tables = _value_tables(characteristic.value_tables)
     if isinstance(tables, Unsupported):
         return tables
-    fields = build_fields(
+    fields = _build_fields(
         characteristic.fields,
         tables,
         root=repo,
