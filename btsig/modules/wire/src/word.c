@@ -25,6 +25,8 @@ bool btsig_wire_is_signed(uint8_t wire) {
 }
 
 size_t btsig_wire_width(uint8_t wire) {
+    // Exhaustive btsig_wire_type map.
+    // #lizard forgives
     switch (wire) {
     case BTSIG_WIRE_UINT8:
     case BTSIG_WIRE_SINT8:

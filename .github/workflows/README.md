@@ -12,27 +12,25 @@ This directory contains GitHub Actions workflows for automated testing, code qua
 ### btsig (`btsig.yml`)
 
 - **Triggers**: Push and pull requests to `main` and `v2_dev`
-- **Purpose**: Format, build, and clang-tidy the `btsig` library
+- **Purpose**: Build and test the `btsig` library, samples, and C runtime
 - **Checks**:
-  - clang-format 18 from the `tools` dependency group with `btsig/.clang-format` on all active C
-    and header files
   - GCC and Clang CMake builds of the library and characteristic sample, plus a GCC run of the
     advertising sample's payload mode
   - Active Python tooling tests under `tests/`
   - C unit, integration and system tests under `tests/c`, including a GCC sanitised run
-  - `clang-tidy-18` using `btsig/.clang-tidy` on the library and characteristic sample
+  - `clang-tidy-18` using `btsig/.clang-tidy` on gitignored generated library sources from
+    `btsig/build/compile_commands.json`, and on the characteristic sample. Tracked handwritten
+    `btsig/**/*.c` sources are checked by the pre-commit clang-tidy hook.
 
-### Formatting and Static Analysis (`lint-check.yml`)
+### Pre-commit (`lint-check.yml`)
 
 - **Triggers**: Push and pull requests to `main` and `v2_dev`
 - **Python**: 3.12 (latest supported)
-- **Purpose**: Ensure code quality and consistent formatting
-- **Tools**:
-  - **Ruff**: formatting, lint and Google-style docstring checks for active Python
-  - **mypy**: strict checking for `tools/`
-  - **ShellCheck**: checks all tracked active shell scripts
-- **Environment Setup**: The jobs install the `dev` dependency group and invoke the repository
-  scripts so local and CI checks use the same entry points
+- **Purpose**: Run every hook in `.pre-commit-config.yaml`, including lizard
+- **Tools**: the configured pre-commit hooks (file hygiene, Ruff, clang-format, clang-tidy on
+  `btsig` sources, lizard, ShellCheck, mypy on `tools/`)
+- **Environment Setup**: The job installs the `dev` dependency group into `.venv`, generates
+  characteristic sources, and configures `btsig/build` so clang-tidy has a compilation database
 
 ## Local Development
 

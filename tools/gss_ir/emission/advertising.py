@@ -58,6 +58,8 @@ def _ad_registry_source(items: tuple[_Characteristic, ...], command: str) -> str
         [
             "",
             "const btsig_schema_descriptor* btsig_ad_type_descriptor(uint8_t value) {",
+            "    // Exhaustive AD type map.",
+            "    // #lizard forgives",
             "    switch (value) {",
         ]
     )
