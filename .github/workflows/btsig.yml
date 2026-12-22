@@ -117,6 +117,7 @@ jobs:
           cmake -S examples/advertising_scan -B .tmp/btsig-scan-build -G Ninja
           cmake --build .tmp/btsig-scan-build
           .tmp/btsig-scan-build/advertising_scan --payload 05030D18180D05160D18AABB
+          .tmp/btsig-scan-build/advertising_scan --payload 05161A183412 | grep -F "Change Index"
 
       - name: Configure C tests
         run: |
